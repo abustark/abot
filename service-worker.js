@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v90'; // 2.9.10: centre loader dot stays white (shipped as 2.10.0)
+const CACHE_NAME = 'abot-cache-v91'; // 3.0.1: wasm-engine precache + chat switch/thinking/search updates
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -21,11 +21,14 @@ const STATIC_ASSETS = [
     '/js/ui.js',
     '/js/auth.js',
     '/js/chat.js',
+    '/js/wasm-engine.js',
     '/js/sparkles.js',
     '/js/auth-preview.js',
     '/js/dotloader.js',
     '/js/haptics.js',
     '/vendor/marked.min.js',
+    '/vendor/wasm/abot_wasm.js',
+    '/vendor/wasm/abot_wasm_bg.wasm',
     // A1/A2 (v1.0.5): atom-one-dark.css is injected with the lazy highlight.js
     // load, and the Inter faces are gone — neither belongs in the precache.
     '/manifest.json',

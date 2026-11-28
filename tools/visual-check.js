@@ -11,6 +11,7 @@
 const path = require('path');
 const fs = require('fs');
 const puppeteer = require('puppeteer-core');
+const PORT = String(process.env.PORT || 3000).trim();
 
 // @sparticuz/chromium is the sandbox's npm-shipped Linux Chromium; an ordinary
 // dev machine has no such package, so fall back to a locally installed browser.
@@ -71,7 +72,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
     await page.setRequestInterception(true);
     page.on('request', (req) => {
         const u = req.url();
-        const sameOrigin = u.startsWith('http://localhost:3000/') || u.startsWith('http://127.0.0.1:3000/') || u.startsWith('data:');
+        const sameOrigin = u.startsWith(`http://localhost:${PORT}/`) || u.startsWith(`http://127.0.0.1:${PORT}/`) || u.startsWith('data:');
         return sameOrigin ? req.continue() : req.abort();
     });
 
@@ -103,7 +104,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
         window.hljs = { highlightElement: () => { } };
     });
 
-    await page.goto('http://localhost:3000/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await new Promise((r) => setTimeout(r, 2500)); // init + fake login + chat render
 
     const rect = (sel) => page.$eval(sel, (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
@@ -182,7 +183,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
     await page.click('#sendBtn');
     await new Promise((r) => setTimeout(r, 1200));
     const errCard = await page.evaluate(() => {
-        const card = document.querySelector('[role="alert"]');
+        const card = document.querySelector('#chatHistory [role="alert"]');
         return card ? card.textContent.slice(0, 120) : null;
     });
     check(`[${label}] error surfaces as visible card (B-20/B-34)`, !!errCard, errCard || 'none');

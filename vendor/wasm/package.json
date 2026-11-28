@@ -1,0 +1,20 @@
+{
+  "name": "abot_wasm",
+  "type": "module",
+  "collaborators": [
+    "Basith AbuSyed <abustark>"
+  ],
+  "description": "WebAssembly bindings for ABot client-side high-performance operations",
+  "version": "0.1.0",
+  "license": "UNLICENSED",
+  "files": [
+    "abot_wasm_bg.wasm",
+    "abot_wasm.js",
+    "abot_wasm.d.ts"
+  ],
+  "main": "abot_wasm.js",
+  "types": "abot_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

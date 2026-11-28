@@ -28,6 +28,7 @@ npm-debug.log*
 
 # Build outputs (if any)
 *.min.js.map
+target/
 
 # Temporary files
 tmp/
