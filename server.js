@@ -6,8 +6,10 @@ const path = require('path');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const chatSecurity = require('./lib/chat-security.js');
+const chatProviders = require('./lib/chat-providers.js');
 
-const { validateChatRequest, verifyUserEmailStatus, MemoryRateLimiter, identityKey, clientIp, upstreamTimeout, sseError, providerStatusError, checkChatLimit, logProviderError } = chatSecurity;
+const { validateChatRequest, verifyUserEmailStatus, MemoryRateLimiter, clientIp, checkDistributedRateLimit, enforcePaidGuestPolicy } = chatSecurity;
+const { handleUpstreamChatStream } = chatProviders;
 
 // Initialize Firebase Admin SDK
 let serviceAccount;
@@ -53,6 +55,7 @@ app.use(helmet({
             defaultSrc: ["'self'"],
             scriptSrc: [
                 "'self'",
+                "'wasm-unsafe-eval'",
                 // hash-pinned pre-render blocks: theme flicker guard + SW registration
                 // 2.7.5: re-pinned after the 2.6.10 palette change altered the
                 // theme script's bytes (the stale hash blocked it in production).
@@ -187,10 +190,9 @@ app.get('/api/firebase-config', (req, res) => {
 const chatMemoryLimiter = new MemoryRateLimiter();
 
 app.post('/api/chat', checkAuth, async (req, res) => {
-    // Rate limit per identity
-        // v2.1.4 audit (BUG-2): guests get a stricter SERVER-side cap (20/15min).
+    // Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis if configured)
     const isGuest = !!(req.user && req.user.firebase && req.user.firebase.sign_in_provider === 'anonymous');
-    const rl = checkChatLimit(chatMemoryLimiter, { uid: req.user && req.user.uid, isAnonymous: isGuest, ip: clientIp(req) });
+    const rl = await checkDistributedRateLimit(chatMemoryLimiter, { uid: req.user && req.user.uid, isAnonymous: isGuest, ip: clientIp(req) });
     if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });
@@ -201,214 +203,23 @@ app.post('/api/chat', checkAuth, async (req, res) => {
     if (!v.ok) {
         return res.status(v.code).json({ error: v.message });
     }
-    const { model, cleanedMessages, chatOptions } = v;
+    const guestPolicy = enforcePaidGuestPolicy({ isAnonymous: isGuest, model: v.model, chatOptions: v.chatOptions });
+    if (!guestPolicy.allowed) {
+        return res.status(guestPolicy.code).json({ error: guestPolicy.error });
+    }
 
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache, no-store');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders();
 
-    // ':free' models ALWAYS route to OpenRouter — the org prefix (openai/,
-    // google/, nvidia/, meta-llama/…) is the upstream publisher on OpenRouter,
-    // not a direct-provider routing key.
-    const isOpenRouterFree = model.endsWith(':free');
-    const isGoogle = !isOpenRouterFree && model.startsWith('google/');
-    const isGroq = !isOpenRouterFree && model.startsWith('groq/');
-    const isNvidia = !isOpenRouterFree && model.startsWith('nvidia/');
-
-    // Per-message composer options (v1.0.3 B3/B4). Free-tier rule: these are
-    // applied ONLY when the user explicitly toggled a chip — never always-on.
-    // OpenRouter models take the `:online` suffix; Gemini takes google_search
-    // grounding / thinkingConfig; Groq/NVIDIA offer neither (chips are disabled
-    // client-side and ignored here), so the flags stay false for them.
-    // ':online' cannot stack on ':free' — web search is a paid-model feature.
-    const useWebSearch = !!chatOptions.webSearch && !isGroq && !isNvidia && !isOpenRouterFree;
-
-    try {
-        if (isGoogle) {
-            const apiKey = process.env.GEMINI_API_KEY;
-            if (!apiKey) throw new Error('GEMINI_API_KEY not configured.');
-
-            const googleModelName = model.split('/')[1];
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(googleModelName)}:generateContent`;
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                signal: upstreamTimeout(),
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey // key in header, never in URL
-                },
-                body: JSON.stringify(transformMessagesForGoogle(cleanedMessages, chatOptions))
-            });
-
-            if (!response.ok) {
-                providerStatusError(res, 'google', response.status);
-                return;
-            }
-
-            const fullData = await response.json();
-            const fullText = fullData.candidates?.[0]?.content?.parts?.[0]?.text || "";
-            const sseData = { choices: [{ delta: { content: fullText } }] };
-            res.write(`data: ${JSON.stringify(sseData)}\n\n`);
-
-        } else if (isGroq || isNvidia) {
-            const apiKey = isGroq ? process.env.GROQ_API_KEY : process.env.NVIDIA_API_KEY;
-            if (!apiKey) throw new Error(`${isGroq ? 'GROQ' : 'NVIDIA'}_API_KEY not configured.`);
-
-            const apiUrl = isGroq
-                ? "https://api.groq.com/openai/v1/chat/completions"
-                : "https://integrate.api.nvidia.com/v1/chat/completions";
-            const providerModel = model.substring(model.indexOf('/') + 1);
-
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                signal: upstreamTimeout(),
-                headers: {
-                    'Authorization': `Bearer ${apiKey}`,
-                    'Content-Type': 'application/json',
-                    'Accept': 'text/event-stream'
-                },
-                body: JSON.stringify({ model: providerModel, messages: cleanedMessages, stream: true })
-            });
-
-            if (!response.ok) {
-                providerStatusError(res, isGroq ? 'groq' : 'nvidia', response.status);
-                return;
-            }
-
-            if (!response.body) {
-                logProviderError('provider', 'body-null', '200 without body (getReader)');
-                sseError(res, 'The provider returned an empty response for this model. It may be rotating — try another model.', 'model_unavailable');
-                return;
-            }
-            try {
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    res.write(decoder.decode(value));
-                }
-            } catch (loopError) {
-                const cause = (loopError && loopError.name) || 'UnknownError';
-                logProviderError('provider', 'stream-loop', cause);
-                sseError(res, `The provider dropped the stream mid-response (${cause}). Please try again.`, 'stream_interrupted');
-                return;
-            }
-
-        } else { // OpenRouter
-            const apiKey = process.env.OPENROUTER_API_KEY;
-            if (!apiKey) throw new Error('OPENROUTER_API_KEY not configured.');
-
-            const apiUrl = "https://openrouter.ai/api/v1/chat/completions";
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                signal: upstreamTimeout(),
-                headers: {
-                    'Authorization': `Bearer ${apiKey}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ model: useWebSearch ? `${model}:online` : model, messages: cleanedMessages, stream: true })
-            });
-
-            if (!response.ok) {
-                // v2.0.20: surface OpenRouter's own user-facing reason (rotated
-                // model vs key model-limits vs data policy — the 404 body says
-                // which). Safe: it's OpenRouter's public message, length-capped.
-                let upstreamMsg = '';
-                try {
-                    const j = await response.clone().json();
-                    upstreamMsg = String(j?.error?.message || j?.message || '').slice(0, 200);
-                } catch { }
-                logProviderError('openrouter', response.status, upstreamMsg);
-                if (response.status === 404) {
-                    const reason = upstreamMsg || 'no serving endpoint for this free model right now (catalogs rotate)';
-                    sseError(res, `OpenRouter (404): ${reason}. If this persists for every model, check your key's Model Limits at openrouter.ai/keys, or try another model.`, 'model_unavailable');
-                    return;
-                }
-                providerStatusError(res, 'openrouter', response.status);
-                return;
-            }
-
-            if (!response.body) {
-                logProviderError('provider', 'body-null', '200 without body (getReader)');
-                sseError(res, 'The provider returned an empty response for this model. It may be rotating — try another model.', 'model_unavailable');
-                return;
-            }
-            try {
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    res.write(decoder.decode(value));
-                }
-            } catch (loopError) {
-                const cause = (loopError && loopError.name) || 'UnknownError';
-                logProviderError('provider', 'stream-loop', cause);
-                sseError(res, `The provider dropped the stream mid-response (${cause}). Please try again.`, 'stream_interrupted');
-                return;
-            }
-        }
-    } catch (error) {
-        if (error && (error.name === 'AbortError' || error.code === 'ABORT_ERR')) {
-            logProviderError('stream', 'timeout', 'upstream exceeded time budget');
-            sseError(res, 'The AI provider took too long to respond. Please try again.', 'timeout');
-        } else if (error && /_API_KEY not configured/.test(error.message || '')) {
-            const envVar = (error.message.match(/([A-Z_]+)_API_KEY/) || [])[1] || 'PROVIDER';
-            logProviderError('config', 'missing', envVar + '_API_KEY');
-            sseError(res, `AI provider not configured: ${envVar}_API_KEY is missing on the server (add it in Vercel → Settings → Environment Variables, then redeploy).`, 'config_missing');
-        } else {
-            // v2.0.15: carry a SAFE discriminator (error class + provider leg).
-            // Never the raw message — it can contain upstream details.
-            const providerLeg = (typeof isGoogle !== 'undefined' && isGoogle) ? 'google'
-                : (typeof isGroq !== 'undefined' && isGroq) ? 'groq'
-                : (typeof isNvidia !== 'undefined' && isNvidia) ? 'nvidia' : 'openrouter';
-            const cause = (error && error.name) || 'UnknownError';
-            console.error('[chat] stream error:', cause, 'leg:', providerLeg, 'model:', model, error && (error.stack || error.message));
-            sseError(res, `Something went wrong while generating a response (${providerLeg}/${cause}). Check the deployment's function logs, or try again.`, 'server_error');
-        }
-    } finally {
-        if (!res.writableEnded) {
-            res.write('data: [DONE]\n\n');
-            res.end();
-        }
-    }
-});
-
-/**
- * Transforms the generic message format into the Google Gemini format.
- * @param {Array<Object>} messages - cleaned messages array.
- */
-// chatOptions (v1.0.3 B3/B4): webSearch -> google_search grounding tool;
-// thinking -> thinkingConfig with a bounded dynamic budget (free-tier friendly).
-function transformMessagesForGoogle(messages, chatOptions = {}) {
-    const requestBody = { contents: [] };
-    if (chatOptions.webSearch) {
-        requestBody.tools = [{ google_search: {} }];
-    }
-    if (chatOptions.thinking) {
-        requestBody.thinkingConfig = { thinkingBudget: 8192 };
-    }
-    let systemPromptFound = false;
-
-    messages.forEach(msg => {
-        if (msg.role === 'system' && msg.content && !systemPromptFound) {
-            requestBody.systemInstruction = {
-                role: "user",
-                parts: [{ text: msg.content }]
-            };
-            systemPromptFound = true;
-        } else if (msg.role === 'user' || msg.role === 'assistant') {
-            requestBody.contents.push({
-                role: msg.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: msg.content }]
-            });
-        }
+    await handleUpstreamChatStream({
+        model: v.model,
+        cleanedMessages: v.cleanedMessages,
+        chatOptions: guestPolicy.chatOptions,
+        res,
     });
-
-    return requestBody;
-}
+});
 
 // Malformed JSON body -> clean 400 (never a stack trace)
 app.use((err, req, res, _next) => {

@@ -36,6 +36,12 @@ jobs:
       - name: Syntax check (all JS)
         run: bun run check
 
+      - name: Rust tests (abot_core + abot_wasm)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Rust unit tests
+        run: cargo test --workspace
+
       - name: Build CSS
         run: bun run build:css
 
@@ -49,3 +55,9 @@ jobs:
 
       - name: jsdom suites (security · smoke · interaction · cycle)
         run: node tools/test-runner.js
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust systems suite (cargo test)
+        run: cargo test --workspace

@@ -27,6 +27,7 @@
 const path = require('path');
 const fs = require('fs');
 const puppeteer = require('puppeteer-core');
+const PORT = String(process.env.PORT || 3000).trim();
 
 let chromium = null;
 try { chromium = require('@sparticuz/chromium').default; } catch { chromium = null; }
@@ -133,7 +134,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
         // server's 100 req/15 min limiter after a couple of audit runs — each
         // run uses a throwaway browser profile, so the SW buys us nothing.
         if (u.endsWith('/service-worker.js')) return req.abort();
-        const sameOrigin = u.startsWith('http://localhost:3000/') || u.startsWith('http://127.0.0.1:3000/') || u.startsWith('data:');
+        const sameOrigin = u.startsWith(`http://localhost:${PORT}/`) || u.startsWith(`http://127.0.0.1:${PORT}/`) || u.startsWith('data:');
         return sameOrigin ? req.continue() : req.abort();
     });
 
@@ -164,7 +165,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
         window.hljs = { highlightElement: () => { } };
     });
 
-    await page.goto('http://localhost:3000/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await sleep(2200);
 
     const appVisible = await page.evaluate(() => {
@@ -554,7 +555,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
 (async () => {
     // The audit needs the real app served — fail fast + clear when it's not.
     try {
-        const res = await fetch('http://localhost:3000/', { method: 'HEAD' }).catch(() => null);
+        const res = await fetch(`http://localhost:${PORT}/`, { method: 'HEAD' }).catch(() => null);
         if (!res) throw new Error('unreachable');
     } catch {
         console.error('FAIL [SHELL] local server unreachable — start it first:  node server.js');

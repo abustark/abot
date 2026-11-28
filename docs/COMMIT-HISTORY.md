@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.1`** (current head is `3.0.0`)
+> - **`main` → `3.0.2`** (current head is `3.0.1`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,23 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.1 - live model refresh, real Thinking & Web Search, compiled Wasm vault, paid-key hardening & switch safety
+- **Date**: 2026-11-29
+- **Why**: owner audit & feature batch — (a) switching chats or opening a new chat mid-stream left the stop button stuck visible and risked cross-chat Firestore document overwrites; (b) 14 NVIDIA NIM / OpenRouter `:free` models were retired/renamed upstream while newer free models rolled out; (c) Thinking & Web Search chips lacked multi-provider backend payloads (`generationConfig.thinkingConfig`, Groq `include_reasoning`/`reasoning_effort`, NVIDIA `enable_thinking`, OpenRouter `reasoning`, free grounded search) and collapsible UI drawers; (d) `exportChatVault` had no UI trigger and `/vendor/wasm/` was uncompiled (`pbkdf2` lacked `hmac` feature and `search.rs` fuzzy matching needed length bounds + UTF-8 char indexing); (e) paid-key deployments needed strict catalog allowlists, IP-scoped guest limits, `MAX_OUTPUT_TOKENS`, and optional Upstash Redis rate limiting without disturbing free-tier defaults.
+- **Chat switch & stream isolation (`js/chat.js`, `js/app.js`)**:
+  - `switchChat()` aborts any active `state.abortController`, clears title animations, and resets composer controls so new/target chats display the send arrow and unlock immediately.
+  - `sendMessage()` captures `targetChatId` and `currentAbortController`, targets `targetChatId` for Firestore persistence and renaming, renders `AbortError` partials consistently via `renderMarkdownDual`, and guards `regenerateLastResponse()` while `state.isStreaming` is active.
+- **31-model live catalog & Thinking/Web Search (`js/config.js`, `lib/chat-providers.js`, `api/chat.js`, `server.js`, `js/chat.js`, `src/input.css`, `js/ui.js`)**:
+  - Replaced retired NVIDIA NIM & OpenRouter `:free` IDs with verified live endpoints (including `google/gemini-4-hydrogen`, `google/gemini-2.5-flash`, `groq/qwen/qwen3.8-27b`, `nvidia/moonshotai/kimi-k3.1-pro`, `nvidia/mistralai/mistral-large-4-1t-a52b`, `nvidia/stepfun-ai/step-5-preview`, `baidu/ernie-5.5-flash-preview:free`, `particle-ai/particle-1:free`, `liquid/lfm-3-1.7b:free`).
+  - Extracted shared `lib/chat-providers.js` (`api/chat.js` + `server.js`) switching Gemini to `:streamGenerateContent?alt=sse`, nesting `generationConfig.thinkingConfig`, wiring Groq/NVIDIA/OpenRouter reasoning params, and adding free server-side Web Search grounding (Tavily when configured, else DuckDuckGo Instant + Wikipedia JSON) alongside native Gemini `google_search` and OpenRouter `:online`.
+  - Added collapsible `<details class="thinking-block">` and `<details class="sources-block">` accordions (auto-collapsing thinking once the answer starts, persisted in `currentChat.messages`).
+- **Rust Wasm compilation & Encrypted Vault UI (`crates/abot_core/`, `vendor/wasm/`, `js/chat.js`, `js/palette.js`, `js/wasm-engine.js`, `.github/workflows/ci.yml`)**:
+  - Enabled `pbkdf2` `hmac` feature, hardened `search.rs` fuzzy length ratio + UTF-8 snippet offsets, ran `cargo test --workspace` (10 passed), and compiled `vendor/wasm/abot_wasm_bg.wasm` (228 KB) + `abot_wasm.js`.
+  - Wired `Export Vault` into `.chat-options-menu` and `Ctrl+K` palette; fixed WebCrypto fallback vs ChaCha20 container decryption routing.
+- **Paid-key production hardening & tooling fixes (`lib/chat-security.js`, `tests/chat-security.test.js`, `.env.example`, `service-worker.js`, `tools/ui-audit.js`, `tools/visual-check.js`, `tools/interaction-test.js`)**:
+  - Fixed `isAnonymous` IP-scoped rate limit bug, added `PAID_MODE=true` strict `ALLOWED_MODEL_IDS` enforcement, guest restriction on paid models/`:online`, `MAX_OUTPUT_TOKENS` bounds, and optional Upstash Redis distributed rate limiting.
+  - Scoped `tools/visual-check.js` alert check to `#chatHistory [role="alert"]`, added `PORT` support to `ui-audit.js` / `visual-check.js`, precached `js/wasm-engine.js` & `/vendor/wasm/` (`abot-cache-v91`), and synced `README.md` / `docs/PROJECT-INFO.md`.
 
 ### 3.0.0 - centre loader dot stays white; version roll-over closes at 3.0.0
 - **Date**: 2026-11-15

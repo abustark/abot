@@ -7,7 +7,7 @@
 
 import { dom } from './dom.js';
 import { state } from './state.js';
-import { createNewChat, exportChat, exportChatMarkdown, switchChat } from './chat.js';
+import { createNewChat, exportChat, exportChatMarkdown, exportChatVault, switchChat } from './chat.js';
 import { openPromptModal } from './ui.js';
 import { showToast } from './utils.js';
 
@@ -31,6 +31,7 @@ const buildCommands = () => {
         ? [
             { label: 'Export current chat as JSON', hint: 'Export', keywords: 'export download json', run: () => exportChat(state.activeChatId) },
             { label: 'Export current chat as Markdown', hint: 'Export', keywords: 'export download markdown md', run: () => exportChatMarkdown(state.activeChatId) },
+            { label: 'Export current chat as Encrypted Vault', hint: 'Export', keywords: 'export download vault encrypt chacha', run: () => exportChatVault(state.activeChatId) },
         ]
         : [];
 

@@ -9,7 +9,8 @@ import { MODEL_CONFIG } from './config.js';
 import { applyModelColorTheme, syncComposerChips } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { dom } from './dom.js';
-import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft, renderSafeMarkdown } from './utils.js';
+import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft } from './utils.js';
+import { renderMarkdownDual, searchChatsDual, decryptVaultDual, encryptVaultDual } from './wasm-engine.js';
 import { showGuestLimitModal } from './ui.js';
 import { showToast } from './utils.js';
 import { state } from './state.js';
@@ -234,6 +235,35 @@ export const exportChat = (chatId) => {
     showToast("Chat exported successfully!");
 };
 
+export const exportChatVault = async (chatId, passphrase) => {
+    if (!state.chats[chatId]) return;
+    const chat = state.chats[chatId];
+    const secret = passphrase !== undefined
+        ? passphrase
+        : window.prompt('Enter a passphrase to encrypt this chat vault:');
+    if (!secret || !secret.trim()) {
+        if (passphrase === undefined) showToast('Vault export cancelled.', 'info');
+        return;
+    }
+    try {
+        const vaultJson = await encryptVaultDual(chat, secret);
+        const blob = new Blob([vaultJson], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const safeName = chat.name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+        a.download = `abot_vault_${safeName}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Encrypted vault exported successfully!');
+    } catch (err) {
+        console.error('Vault export error:', err);
+        showToast('Vault export failed.', 'error');
+    }
+};
+
 export const importChat = (file) => {
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -244,7 +274,15 @@ export const importChat = (file) => {
         }
 
         try {
-            const importedChat = JSON.parse(e.target.result);
+            let importedChat = JSON.parse(e.target.result);
+            if (importedChat && importedChat.format === 'abot-vault-v1' && importedChat.encrypted) {
+                const passphrase = window.prompt('Enter vault passphrase to decrypt chat:');
+                if (!passphrase) {
+                    showToast('Import cancelled (passphrase required).', 'error');
+                    return;
+                }
+                importedChat = await decryptVaultDual(e.target.result, passphrase);
+            }
             if (importedChat.name && Array.isArray(importedChat.messages)) {
                 const newChatId = String(Date.now());
                 const newChatData = {
@@ -322,7 +360,7 @@ export const renderChatList = (searchTerm = '') => {
         renderedChatIds.add(chatKey);
         const chatItemContainer = document.createElement('div');
         chatItemContainer.className = `relative chat-list-item group ${String(chat.id) === String(state.activeChatId) ? 'active' : ''}${isNewRow ? ' chat-item-enter' : ''}`;
-        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}"><a href="#" class="flex-1 px-3 py-2.5 text-sm truncate" data-chat-id="${chat.id}"><span class="chat-name-span"></span></a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-36 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export JSON</button><button type="button" role="menuitem" class="export-md-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Markdown</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
+        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}"><a href="#" class="flex-1 px-3 py-2.5 text-sm truncate" data-chat-id="${chat.id}"><span class="chat-name-span"></span></a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-40 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export JSON</button><button type="button" role="menuitem" class="export-md-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Markdown</button><button type="button" role="menuitem" class="export-vault-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Vault</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
         const nameSpan = chatItemContainer.querySelector('.chat-name-span');
         const renameInput = chatItemContainer.querySelector('.chat-rename-input');
         nameSpan.textContent = chat.name;
@@ -375,6 +413,7 @@ export const renderChatList = (searchTerm = '') => {
         chatItemContainer.querySelector('.rename-chat-btn').addEventListener('click', e => { e.stopPropagation(); nameSpan.classList.add('hidden'); renameInput.classList.remove('hidden'); renameInput.focus(); renameInput.select(); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.export-chat-btn').addEventListener('click', e => { e.stopPropagation(); exportChat(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.export-md-btn').addEventListener('click', e => { e.stopPropagation(); exportChatMarkdown(chat.id); setOptionsMenuOpen(false); });
+        chatItemContainer.querySelector('.export-vault-btn').addEventListener('click', e => { e.stopPropagation(); exportChatVault(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.delete-chat-btn').addEventListener('click', e => { e.stopPropagation(); setOptionsMenuOpen(false); deleteChat(chat.id); });
         dom.chatList.appendChild(chatItemContainer);
     });
@@ -476,8 +515,31 @@ window.editMessage = (chatId, msgIndex, container) => {
 }
 
 export const switchChat = (chatId) => {
+    const newChatId = String(chatId);
+    if (state.activeChatId === newChatId) {
+        closeSidebar();
+        return;
+    }
     stopSpeaking();
-    state.activeChatId = String(chatId);
+    if (state.titleAnimationInterval) {
+        clearInterval(state.titleAnimationInterval);
+        state.titleAnimationInterval = null;
+    }
+    // 3.0.1: switching chats aborts any active background stream targeting the previous chat,
+    // saving its partial response without corrupting or blocking the newly selected chat.
+    if (state.abortController) {
+        state.abortController.abort();
+        state.abortController = null;
+    }
+    // Reset composer UI cleanly for the target chat
+    dom.stopBtn?.classList.add('stop-hidden');
+    state.isStreaming = false;
+    dom.jumpToLatest?.classList.add('hidden');
+    dom.jumpToLatest?.classList.remove('flex', 'jump-enter');
+    dom.modelSelectorBtn.disabled = false;
+    dom.modelSelectorBtn?.classList.remove('opacity-50', 'cursor-not-allowed');
+
+    state.activeChatId = newChatId;
     renderActiveChat();
     renderChatList(dom.searchChats.value);
     closeSidebar();
@@ -658,6 +720,150 @@ const attachEndActionRow = (spanEl, msgIndex) => {
     wireMessageActions(container, msgIndex);
 };
 
+const escapeHtmlStr = (t) => String(t || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const safeSourceUrl = (raw) => {
+    try {
+        const u = new URL(String(raw || ''));
+        return (u.protocol === 'https:' || u.protocol === 'http:') ? u : null;
+    } catch {
+        return null;
+    }
+};
+
+const splitInlineThinkTags = (raw) => {
+    const str = String(raw || '');
+    const re = /<think>([\s\S]*?)<\/think>/gi;
+    const thoughts = [];
+    const cleaned = str.replace(re, (_, inner) => {
+        if (inner && inner.trim()) thoughts.push(inner.trim());
+        return '';
+    }).trimStart();
+    return { inlineThinking: thoughts.join('\n\n'), cleanContent: cleaned };
+};
+
+const createThinkStreamSplitter = () => {
+    let insideThink = false;
+    let carry = '';
+    const OPEN_TAG = '<think>';
+    const CLOSE_TAG = '</think>';
+
+    const feed = (chunk) => {
+        let input = carry + String(chunk || '');
+        carry = '';
+        let thinkingDelta = '';
+        let contentDelta = '';
+
+        while (input.length) {
+            if (!insideThink) {
+                const idx = input.indexOf(OPEN_TAG);
+                if (idx === -1) {
+                    const partial = OPEN_TAG.length - 1;
+                    if (input.includes('<')) {
+                        const lt = input.lastIndexOf('<');
+                        if (input.length - lt <= partial && OPEN_TAG.startsWith(input.slice(lt))) {
+                            contentDelta += input.slice(0, lt);
+                            carry = input.slice(lt);
+                            break;
+                        }
+                    }
+                    contentDelta += input;
+                    break;
+                }
+                contentDelta += input.slice(0, idx);
+                input = input.slice(idx + OPEN_TAG.length);
+                insideThink = true;
+            } else {
+                const idx = input.indexOf(CLOSE_TAG);
+                if (idx === -1) {
+                    const partial = CLOSE_TAG.length - 1;
+                    if (input.includes('<')) {
+                        const lt = input.lastIndexOf('<');
+                        if (input.length - lt <= partial && CLOSE_TAG.startsWith(input.slice(lt))) {
+                            thinkingDelta += input.slice(0, lt);
+                            carry = input.slice(lt);
+                            break;
+                        }
+                    }
+                    thinkingDelta += input;
+                    break;
+                }
+                thinkingDelta += input.slice(0, idx);
+                input = input.slice(idx + CLOSE_TAG.length);
+                insideThink = false;
+            }
+        }
+        return { thinkingDelta, contentDelta };
+    };
+
+    const flush = () => {
+        const rem = carry;
+        carry = '';
+        return insideThink
+            ? { thinkingDelta: rem, contentDelta: '' }
+            : { thinkingDelta: '', contentDelta: rem };
+    };
+
+    return { feed, flush };
+};
+
+const extractReasoningDelta = (parsed) => {
+    const delta = parsed?.choices?.[0]?.delta;
+    if (!delta) return '';
+    if (typeof delta.reasoning_content === 'string' && delta.reasoning_content) return delta.reasoning_content;
+    if (typeof delta.reasoning === 'string' && delta.reasoning) return delta.reasoning;
+    if (Array.isArray(delta.reasoning_details)) {
+        return delta.reasoning_details.map((d) => (d && typeof d.text === 'string' ? d.text : '')).join('');
+    }
+    return '';
+};
+
+const extractSourcesFromPayload = (parsed) => {
+    const out = [];
+    if (Array.isArray(parsed?.abot_sources)) {
+        for (const s of parsed.abot_sources) {
+            if (s && safeSourceUrl(s.url)) out.push({ title: s.title || s.url, url: s.url });
+        }
+    }
+    const annotations = parsed?.choices?.[0]?.delta?.annotations || parsed?.choices?.[0]?.message?.annotations;
+    if (Array.isArray(annotations)) {
+        for (const a of annotations) {
+            const cit = a?.type === 'url_citation' ? a.url_citation : null;
+            if (cit && safeSourceUrl(cit.url)) {
+                out.push({ title: cit.title || cit.url, url: cit.url });
+            }
+        }
+    }
+    return out;
+};
+
+const CHEVRON_SVG = '<svg class="thinking-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>';
+
+const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, open = false } = {}) => {
+    if (!thinkingText && !live) return '';
+    const label = live
+        ? 'Thinking…'
+        : (Number.isFinite(durationSec) && durationSec > 0 ? `Thought for ${durationSec}s` : 'Thought process');
+    const pulse = live ? '<span class="thinking-pulse" aria-hidden="true"></span>' : '';
+    return `<details class="thinking-block"${open ? ' open' : ''}><summary class="thinking-summary">${CHEVRON_SVG}${pulse}<span class="thinking-label">${escapeHtmlStr(label)}</span></summary><div class="thinking-body">${escapeHtmlStr(thinkingText)}</div></details>`;
+};
+
+const buildSourcesHtml = (sources = [], { open = false } = {}) => {
+    if (!Array.isArray(sources) || !sources.length) return '';
+    const pills = sources.map((s) => {
+        const u = safeSourceUrl(s.url);
+        if (!u) return '';
+        const host = u.hostname.replace(/^www\./, '');
+        return `<a class="source-pill" href="${escapeHtmlStr(u.href)}" target="_blank" rel="noopener noreferrer"><span class="source-pill-title">${escapeHtmlStr(s.title || host)}</span><span class="source-pill-host">${escapeHtmlStr(host)}</span></a>`;
+    }).filter(Boolean).join('');
+    if (!pills) return '';
+    return `<details class="sources-block"${open ? ' open' : ''}><summary class="sources-summary">${CHEVRON_SVG.replace('thinking-chevron', 'sources-chevron')}<span>Sources (${sources.length})</span></summary><div class="sources-list">${pills}</div></details>`;
+};
+
 export const appendMessage = (message, isHistory = false, options = {}) => {
     const { role, content: text, model: messageModel } = message;
     const isUser = role === 'user';
@@ -683,9 +889,13 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     } else {
                         const uniqueId = `bot-msg-${Date.now()}`;
         if (isHistory) {
+                            const { inlineThinking, cleanContent } = splitInlineThinkTags(text);
+                            const combinedThinking = [message.thinking, inlineThinking].filter(Boolean).join('\n\n');
+                            const thinkingHtml = buildThinkingHtml(combinedThinking, { durationSec: message.thinkingDurationSec, open: false });
+                            const sourcesHtml = buildSourcesHtml(message.sources, { open: false });
                             messageContent = message.isError
                                 ? `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
-                                : `<span id="${uniqueId}">${renderSafeMarkdown(text)}</span>`;
+                                : `${thinkingHtml}<span id="${uniqueId}">${renderMarkdownDual(cleanContent)}</span>${sourcesHtml}`;
         } else {
             // 2.2.8: the three bouncing dots became a mini dotted-"A" — the same
             // 18 dots as the app-loader wordmark, pulsing in a loop while the
@@ -700,10 +910,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                 + '<circle cx="0" cy="6" r="2.3" style="animation-delay:110ms"/><circle cx="24" cy="6" r="2.3" style="animation-delay:142ms"/>'
                 + '<circle cx="6" cy="0" r="2.3" style="animation-delay:140ms"/><circle cx="12" cy="0" r="2.3" style="animation-delay:148ms"/><circle cx="18" cy="0" r="2.3" style="animation-delay:156ms"/>'
                 + '</svg></div>';
-            if (options.isGoogle) {
-                                indicatorHtml += `<p class="fade-in-polite text-xs text-muted mt-2 italic">Please wait, fetching the full response from Gemini…</p>`;
-            }
-                            messageContent = `<span id="${uniqueId}">${indicatorHtml}</span>`;
+            messageContent = `<span id="${uniqueId}">${indicatorHtml}</span>`;
         }
     }
 
@@ -852,7 +1059,7 @@ export const performMessageSearch = (term) => {
 export const renderSearchResults = (term) => {
     if (!dom.searchResults) return;
     if (!term || term.length < 2) { dom.searchResults.innerHTML = ''; return; }
-    const results = performMessageSearch(term);
+    const results = searchChatsDual(state.chats, term, 30);
     if (!results.length) {
         dom.searchResults.innerHTML = '<div class="text-sm text-muted px-2 py-1">No matches found.</div>';
         return;
@@ -911,18 +1118,29 @@ export const sendMessage = async () => {
 
     const currentChat = state.chats[state.activeChatId];
     if (!currentChat) return;
+    const targetChatId = currentChat.id;
 
     let fullReply = "";
+    let fullThinking = "";
+    let thinkingStartedAt = null;
+    let thinkingDurationSec = null;
+    let userToggledThinking = false;
+    const collectedSources = [];
+    const seenSourceUrls = new Set();
+    const thinkSplitter = createThinkStreamSplitter();
     let streamFailed = false; // v2.0.13: an SSE/provider error occurred — skip title-gen, persist the error
+    let streamAborted = false;
     // 2.1.3 (B-47): stream render throttle state — the chunk handler accumulates
     // text cheaply and flushes the DOM at most every ~100ms (see below).
     let streamFlushNeeded = false;
     let streamFlushScheduled = false;
     let streamDone = false;
+    let firstContentRendered = false;
 
     stopSpeaking(); // any ongoing narration ends when a new message is sent
     state.isStreaming = true; // set BEFORE any await (double-fire window fix)
-    state.abortController = new AbortController(); // Create a new controller for this request
+    const currentAbortController = new AbortController();
+    state.abortController = currentAbortController; // Create a new controller for this request
 
     // Create the user message object, now including the current model.
     // 2.2.4 (audit): every message now carries ts (Date.now()) — rendered as a
@@ -944,8 +1162,9 @@ export const sendMessage = async () => {
     dom.chatHistoryContainer.scrollTop = dom.chatHistoryContainer.scrollHeight;
 
     // Save the user's message to Firestore immediately to prevent data loss on refresh.
+    // 3.0.1: save targeting targetChatId, not state.activeChatId (which can switch mid-operation).
     try {
-        const chatDocRef = state.db.collection('users').doc(activeUser.uid).collection('chats').doc(state.activeChatId);
+        const chatDocRef = state.db.collection('users').doc(activeUser.uid).collection('chats').doc(targetChatId);
         await chatDocRef.update({ messages: currentChat.messages });
     } catch (dbError) {
         console.error("Error saving user message to Firestore:", dbError);
@@ -1044,7 +1263,7 @@ export const sendMessage = async () => {
                 messages: cleanedMessages,
                 options: { webSearch: state.webSearchEnabled, thinking: state.thinkingEnabled },
             }),
-            signal: state.abortController.signal
+            signal: currentAbortController.signal
         });
 
         if (!response.ok) {
@@ -1120,20 +1339,88 @@ export const sendMessage = async () => {
                     if (jsonStr === '[DONE]') continue;
                     try {
                         const parsed = JSON.parse(jsonStr);
-                        const textChunk = (parsed.candidates?.[0]?.content?.parts?.[0]?.text) || (parsed.choices?.[0]?.delta?.content) || '';
 
-                        if (textChunk) {
-                            fullReply += textChunk;
+                        const ensureStreamShell = () => {
+                            if (!isFirstChunk) return;
+                            latestBotMessageSpan.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="blinking-cursor"></span><span class="sources-slot"></span>';
+                            isFirstChunk = false;
+                        };
 
-                            if (isFirstChunk) {
-                                                latestBotMessageSpan.innerHTML = `<span class="content-span">${renderSafeMarkdown(fullReply)}</span><span class="blinking-cursor"></span>`;
-                                isFirstChunk = false;
+                        const syncThinkingDom = (live) => {
+                            if (!fullThinking) return;
+                            ensureStreamShell();
+                            const slot = latestBotMessageSpan.querySelector('.thinking-slot');
+                            if (!slot) return;
+                            let details = slot.querySelector('.thinking-block');
+                            if (!details) {
+                                slot.innerHTML = buildThinkingHtml(fullThinking, { live, durationSec: thinkingDurationSec, open: live && !userToggledThinking });
+                                details = slot.querySelector('.thinking-block');
+                                details?.addEventListener('toggle', () => { userToggledThinking = true; });
                             } else {
-                                // 2.1.3 (B-47): re-parsing + innerHTML + follow on EVERY
-                                // SSE chunk saturated the UI thread on phones — the screen
-                                // "froze" while a model responded (only the model selector
-                                // is meant to disable). Accumulate cheaply per chunk and
-                                // flush the DOM at most every ~100ms.
+                                const bodyEl = details.querySelector('.thinking-body');
+                                if (bodyEl) bodyEl.textContent = fullThinking;
+                                const labelEl = details.querySelector('.thinking-label');
+                                if (labelEl) {
+                                    labelEl.textContent = live
+                                        ? 'Thinking…'
+                                        : (Number.isFinite(thinkingDurationSec) && thinkingDurationSec > 0 ? `Thought for ${thinkingDurationSec}s` : 'Thought process');
+                                }
+                                if (!live) {
+                                    details.querySelector('.thinking-pulse')?.remove();
+                                    if (!userToggledThinking) details.open = false;
+                                }
+                            }
+                        };
+
+                        const syncSourcesDom = () => {
+                            if (!collectedSources.length) return;
+                            ensureStreamShell();
+                            const slot = latestBotMessageSpan.querySelector('.sources-slot');
+                            if (slot) slot.innerHTML = buildSourcesHtml(collectedSources, { open: false });
+                        };
+
+                        const incomingSources = extractSourcesFromPayload(parsed);
+                        if (incomingSources.length) {
+                            let added = false;
+                            for (const s of incomingSources) {
+                                if (!seenSourceUrls.has(s.url)) {
+                                    seenSourceUrls.add(s.url);
+                                    collectedSources.push(s);
+                                    added = true;
+                                }
+                            }
+                            if (added) syncSourcesDom();
+                        }
+
+                        let reasoningDelta = extractReasoningDelta(parsed);
+                        const rawContent = (parsed.candidates?.[0]?.content?.parts?.[0]?.text) || (parsed.choices?.[0]?.delta?.content) || '';
+                        let contentDelta = '';
+                        if (rawContent) {
+                            const split = thinkSplitter.feed(rawContent);
+                            if (split.thinkingDelta) reasoningDelta += split.thinkingDelta;
+                            contentDelta = split.contentDelta;
+                        }
+
+                        if (reasoningDelta) {
+                            if (thinkingStartedAt === null) thinkingStartedAt = Date.now();
+                            fullThinking += reasoningDelta;
+                            syncThinkingDom(!fullReply);
+                        }
+
+                        if (contentDelta) {
+                            if (fullThinking && thinkingDurationSec === null && thinkingStartedAt !== null) {
+                                thinkingDurationSec = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
+                                syncThinkingDom(false);
+                            }
+                            fullReply += contentDelta;
+
+                            if (!firstContentRendered) {
+                                ensureStreamShell();
+                                const ch = latestBotMessageSpan.querySelector('.content-span');
+                                if (ch) ch.innerHTML = renderMarkdownDual(fullReply);
+                                firstContentRendered = true;
+                            } else {
+                                // 2.1.3 (B-47): throttle markdown + innerHTML to ~100ms per flush.
                                 streamFlushNeeded = true;
                                 if (!streamFlushScheduled) {
                                     streamFlushScheduled = true;
@@ -1141,11 +1428,24 @@ export const sendMessage = async () => {
                                         streamFlushScheduled = false;
                                         if (streamDone || !streamFlushNeeded) return;
                                         streamFlushNeeded = false;
+                                        if (fullThinking && !fullReply) syncThinkingDom(true);
                                         const contentHolder = latestBotMessageSpan.querySelector('.content-span');
-                                        if (contentHolder) contentHolder.innerHTML = renderSafeMarkdown(fullReply);
+                                        if (contentHolder && fullReply) contentHolder.innerHTML = renderMarkdownDual(fullReply);
                                         window.__abotFollowBottom?.();
                                     }, 100);
                                 }
+                            }
+                        } else if (reasoningDelta) {
+                            streamFlushNeeded = true;
+                            if (!streamFlushScheduled) {
+                                streamFlushScheduled = true;
+                                setTimeout(() => {
+                                    streamFlushScheduled = false;
+                                    if (streamDone || !streamFlushNeeded) return;
+                                    streamFlushNeeded = false;
+                                    syncThinkingDom(!fullReply);
+                                    window.__abotFollowBottom?.();
+                                }, 100);
                             }
                         }
                     } catch {
@@ -1158,20 +1458,42 @@ export const sendMessage = async () => {
             // "catch up" if they scrolled away mid-stream).
         }
 
-        // 2.1.3 (B-47): stream over — any pending throttled flush must not fire
-        // (the full final render below already covers the complete reply).
+        // 2.1.3 (B-47): stream over — flush any trailing inline <think> tail and finalize UI.
         streamDone = true;
+        const tail = thinkSplitter.flush();
+        if (tail.thinkingDelta) fullThinking += tail.thinkingDelta;
+        if (tail.contentDelta) fullReply += tail.contentDelta;
+        if (fullThinking && thinkingDurationSec === null && thinkingStartedAt !== null) {
+            thinkingDurationSec = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
+        }
+
+        if (isFirstChunk && (fullThinking || fullReply || collectedSources.length)) {
+            latestBotMessageSpan.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="sources-slot"></span>';
+            isFirstChunk = false;
+        }
+        const thinkingSlot = latestBotMessageSpan.querySelector('.thinking-slot');
+        if (thinkingSlot && fullThinking) {
+            thinkingSlot.innerHTML = buildThinkingHtml(fullThinking, { live: false, durationSec: thinkingDurationSec, open: false });
+        }
         const contentHolder = latestBotMessageSpan.querySelector('.content-span');
         const cursor = latestBotMessageSpan.querySelector('.blinking-cursor');
-        if (contentHolder) contentHolder.innerHTML = renderSafeMarkdown(fullReply);
+        if (contentHolder) contentHolder.innerHTML = renderMarkdownDual(fullReply);
         if (cursor) cursor.remove();
+        const sourcesSlot = latestBotMessageSpan.querySelector('.sources-slot');
+        if (sourcesSlot && collectedSources.length) {
+            sourcesSlot.innerHTML = buildSourcesHtml(collectedSources, { open: false });
+        }
 
         latestBotMessageSpan.closest('.prose').querySelectorAll('pre code').forEach(block => {
             decorateCodeBlock(block); // 2.9.7: header + language label + Copy
             highlightWhenReady(block);
         });
 
-        currentChat.messages.push({ role: 'assistant', content: fullReply, model: currentChat.model, ts: Date.now() });
+        const assistantMsg = { role: 'assistant', content: fullReply, model: currentChat.model, ts: Date.now() };
+        if (fullThinking) assistantMsg.thinking = fullThinking;
+        if (Number.isFinite(thinkingDurationSec)) assistantMsg.thinkingDurationSec = thinkingDurationSec;
+        if (collectedSources.length) assistantMsg.sources = collectedSources;
+        currentChat.messages.push(assistantMsg);
         // 2.4.9: reply finished — reveal the static end-of-reply action row.
         attachEndActionRow(latestBotMessageSpan, currentChat.messages.length - 1);
         if (localStorage.getItem('abot-auto-tts') === 'true' && fullReply) {
@@ -1182,9 +1504,30 @@ export const sendMessage = async () => {
     } catch (error) {
         if (error.name === 'AbortError') {
             console.log("Chat generation aborted. Saving partial response.");
+            streamDone = true;
+            streamAborted = true;
+            const tail = thinkSplitter.flush();
+            if (tail.thinkingDelta) fullThinking += tail.thinkingDelta;
+            if (tail.contentDelta) fullReply += tail.contentDelta;
+            if (fullThinking && thinkingDurationSec === null && thinkingStartedAt !== null) {
+                thinkingDurationSec = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
+            }
             const finalContent = fullReply || "";
             const stoppedMessage = finalContent + '\n\n*-- Generation stopped --*';
-            currentChat.messages.push({ role: 'assistant', content: stoppedMessage, model: currentChat.model, ts: Date.now() });
+            if (latestBotMessageSpan && state.activeChatId === targetChatId) {
+                const thHtml = buildThinkingHtml(fullThinking, { live: false, durationSec: thinkingDurationSec, open: false });
+                const srcHtml = buildSourcesHtml(collectedSources, { open: false });
+                latestBotMessageSpan.innerHTML = `${thHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>${srcHtml}`;
+                latestBotMessageSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
+                    decorateCodeBlock(block);
+                    highlightWhenReady(block);
+                });
+            }
+            const abortedMsg = { role: 'assistant', content: stoppedMessage, model: currentChat.model, ts: Date.now() };
+            if (fullThinking) abortedMsg.thinking = fullThinking;
+            if (Number.isFinite(thinkingDurationSec)) abortedMsg.thinkingDurationSec = thinkingDurationSec;
+            if (collectedSources.length) abortedMsg.sources = collectedSources;
+            currentChat.messages.push(abortedMsg);
             // 2.4.9: a stopped generation is finished too — show the end row.
             attachEndActionRow(latestBotMessageSpan, currentChat.messages.length - 1);
         } else {
@@ -1202,36 +1545,43 @@ export const sendMessage = async () => {
         // hang for minutes on a broken connection ("Failed to fetch") — the
         // stop button, chips and model selector must never wait for it (owner
         // report: the send button stayed in stop mode until a page refresh).
-        dom.stopBtn.classList.add('stop-hidden');
-        state.isStreaming = false;
-        // Stream over: the E1 pill must never outlive the reply (no scroll
-        // event fires here if the user is parked above, so hide it directly).
-        dom.jumpToLatest?.classList.add('hidden');
-        dom.jumpToLatest?.classList.remove('flex', 'jump-enter');
-        state.abortController = null;
-        state.webSearchEnabled = false;
-        state.thinkingEnabled = false;
-        syncComposerChips();
-        // v2.0.21: release any stray scroll lock + settle the view so the
-        // latest content is never stuck behind the composer (owner report:
-        // "can't scroll until refresh" on mobile).
-        window.__abotUnlockScroll?.();
-        window.__abotSyncScrollPadding?.();
-        window.__abotFollowBottom?.();
-        dom.modelSelectorBtn.disabled = false;
-        dom.modelSelectorBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        // 3.0.1: only reset composer UI elements if the user is still on targetChatId.
+        if (state.activeChatId === targetChatId) {
+            dom.stopBtn.classList.add('stop-hidden');
+            state.isStreaming = false;
+            // Stream over: the E1 pill must never outlive the reply (no scroll
+            // event fires here if the user is parked above, so hide it directly).
+            dom.jumpToLatest?.classList.add('hidden');
+            dom.jumpToLatest?.classList.remove('flex', 'jump-enter');
+            state.abortController = null;
+            state.webSearchEnabled = false;
+            state.thinkingEnabled = false;
+            syncComposerChips();
+            // v2.0.21: release any stray scroll lock + settle the view so the
+            // latest content is never stuck behind the composer (owner report:
+            // "can't scroll until refresh" on mobile).
+            window.__abotUnlockScroll?.();
+            window.__abotSyncScrollPadding?.();
+            window.__abotFollowBottom?.();
+            dom.modelSelectorBtn.disabled = false;
+            dom.modelSelectorBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        } else if (state.abortController === currentAbortController) {
+            state.abortController = null;
+            state.isStreaming = false;
+        }
 
         // 2. Save the final state of the chat to Firestore.
         // v2.1.4 audit fix (BUG-1): if the user DELETED this chat mid-stream,
         // skip the save — update() on the missing doc silently re-created a
         // zombie chat containing the streamed reply.
-        const chatStillExists = !!state.chats[state.activeChatId];
+        // 3.0.1: save targeting targetChatId, preventing cross-chat Firestore doc clobbering.
+        const chatStillExists = !!state.chats[targetChatId];
         if (!chatStillExists) {
             console.log('[ABot] chat deleted mid-stream — skipping final save');
         }
         try {
         if (chatStillExists) {
-            const chatDocRef = state.db.collection('users').doc(activeUser.uid).collection('chats').doc(state.activeChatId);
+            const chatDocRef = state.db.collection('users').doc(activeUser.uid).collection('chats').doc(targetChatId);
             await chatDocRef.update({
                 messages: currentChat.messages,
                 name: currentChat.name
@@ -1244,14 +1594,14 @@ export const sendMessage = async () => {
         // 3. Generate the title if it was the first message.
         // v2.0.13: not after a failed stream — a failed first message keeps
         // "New Chat" (the retry via regenerate will title it on success).
-        if (isFirstUserMessage && !streamFailed) {
+        if (isFirstUserMessage && !streamFailed && !streamAborted) {
             try {
-                                const conversationForTitle = currentChat.messages.slice(1, 3).map(m => `${m.role}: ${m.content}`).join('\n');
-                                const titlePrompt = `Based on this conversation, create a concise, 5-word-or-less title. Do not use quotation marks.\n\n---\n${conversationForTitle}`;
+                const conversationForTitle = currentChat.messages.slice(1, 3).map(m => `${m.role}: ${m.content}`).join('\n');
+                const titlePrompt = `Based on this conversation, create a concise, 5-word-or-less title. Do not use quotation marks.\n\n---\n${conversationForTitle}`;
                 const idToken = await activeUser.getIdToken(true);
                 const response = await fetch('/api/chat', {
                     method: 'POST',
-                                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
                     body: JSON.stringify({ model: 'google/gemini-3.5-flash-lite', messages: [{ role: 'user', content: titlePrompt }] }) // 2.2.4 (audit): registry id refreshed (was gemini-2.5-flash, retired)
                 });
 
@@ -1275,12 +1625,14 @@ export const sendMessage = async () => {
                     }
                 }
                 if (title) {
-                    await renameChat(state.activeChatId, title.trim().replace(/"/g, ''));
+                    await renameChat(targetChatId, title.trim().replace(/"/g, ''));
                 }
             } catch (titleError) {
                 console.error("Could not generate title:", titleError);
-                await renameChat(state.activeChatId, message.substring(0, 30)); // Fallback
+                await renameChat(targetChatId, message.substring(0, 30)); // Fallback
             }
+        } else if (isFirstUserMessage && streamAborted) {
+            await renameChat(targetChatId, message.substring(0, 30));
         }
     }
 };
@@ -1411,6 +1763,7 @@ export const renderActiveChat = () => {
 // E2 (owner-approved): drop the trailing assistant reply, keep the last user
 // prompt, and send it again. Costs one extra AI call per use.
 export const regenerateLastResponse = () => {
+    if (state.isStreaming) return;
     const chat = state.chats[state.activeChatId];
     if (!chat || !Array.isArray(chat.messages) || !chat.messages.length) return;
     while (chat.messages.length && chat.messages[chat.messages.length - 1].role === 'assistant') chat.messages.pop();

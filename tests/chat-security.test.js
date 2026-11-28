@@ -106,9 +106,22 @@ assert(E(anonUser).allowed === true, 'anonymous guest user allowed');
 // api/chat.js + server.js destructure these names from the lib; if the lib
 // loses one (sandbox resets have done exactly this), production 500s with
 // "X is not a function" on every provider error. Verify presence + behavior.
-const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'LIMITS'];
+const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
 for (const name of REQUIRED_API) {
   assert(sec[name] !== undefined, `lib export drift: ${name} missing`);
+}
+
+// --- Paid-mode strict catalog & guest caps (3.0.1) ---
+assert(V({ model: 'openai/gpt-5-exp', messages: [{ role: 'user', content: 'a' }], }, { paidMode: true }).code === 403, 'paidMode rejects unapproved flagship model ID');
+assert(V({ model: 'google/gemini-3.8-flash', messages: [{ role: 'user', content: 'a' }], }, { paidMode: true }).ok, 'paidMode accepts approved catalog model');
+assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'google/gemini-3.8-flash', chatOptions: { webSearch: true }, paidMode: true }).code === 403, 'paidMode blocks guest on non-free model');
+assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free', chatOptions: { webSearch: true, thinking: true }, paidMode: true }).chatOptions.webSearch === false, 'paidMode disables guest webSearch');
+{
+  const guestLimiter = new sec.MemoryRateLimiter({ windowMs: 1000, max: 30 });
+  for (let i = 0; i < 20; i++) {
+    assert(sec.checkChatLimit(guestLimiter, { uid: `anon-${i}`, isAnonymous: true, ip: '9.9.9.9', paidMode: false }).allowed, 'guest allowed up to 20 by IP even across rotating UIDs');
+  }
+  assert(!sec.checkChatLimit(guestLimiter, { uid: 'anon-21', isAnonymous: true, ip: '9.9.9.9', paidMode: false }).allowed, 'guest 21st request across rotating UIDs blocked by IP');
 }
 // providerStatusError must write a code-tagged SSE envelope and stop silently on ended streams
 {
@@ -125,6 +138,38 @@ for (const name of REQUIRED_API) {
   written = '';
   sec.providerStatusError(fakeRes, 'groq', 429);
   assert(written === '', 'ended stream is not written to');
+}
+
+// --- Provider router & thinking/search payload unit contracts (3.0.1) ---
+{
+  const prov = require('../lib/chat-providers.js');
+  const gPayload = prov.transformMessagesForGoogle(
+    [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }],
+    { webSearch: true, thinking: true },
+    4096
+  );
+  assert(gPayload.generationConfig && gPayload.generationConfig.maxOutputTokens === 4096, 'gemini nests maxOutputTokens in generationConfig');
+  assert(gPayload.generationConfig.thinkingConfig && gPayload.generationConfig.thinkingConfig.includeThoughts === true, 'gemini sets generationConfig.thinkingConfig.includeThoughts');
+  assert(Array.isArray(gPayload.tools) && gPayload.tools[0].google_search, 'gemini attaches google_search tool');
+
+  const gEvents = prov.extractGeminiStreamEvents({
+    candidates: [{
+      content: { parts: [{ text: 'let me think', thought: true }, { text: 'final answer' }] },
+      groundingMetadata: { groundingChunks: [{ web: { title: 'Docs', uri: 'https://example.com/docs' } }, { web: { title: 'Bad', uri: 'javascript:alert(1)' } }] },
+    }],
+  });
+  assert(gEvents[0].choices[0].delta.reasoning_content === 'let me think', 'gemini thought part normalizes to reasoning_content');
+  assert(gEvents[1].choices[0].delta.content === 'final answer', 'gemini answer part normalizes to content');
+  assert(gEvents[2].abot_sources.length === 1 && gEvents[2].abot_sources[0].url === 'https://example.com/docs', 'gemini grounding skips unsafe URIs');
+
+  const groqPayload = prov.buildOpenAICompatPayload({ leg: 'groq', upstreamModel: 'openai/gpt-oss-120b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(groqPayload.include_reasoning === true && groqPayload.reasoning_effort === 'high' && !('reasoning_format' in groqPayload), 'groq gpt-oss avoids mutually exclusive reasoning_format');
+
+  const nvPayload = prov.buildOpenAICompatPayload({ leg: 'nvidia', upstreamModel: 'nvidia/nemotron-3-ultra-550b-a55b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(nvPayload.chat_template_kwargs && nvPayload.chat_template_kwargs.enable_thinking === true, 'nvidia thinking passes chat_template_kwargs');
+
+  const orFreePayload = prov.buildOpenAICompatPayload({ leg: 'openrouter', upstreamModel: 'openrouter/free', messages: [], chatOptions: { webSearch: true, thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: true });
+  assert(orFreePayload.model === 'openrouter/free' && orFreePayload.reasoning && orFreePayload.reasoning.enabled === true, 'openrouter :free keeps free id and enables reasoning');
 }
 
 console.log('ALL CHAT-SECURITY TESTS PASSED ✅');

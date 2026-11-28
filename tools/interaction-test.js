@@ -313,18 +313,19 @@ function stubChain(label) {
             $('webSearchChip') && $('webSearchChip').getAttribute('aria-label') === 'Web search'
             && $('thinkingChip') && $('thinkingChip').getAttribute('aria-label') === 'Think');
     }
-    // composer chips (v1.0.3 B3/B4): gated per model, toggle on/off.
+    // composer chips (v1.0.3 B3/B4 → 3.0.1): gated by model capability, toggle on/off.
     {
         const ws = $('webSearchChip');
         const th = $('thinkingChip');
-        check('thinking chip gated for default model', th && th.disabled);
-        check('web-search chip gated for groq default', ws && ws.disabled);
-        // Switch the active chat to a fully capable model via app state, as a
-        // model-selector pick would (capability re-sync is the point here).
+        check('web-search chip unlocks for groq default', ws && !ws.disabled);
+        check('thinking chip unlocks for groq default', th && !th.disabled);
+        // Switch the active chat to a non-thinking model to verify thinking chip gating.
         const { state } = await import('file://' + path.join(esmDir, 'state.js'));
         const { renderActiveChat } = await import('file://' + path.join(esmDir, 'chat.js'));
         const chat = state.chats[state.activeChatId];
         const prevModel = chat ? chat.model : null;
+        if (chat) { chat.model = 'google/gemini-3.5-flash-lite'; renderActiveChat(); }
+        check('thinking chip gated for flash-lite', th && th.disabled);
         if (chat) { chat.model = 'google/gemini-3.8-flash'; renderActiveChat(); } // same path the model picker uses
         click(ws);
         await sleep(50);
@@ -884,9 +885,11 @@ function stubChain(label) {
         fakeUser.getIdToken = async () => 'test-token';
         const fakeFetch = async () => {
             // The reply must exceed END_ACTIONS_MIN_CHARS (240) or the static
-            // end row is correctly withheld. Streamed in two chunks so the
-            // incremental render path is still exercised.
+            // end row is correctly withheld. Streamed in chunks exercising
+            // collapsible thinking, web search sources, and markdown content.
             const parts = [
+                sse({ abot_sources: [{ title: 'Official Docs', url: 'https://example.com/guide' }] }),
+                sse({ choices: [{ delta: { reasoning_content: 'Step 1: check docs' } }] }),
                 sse({ choices: [{ delta: { content: 'Hello ' } }] }),
                 sse({ choices: [{ delta: { content: LONG_REPLY } }] }),
                 enc.encode('data: [DONE]\n\n'),
@@ -904,6 +907,31 @@ function stubChain(label) {
         const streamed = aiContainers().pop();
         check('streamed reply renders + gains the end row once finished',
             !!streamed?.querySelector('.msg-actions-end') && streamed?.querySelector('.prose')?.textContent.includes('Hello'));
+        const thinkEl = streamed?.querySelector('details.thinking-block');
+        const srcEl = streamed?.querySelector('details.sources-block');
+        check('collapsible thinking block renders collapsed after finish',
+            !!thinkEl && !thinkEl.open && thinkEl.querySelector('.thinking-body')?.textContent.includes('Step 1'));
+        if (thinkEl) {
+            thinkEl.open = true;
+            check('thinking block expands on toggle', thinkEl.open === true);
+        }
+        check('collapsible sources block renders with link',
+            !!srcEl && srcEl.querySelector('.source-pill')?.getAttribute('href') === 'https://example.com/guide');
+
+        // Chat switch mid-stream aborts active request and restores send button UI
+        state.chats['7778'] = { id: '7778', name: 'Other chat', model, systemPrompt: 'x', messages: [] };
+        let abortedOld = false;
+        state.isStreaming = true;
+        state.abortController = { abort: () => { abortedOld = true; } };
+        $('stopBtn').classList.remove('stop-hidden');
+        chatMod.switchChat('7778');
+        check('switching chats mid-stream aborts request + hides stop button',
+            abortedOld && $('stopBtn').classList.contains('stop-hidden') && !state.isStreaming);
+        check('export vault menu action present in chat options',
+            !!window.document.querySelector('.chat-options-menu .export-vault-btn'));
+        delete state.chats['7778'];
+        chatMod.switchChat('7777');
+
         window.fetch = realFetch;
         global.fetch = realGlobalFetch;
         state.auth.currentUser = prevCurrentUser;

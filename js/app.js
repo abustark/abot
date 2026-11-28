@@ -30,10 +30,11 @@ import { renderActiveChat } from './chat.js';
 import { renderChatList } from './chat.js';
 import { saveSystemPrompt } from './ui.js';
 import { sendMessage } from './chat.js';
-import { showToast, stopSpeaking, installDraftLeaveGuard, setUnsentDraft, renderSafeMarkdown } from './utils.js';
+import { showToast, stopSpeaking, installDraftLeaveGuard, setUnsentDraft } from './utils.js';
 import { signOutUser } from './auth.js';
 import { state } from './state.js';
 import { switchChat } from './chat.js';
+import { initWasmEngine } from './wasm-engine.js';
 
 function registerServiceWorker() {
 // Register Service Worker
@@ -668,15 +669,8 @@ function initApp() {
     dom.messageInput.addEventListener('keydown', e => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), sendMessage()));
     dom.stopBtn.addEventListener('click', () => {
         stopSpeaking();
-        // This listener is now ONLY responsible for UI and aborting.
-        const allBotSpans = dom.chatHistory.querySelectorAll('span[id^="bot-msg-"]');
-        if (allBotSpans.length > 0) {
-            const latestBotMessageSpan = allBotSpans[allBotSpans.length - 1];
-            const finalContent = latestBotMessageSpan.querySelector('.content-span')?.innerHTML || "";
-            // Use renderSafeMarkdown to be consistent with how other messages are rendered.
-            latestBotMessageSpan.innerHTML = finalContent + renderSafeMarkdown('\n\n*-- Generation stopped --*');
-        }
-
+        // 3.0.1: abort the active stream; sendMessage's AbortError handler cleanly renders
+        // stoppedMessage via renderMarkdownDual, attaches action rows, and saves to Firestore.
         if (state.abortController) {
             state.abortController.abort();
         }
@@ -1180,6 +1174,7 @@ function main() {
         ['initDotLoader', () => initDotLoader(dom.loaderDots)], // 2.4.3: starting-site dot-matrix loader
         ['initMessageActions', initMessageActions], // was statements #43-44
         ['initHaptics', initHaptics], // 2.7.10: one delegated tap listener for every control
+        ['initWasmEngine', () => { initWasmEngine().catch(() => {}); }], // Dual-engine Rust WebAssembly bridge
         ['registerInitApp', () => registerInitApp(initApp)], // auth's onAuthStateChanged needs initApp
         ['initAuth', initAuth], // was statements #52,54-58,60-65
     ];
