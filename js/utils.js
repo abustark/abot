@@ -141,7 +141,7 @@ export const formatRelativeTime = (ts) => {
 };
 
 // --- Stream state (drives composer leave-guard; set by chat.js) ---
-export const isStreaming = () => !!state.abortController;
+export const isStreaming = () => state.isStreaming || Object.keys(state.activeStreams || {}).length > 0 || !!state.abortController;
 
 // --- Unsent-draft leave-guard (web-design-guidelines: warn before
 // navigation with unsaved changes). Cleared by chat.js on send/delete. ---

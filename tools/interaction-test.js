@@ -340,6 +340,13 @@ function stubChain(label) {
         click(th);
         await sleep(50);
         check('thinking chip deactivates', th.getAttribute('aria-pressed') === 'false');
+        if (chat) { chat.model = 'nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning'; renderActiveChat(); }
+        check('always-thinking model locks thinking chip ON',
+            th.classList.contains('chip-active') && th.classList.contains('chip-locked') && th.getAttribute('aria-pressed') === 'true');
+        click(th);
+        await sleep(50);
+        check('locked thinking chip cannot be deselected',
+            th.classList.contains('chip-active') && th.getAttribute('aria-pressed') === 'true');
         if (chat) { chat.model = prevModel; renderActiveChat(); } // restore default
     }
     // jump-to-latest pill (v1.0.3 E1): hidden at rest (no stream, no scroll-away).
@@ -918,15 +925,34 @@ function stubChain(label) {
         check('collapsible sources block renders with link',
             !!srcEl && srcEl.querySelector('.source-pill')?.getAttribute('href') === 'https://example.com/guide');
 
-        // Chat switch mid-stream aborts active request and restores send button UI
+        // Chat switch mid-stream preserves background stream and updates stop button per chat
         state.chats['7778'] = { id: '7778', name: 'Other chat', model, systemPrompt: 'x', messages: [] };
         let abortedOld = false;
+        state.activeStreams = {
+            '7777': {
+                abortController: { abort: () => { abortedOld = true; } },
+                streamId: 'test-stream',
+                model,
+                startedAt: Date.now(),
+                fullReply: 'Partial reply',
+                fullThinking: '',
+                thinkingStartedAt: null,
+                thinkingDurationSec: null,
+                collectedSources: [],
+                userToggledThinking: false,
+            },
+        };
         state.isStreaming = true;
-        state.abortController = { abort: () => { abortedOld = true; } };
+        state.abortController = state.activeStreams['7777'].abortController;
         $('stopBtn').classList.remove('stop-hidden');
         chatMod.switchChat('7778');
-        check('switching chats mid-stream aborts request + hides stop button',
-            abortedOld && $('stopBtn').classList.contains('stop-hidden') && !state.isStreaming);
+        check('switching chats mid-stream keeps background stream running + hides stop button',
+            !abortedOld && $('stopBtn').classList.contains('stop-hidden') && !state.isStreaming);
+        chatMod.switchChat('7777');
+        check('switching back to streaming chat restores stop button',
+            !$('stopBtn').classList.contains('stop-hidden') && state.isStreaming);
+        delete state.activeStreams['7777'];
+        chatMod.syncStreamControlsForActiveChat();
         check('export vault menu action present in chat options',
             !!window.document.querySelector('.chat-options-menu .export-vault-btn'));
         delete state.chats['7778'];

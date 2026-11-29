@@ -55,28 +55,38 @@ export const syncComposerChips = () => {
     const caps = modelCapabilities(model);
 
     if (dom.webSearchChip) {
-        const active = state.webSearchEnabled && caps.webSearch;
-        if (!caps.webSearch) state.webSearchEnabled = false;
-        dom.webSearchChip.disabled = !caps.webSearch;
+        const lockedOn = !!caps.alwaysWebSearch;
+        const active = lockedOn || (state.webSearchEnabled && caps.webSearch);
+        if (lockedOn) state.webSearchEnabled = true;
+        else if (!caps.webSearch) state.webSearchEnabled = false;
+        dom.webSearchChip.disabled = !caps.webSearch && !lockedOn;
         dom.webSearchChip.classList.toggle('chip-active', active);
+        dom.webSearchChip.classList.toggle('chip-locked', lockedOn);
         dom.webSearchChip.setAttribute('aria-pressed', String(active));
+        dom.webSearchChip.setAttribute('aria-disabled', String(dom.webSearchChip.disabled || lockedOn));
         // 2.3.5 (owner request): styled tooltips — the native title bubble read
         // as broken next to the app's own tooltip system.
-        dom.webSearchChip.setAttribute('data-tooltip', caps.webSearch
-            ? 'Search the web for current information before answering'
-            : 'Web search is not available for this provider');
+        dom.webSearchChip.setAttribute('data-tooltip', lockedOn
+            ? 'Web search is always active for this model (cannot be turned off)'
+            : caps.webSearch
+                ? 'Search the web for current information before answering'
+                : 'Web search is not available for this provider');
     }
 
     if (dom.thinkingChip) {
-        const active = state.thinkingEnabled && caps.thinking;
-        if (!caps.thinking) state.thinkingEnabled = false;
-        dom.thinkingChip.disabled = !caps.thinking;
+        const lockedOn = !!caps.alwaysThinks;
+        const active = lockedOn || (state.thinkingEnabled && caps.thinking);
+        if (lockedOn) state.thinkingEnabled = true;
+        else if (!caps.thinking) state.thinkingEnabled = false;
+        dom.thinkingChip.disabled = !caps.thinking && !lockedOn;
         dom.thinkingChip.classList.toggle('chip-active', active);
+        dom.thinkingChip.classList.toggle('chip-locked', lockedOn);
         dom.thinkingChip.setAttribute('aria-pressed', String(active));
-        dom.thinkingChip.setAttribute('data-tooltip', caps.thinking
-            ? 'Extended thinking on/off (higher quality, slower and more tokens when on)'
-            : caps.alwaysThinks
-                ? 'This model always reasons — nothing to toggle'
+        dom.thinkingChip.setAttribute('aria-disabled', String(dom.thinkingChip.disabled || lockedOn));
+        dom.thinkingChip.setAttribute('data-tooltip', lockedOn
+            ? 'Thinking is always on for this model (cannot be turned off)'
+            : caps.thinking
+                ? 'Extended thinking on/off (higher quality, slower and more tokens when on)'
                 : 'Select a thinking-capable model to enable');
     }
 };

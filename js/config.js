@@ -9,7 +9,7 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.0.1';
+export const APP_VERSION = '3.0.2';
 
 // --- Provider identity colors (owner spec: OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
@@ -107,7 +107,10 @@ export const GUEST_MESSAGE_LIMIT = 5;
 //   models that support reasoning parameters. Always-reasoning models stay locked ON.
 const ALWAYS_THINKING_MODELS = new Set([
     'nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
 ]);
+
+const ALWAYS_WEB_SEARCH_MODELS = new Set([]);
 
 const NON_THINKING_MODELS = new Set([
     'google/gemini-3.5-flash-lite',
@@ -117,10 +120,13 @@ const NON_THINKING_MODELS = new Set([
 
 export const modelCapabilities = (model) => {
     const m = String(model || '');
-    const alwaysThinks = ALWAYS_THINKING_MODELS.has(m) || /deepseek-r1/.test(m);
+    const alwaysThinks = ALWAYS_THINKING_MODELS.has(m) || /deepseek-r1|-reasoning(:free)?$/i.test(m);
     const thinking = !!m && !alwaysThinks && !NON_THINKING_MODELS.has(m);
+    const alwaysWebSearch = ALWAYS_WEB_SEARCH_MODELS.has(m) || m.endsWith(':online');
+    const webSearch = !!m && !alwaysWebSearch;
     return {
-        webSearch: !!m,
+        webSearch,
+        alwaysWebSearch,
         thinking,
         alwaysThinks,
     };
