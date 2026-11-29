@@ -8,33 +8,19 @@ const sec = require('../lib/chat-security.js');
 const V = sec.validateChatRequest;
 
 // --- validation ---
-let r = V({ model: 'groq/llama-3.1-8b-instant', messages: [{ role: 'user', content: 'hi' }] });
+let r = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'hi' }] });
 assert(r.ok && r.cleanedMessages.length === 1, 'valid request passes');
 
-// OpenRouter :free tier — colons allowed, org prefixes validated (v2.0.10/11)
-assert(V({ model: 'qwen/qwen3.8-27b:free', messages: [{ role: 'user', content: 'a' }] }).ok, ':free suffix passes validation');
+// OpenRouter :free tier & live catalog enforcement (always-on ALLOWED_MODEL_IDS)
 assert(V({ model: 'google/gemma-4-26b-a4b-it:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'gemma-4-26b-a4b accepted');
 assert(V({ model: 'openrouter/free', messages: [{ role: 'user', content: 'a' }] }).ok, 'openrouter/free auto-router accepted');
-assert(V({ model: 'poolside/laguna-s-2.1:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'poolside S 2.1 accepted');
-assert(V({ model: 'thinkingmachines/inkling:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'thinkingmachines accepted (org remains allowlisted)');
-assert(V({ model: 'inclusionai/ling-3.0-flash-vl:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'inclusionai accepted (org remains allowlisted)');
 assert(V({ model: 'groq/openai/gpt-oss-20b', messages: [{ role: 'user', content: 'a' }] }).ok, 'groq nested-org model accepted');
-assert(V({ model: 'groq/minimaxai/minimax-m2.7', messages: [{ role: 'user', content: 'a' }] }).ok, 'minimaxai via groq accepted');
+assert(V({ model: 'groq/qwen/qwen3.8-27b', messages: [{ role: 'user', content: 'a' }] }).ok, 'groq qwen3.8 accepted');
 assert(V({ model: 'nvidia/nvidia/nemotron-3-ultra-550b-a55b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nemotron-3-ultra via nvidia accepted');
-assert(V({ model: 'nvidia/minimaxai/minimax-m3', messages: [{ role: 'user', content: 'a' }] }).ok, 'minimaxai via nvidia accepted');
-assert(V({ model: 'meta/muse-glimmer-30b', messages: [{ role: 'user', content: 'a' }] }).ok, 'meta org (nvidia-hosted) accepted');
-assert(V({ model: 'moonshotai/kimi-k3', messages: [{ role: 'user', content: 'a' }] }).ok, 'moonshotai (nvidia-hosted) accepted');
-assert(V({ model: 'z-ai/glm-5.3', messages: [{ role: 'user', content: 'a' }] }).ok, 'glm-5.3 (nvidia-hosted) accepted');
-// v2.0.30: catalog re-keyed — NVIDIA ids carry the nvidia/ ROUTING prefix
-// (mirrors groq/…). Without it these fell through routing to OpenRouter/Gemini.
-assert(V({ model: 'nvidia/z-ai/glm-5.3', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/z-ai/glm-5.3 (routed NVIDIA) accepted');
 assert(V({ model: 'nvidia/z-ai/glm-5.3-flash', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/z-ai/glm-5.3-flash accepted');
-assert(V({ model: 'nvidia/openai/gpt-oss-20b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/openai/gpt-oss-20b accepted');
-assert(V({ model: 'nvidia/meta/muse-glimmer-30b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/meta/muse-glimmer-30b accepted');
-assert(V({ model: 'nvidia/moonshotai/kimi-k3', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/moonshotai/kimi-k3 accepted');
-assert(V({ model: 'nvidia/google/gemma-4-31b-it', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/google/gemma-4-31b-it accepted');
-assert(V({ model: 'nvidia/mistralai/mistral-nemotron', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/mistralai/mistral-nemotron accepted');
-assert(V({ model: 'nvidia/nvidia/nemotron-3-super-120b-a12b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/nvidia/nemotron-3-super accepted');
+assert(V({ model: 'nvidia/moonshotai/kimi-k3.1-pro', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/moonshotai/kimi-k3.1-pro accepted');
+assert(V({ model: 'nvidia/google/gemma-3-12b-it', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/google/gemma-3-12b-it accepted');
+assert(V({ model: 'google/gemini-3.8-flash', messages: [{ role: 'user', content: 'a' }] }).ok, 'google/gemini-3.8-flash accepted');
 assert(!V({ model: 'google/../gemma:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'traversal still blocked with :free');
 assert(!V({ model: 'groq/m:free;rm-rf', messages: [{ role: 'user', content: 'a' }] }).ok, 'semicolon still blocked with :free');
 assert(!V({ model: 'evilcorp/agent:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'unknown org :free rejected');
@@ -44,33 +30,34 @@ assert(!V({ model: 'google/../secret', messages: [{ role: 'user', content: 'a' }
 assert(!V({ model: 'google//x', messages: [{ role: 'user', content: 'a' }] }).ok, 'empty segment rejected');
 assert(!V({ model: 'google/', messages: [{ role: 'user', content: 'a' }] }).ok, 'missing segment rejected');
 assert(!V({ model: 'x'.repeat(201), messages: [{ role: 'user', content: 'a' }] }).ok, 'model length cap');
+assert(V({ model: 'groq/llama-3.1-8b-instant', messages: [{ role: 'user', content: 'a' }] }).code === 403, 'unlisted model rejected even when PAID_MODE is off');
 
-assert(!V({ model: 'groq/m', messages: Array(41).fill({ role: 'user', content: 'a'.repeat(100) }) }).ok, 'message count cap');
-assert(V({ model: 'groq/m', messages: Array(40).fill({ role: 'user', content: 'a'.repeat(100) }) }).ok, '40 messages allowed');
-assert(!V({ model: 'groq/m', messages: [{ role: 'user', content: 'a'.repeat(8001) }] }).ok, 'per-message char cap');
-assert(V({ model: 'groq/m', messages: [{ role: 'user', content: 'a'.repeat(8000) }] }).ok, '8000 chars allowed');
+assert(!V({ model: 'groq/openai/gpt-oss-120b', messages: Array(41).fill({ role: 'user', content: 'a'.repeat(100) }) }).ok, 'message count cap');
+assert(V({ model: 'groq/openai/gpt-oss-120b', messages: Array(40).fill({ role: 'user', content: 'a'.repeat(100) }) }).ok, '40 messages allowed');
+assert(!V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'a'.repeat(8001) }] }).ok, 'per-message char cap');
+assert(V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'a'.repeat(8000) }] }).ok, '8000 chars allowed');
 
-r = V({ model: 'groq/m', messages: [{ role: 'user', content: 'hi', evil: '<script>' }] });
+r = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'hi', evil: '<script>' }] });
 assert(!('evil' in r.cleanedMessages[0]), 'extra fields stripped');
 
-assert(!V({ model: 'groq/m', messages: [{ role: 'tool', content: 'x' }] }).ok, 'bad role rejected');
-assert(!V({ model: 'groq/m', messages: [{ role: 'user', content: 42 }] }).ok, 'non-string content rejected');
+assert(!V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'tool', content: 'x' }] }).ok, 'bad role rejected');
+assert(!V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 42 }] }).ok, 'non-string content rejected');
 assert(!V(null).ok, 'null body rejected');
 
 // --- composer options (v1.0.3 B3/B4): strict boolean coercion, no pass-through ---
-r = V({ model: 'groq/m', messages: [{ role: 'user', content: 'a' }], options: { webSearch: true, thinking: true } });
+r = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'a' }], options: { webSearch: true, thinking: true } });
 assert(r.ok && r.chatOptions.webSearch === true && r.chatOptions.thinking === true, 'valid options pass through as booleans');
 
-r = V({ model: 'groq/m', messages: [{ role: 'user', content: 'a' }], options: { webSearch: 'yes', thinking: 1 } });
+r = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'a' }], options: { webSearch: 'yes', thinking: 1 } });
 assert(r.ok && r.chatOptions.webSearch === false && r.chatOptions.thinking === false, 'non-strict-true values coerce to false');
 
-r = V({ model: 'groq/m', messages: [{ role: 'user', content: 'a' }], options: { webSearch: true, injected: '<script>' } });
+r = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'a' }], options: { webSearch: true, injected: '<script>' } });
 assert(r.ok && !('injected' in r.chatOptions) && Object.keys(r.chatOptions).length === 2, 'unknown option keys stripped');
 
-r = V({ model: 'groq/m', messages: [{ role: 'user', content: 'a' }], options: 'delete-everything' });
+r = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'a' }], options: 'delete-everything' });
 assert(r.ok && r.chatOptions.webSearch === false && r.chatOptions.thinking === false, 'non-object options ignored safely');
 
-r = V({ model: 'groq/m', messages: [{ role: 'user', content: 'a' }] });
+r = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'a' }] });
 assert(r.ok && r.chatOptions.webSearch === false && r.chatOptions.thinking === false, 'absent options default to false');
 
 // --- rate limiter ---
@@ -118,11 +105,43 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'google/gemini-3.8
 assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free', chatOptions: { webSearch: true, thinking: true }, paidMode: true }).chatOptions.webSearch === false, 'paidMode disables guest webSearch');
 {
   const guestLimiter = new sec.MemoryRateLimiter({ windowMs: 1000, max: 30 });
-  for (let i = 0; i < 20; i++) {
-    assert(sec.checkChatLimit(guestLimiter, { uid: `anon-${i}`, isAnonymous: true, ip: '9.9.9.9', paidMode: false }).allowed, 'guest allowed up to 20 by IP even across rotating UIDs');
+  for (let i = 0; i < sec.LIMITS.GUEST_MAX_REQUESTS; i++) {
+    assert(sec.checkChatLimit(guestLimiter, { uid: `anon-${i}`, isAnonymous: true, ip: '9.9.9.9', paidMode: false }).allowed, 'guest allowed up to GUEST_MAX_REQUESTS by IP even across rotating UIDs');
   }
-  assert(!sec.checkChatLimit(guestLimiter, { uid: 'anon-21', isAnonymous: true, ip: '9.9.9.9', paidMode: false }).allowed, 'guest 21st request across rotating UIDs blocked by IP');
+  assert(!sec.checkChatLimit(guestLimiter, { uid: 'anon-over', isAnonymous: true, ip: '9.9.9.9', paidMode: false }).allowed, 'guest over GUEST_MAX_REQUESTS across rotating UIDs blocked by IP');
 }
+// Option B distributed Firestore fallback across cold-start MemoryLimiter instances
+(async () => {
+  const store = new Map();
+  const fakeFirestore = {
+    collection: (col) => ({
+      doc: (id) => ({ _path: `${col}/${id}` }),
+    }),
+    runTransaction: async (fn) => {
+      const tx = {
+        get: async (ref) => ({ exists: store.has(ref._path), data: () => store.get(ref._path) }),
+        set: (ref, val) => { store.set(ref._path, val); },
+      };
+      return await fn(tx);
+    },
+  };
+  for (let i = 0; i < sec.LIMITS.GUEST_MAX_REQUESTS; i++) {
+    const coldLimiter = new sec.MemoryRateLimiter({ windowMs: 1000, max: 30 });
+    const res = await sec.checkDistributedRateLimit(coldLimiter, { uid: `anon-${i}`, isAnonymous: true, ip: '7.7.7.7', paidMode: false, firestore: fakeFirestore });
+    assert(res.allowed, `cold-start guest ${i + 1} allowed via shared Firestore bucket`);
+  }
+  const coldBlocked = await sec.checkDistributedRateLimit(new sec.MemoryRateLimiter(), { uid: 'anon-new', isAnonymous: true, ip: '7.7.7.7', paidMode: false, firestore: fakeFirestore });
+  assert(!coldBlocked.allowed && coldBlocked.retryAfterSec > 0, 'cold-start guest blocked once shared Firestore IP cap reached');
+
+  const brokenFirestore = { collection: () => ({ doc: () => ({}) }), runTransaction: async () => { throw new Error('offline'); } };
+  const fallbackRes = await sec.checkDistributedRateLimit(new sec.MemoryRateLimiter(), { uid: 'u-ok', isAnonymous: false, ip: '8.8.8.8', firestore: brokenFirestore });
+  assert(fallbackRes.allowed, 'broken Firestore falls back gracefully to in-memory limiter');
+})().then(() => {
+  console.log('ALL CHAT-SECURITY TESTS PASSED ✅');
+}).catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 // providerStatusError must write a code-tagged SSE envelope and stop silently on ended streams
 {
   let written = '', ended = false;
@@ -165,11 +184,14 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   const groqPayload = prov.buildOpenAICompatPayload({ leg: 'groq', upstreamModel: 'openai/gpt-oss-120b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
   assert(groqPayload.include_reasoning === true && groqPayload.reasoning_effort === 'high' && !('reasoning_format' in groqPayload), 'groq gpt-oss avoids mutually exclusive reasoning_format');
 
+  const qwenOn = prov.buildOpenAICompatPayload({ leg: 'groq', upstreamModel: 'qwen/qwen3.8-27b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(qwenOn.reasoning_effort === 'medium' && qwenOn.reasoning_format === 'parsed', 'groq qwen3.8 enables reasoning_effort=medium and parsed format when thinking is on');
+  const qwenOff = prov.buildOpenAICompatPayload({ leg: 'groq', upstreamModel: 'qwen/qwen3.8-27b', messages: [], chatOptions: { thinking: false }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(qwenOff.reasoning_effort === 'none' && qwenOff.reasoning_format === 'hidden', 'groq qwen3.8 sets reasoning_effort=none and hidden format when thinking is off');
+
   const nvPayload = prov.buildOpenAICompatPayload({ leg: 'nvidia', upstreamModel: 'nvidia/nemotron-3-ultra-550b-a55b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
   assert(nvPayload.chat_template_kwargs && nvPayload.chat_template_kwargs.enable_thinking === true, 'nvidia thinking passes chat_template_kwargs');
 
   const orFreePayload = prov.buildOpenAICompatPayload({ leg: 'openrouter', upstreamModel: 'openrouter/free', messages: [], chatOptions: { webSearch: true, thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: true });
   assert(orFreePayload.model === 'openrouter/free' && orFreePayload.reasoning && orFreePayload.reasoning.enabled === true, 'openrouter :free keeps free id and enables reasoning');
 }
-
-console.log('ALL CHAT-SECURITY TESTS PASSED ✅');

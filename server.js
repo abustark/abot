@@ -190,9 +190,14 @@ app.get('/api/firebase-config', (req, res) => {
 const chatMemoryLimiter = new MemoryRateLimiter();
 
 app.post('/api/chat', checkAuth, async (req, res) => {
-    // Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis if configured)
+    // Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis or Firestore Admin)
     const isGuest = !!(req.user && req.user.firebase && req.user.firebase.sign_in_provider === 'anonymous');
-    const rl = await checkDistributedRateLimit(chatMemoryLimiter, { uid: req.user && req.user.uid, isAnonymous: isGuest, ip: clientIp(req) });
+    const rl = await checkDistributedRateLimit(chatMemoryLimiter, {
+        uid: req.user && req.user.uid,
+        isAnonymous: isGuest,
+        ip: clientIp(req),
+        firestore: admin.firestore(),
+    });
     if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });

@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.3`** (current head is `3.0.2`)
+> - **`main` → `3.0.4`** (current head is `3.0.3`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,22 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.3 - FedCM & One Tap sign-in, prompt sheet UI, Qwen thinking, send/stop polish, haptics & security
+- **Date**: 2026-11-29
+- **Why**: owner polish, auth, prompt, and security hardening batch — (a) mobile/desktop Google sign-in opened a new OAuth tab instead of Chrome's native FedCM / One Tap bottom sheet and `handleCredentialResponse` missed `response.credential` ID tokens; (b) `#promptModal` lacked mobile bottom-sheet ergonomics, categorized presets, smooth GPU backdrop/sheet transitions, and leaked meta-instructions (`"When asked about yourself..."`) in reasoning traces; (c) Groq `qwen/qwen3.8-27b` defaulted `reasoning_effort` to `'none'`, Qwen pre-seeded `</think>` leaked into replies, and `thinkingEnabled` reset every message; (d) send/stop buttons needed compact theme-colored styling without blinking rings, and sidebar `⋮` needed haptic feedback; (e) security hardening closed DevTools model probing (`ALLOWED_MODEL_IDS` always enforced), lowered IP guest cap (`8`), and added cold-start-proof Firestore Admin `_rateLimits` fallback without disturbing Guest Mode.
+- **Google One Tap + Chrome FedCM (`js/auth.js`, `index.html`)**:
+  - Updated `handleCredentialResponse()` to handle both ID tokens (`response.credential`) and OAuth fallback tokens (`response.access_token`).
+  - Enabled `use_fedcm_for_prompt: true`, `use_fedcm_for_button: true`, and `itp_support: true`, mounting Google's active-mode FedCM button in `#google-signin-slot` alongside automatic `prompt()` on signed-out visits.
+- **Prompt Library UI, Smooth Transitions & Natural Identity (`index.html`, `src/input.css`, `js/config.js`, `js/ui.js`, `js/app.js`, `js/chat.js`, `lib/chat-providers.js`)**:
+  - Redesigned `#promptModal` with 15 presets across `Core`, `Build & Work`, and `Creative`, mobile bottom-sheet + desktop dialog transitions (`.is-open`), `#promptCloseBtn`, `#promptResetBtn`, and live `#promptCharCount`.
+  - Replaced the legacy prompt with `DEFAULT_SYSTEM_PROMPT` + `resolveSystemPrompt()` so models stay ABot naturally without exposing prompt instructions.
+- **Send/Stop Polish, Sidebar Haptics & Qwen Thinking (`index.html`, `src/input.css`, `js/haptics.js`, `js/chat.js`, `lib/chat-providers.js`)**:
+  - Styled `#sendBtn` and `#stopBtn` with a compact circular disc in `bg-coral text-canvas` and removed the `stopRing` blink animation.
+  - Enabled capture-phase haptic delegation (`initHaptics`) + global 90ms debounce in `tick()` so `.chat-options-btn` (`⋮`) vibrates once on touch devices.
+  - Added Groq `qwen3.8` `reasoning_effort: 'medium'`/`'none'`, unmatched `</think>` `retroThink` splitting, and sticky `thinkingEnabled`.
+- **DevTools & Rate-Limit Hardening (`lib/chat-security.js`, `api/chat.js`, `server.js`, `tests/chat-security.test.js`)**:
+  - Always-on `ALLOWED_MODEL_IDS`, `GUEST_MAX_REQUESTS = 8` by hashed IP, and Option B Firestore Admin `_rateLimits` fallback.
 
 ### 3.0.2 - background chat streaming across new chats, locked chips, thinking format & toggle fix
 - **Date**: 2026-11-29

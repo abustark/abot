@@ -266,6 +266,7 @@
                         </svg>
                         <span>Continue with Google</span>
                     </button>
+                    <div id="google-signin-slot" class="hidden w-full flex justify-center"></div>
 
                     <div class="auth-divider"><span>or use email</span></div>
 
@@ -661,26 +662,23 @@
                                     class="model-panel fixed top-0 left-0 grid grid-cols-2 gap-x-2 w-[calc(100vw-2rem)] max-w-[26rem] overflow-y-auto bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-30 hidden scrollbar-custom"></div>
                             </div>
                             <div class="relative flex items-center order-last flex-shrink-0" style="position:relative;">
-                                <button type="button" id="sendBtn" aria-label="Send message" data-tooltip="Send (Enter)" class="w-[44px] h-[44px] md:w-9 md:h-9 flex items-center justify-center rounded-full bg-coral text-canvas shadow-sm transition-transform hover:bg-coral-active active:scale-95">
-                                    <!-- 2.3.5 (owner request): one clean centred arrow — the old
-                                         underline bar read as a stray square under the glyph. -->
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20"
-                                        fill="currentColor" aria-hidden="true">
-                                        <path fill-rule="evenodd"
-                                            d="M10 17a.75.75 0 01-.75-.75V5.612L5.29 9.77a.75.75 0 01-1.08-1.04l5.25-5.5a.75.75 0 011.08 0l5.25 5.5a.75.75 0 11-1.08 1.04l-3.96-4.158V16.25A.75.75 0 0110 17z"
-                                            clip-rule="evenodd" />
-                                    </svg>
+                                <button type="button" id="sendBtn" aria-label="Send message" data-tooltip="Send (Enter)" class="group w-[44px] h-[44px] md:w-9 md:h-9 flex items-center justify-center rounded-full bg-transparent p-0 border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 transition-transform">
+                                    <span class="w-[34px] h-[34px] md:w-8 md:h-8 flex items-center justify-center rounded-full bg-coral text-canvas shadow-sm pointer-events-none transition-transform duration-fast ease-out group-hover:scale-105 group-hover:bg-coral-active group-active:scale-95">
+                                        <!-- Minimalist upward arrow inspired by modern chat designs (ChatGPT / Qwen) -->
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 md:w-3.5 md:h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <line x1="10" y1="15.5" x2="10" y2="4.5"></line>
+                                            <polyline points="5.5 9 10 4.5 14.5 9"></polyline>
+                                        </svg>
+                                    </span>
                                 </button>
                                 <button type="button" id="stopBtn" aria-label="Stop generating" data-tooltip="Stop"
-                                    style="position:absolute;inset:0;background:rgb(var(--c-danger));"
-                                    class="stop-hidden absolute inset-0 w-[44px] h-[44px] md:w-9 md:h-9 flex items-center justify-center rounded-full text-white bg-danger hover:bg-danger/90 transition-opacity duration-150">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20"
-                                        fill="currentColor" aria-hidden="true">
-                                        <!-- 2.3.5 (owner request): softer rounded square, optically
-                                             centred in the circle. 2.4.15 (owner): slightly better
-                                             presence (9/20 units, was 7/20). -->
-                                        <rect x="5.5" y="5.5" width="9" height="9" rx="2.25" fill="currentColor" />
-                                    </svg>
+                                    class="stop-hidden group absolute inset-0 w-[44px] h-[44px] md:w-9 md:h-9 flex items-center justify-center rounded-full bg-transparent p-0 border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 transition-opacity duration-150">
+                                    <span class="w-[34px] h-[34px] md:w-8 md:h-8 flex items-center justify-center rounded-full bg-coral text-canvas shadow-sm pointer-events-none transition-transform duration-fast ease-out group-hover:scale-105 group-hover:bg-coral-active group-active:scale-95">
+                                        <!-- Steady, professional rounded square stop icon in site theme color -->
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 md:w-3 md:h-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                            <rect x="5.5" y="5.5" width="9" height="9" rx="1.75" />
+                                        </svg>
+                                    </span>
                                 </button>
                             </div>
                         <!-- B3/B4 chips ride INSIDE the composer box on the same
@@ -744,31 +742,52 @@
             </div>
         </div>
 
-        <div id="promptModal" role="dialog" aria-modal="true" aria-label="Prompt library" class="fixed inset-0 z-30 flex items-center justify-center hidden">
-            <div id="promptOverlay" class="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"></div>
+        <div id="promptModal" role="dialog" aria-modal="true" aria-label="Prompt library" class="fixed inset-0 z-30 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden">
+            <div id="promptOverlay" class="absolute inset-0 bg-ink/35 backdrop-blur-[3px]"></div>
             <div id="promptPanel"
-                class="modal-transition relative bg-canvas dark:bg-card rounded-2xl shadow-lift border border-hairline w-full max-w-lg mx-4 p-6"
-                style="transform: scale(0.95); opacity: 0;">
-                <h2 class="text-lg font-semibold mb-4">Custom System Prompt</h2>
-
-                <p class="text-sm text-muted mb-3">Choose a preset or write your own custom
-                    instructions for the AI.</p>
-                <div id="promptLibrary" class="grid grid-cols-3 md:grid-cols-5 gap-x-2 gap-y-2 mb-4">
-
-
-                    <!-- Preset buttons will be dynamically inserted here -->
+                class="prompt-sheet relative z-10 flex flex-col w-full sm:max-w-xl max-h-[88dvh] bg-canvas dark:bg-card rounded-t-2xl sm:rounded-2xl shadow-lift border border-hairline overflow-hidden">
+                <!-- Mobile drag-handle indicator -->
+                <div class="sm:hidden flex justify-center pt-2.5 pb-1 flex-shrink-0" aria-hidden="true">
+                    <span class="w-9 h-1 rounded-full bg-hairline"></span>
                 </div>
-                <label for="promptTextarea" class="text-sm font-medium text-body">Custom
-                    Instructions:</label>
-
-                <textarea id="promptTextarea"
-                    class="w-full h-40 p-2 border rounded-md bg-surface dark:bg-card border-hairline focus:ring-2 focus:ring-coral/40 focus:border-coral focus:outline-none"
-                    placeholder="e.g., You are a sarcastic pirate…"></textarea>
-                <div class="mt-4 flex justify-end space-x-2">
+                <!-- Header -->
+                <div class="flex items-start justify-between gap-3 px-5 pt-3 sm:pt-5 pb-3 border-b border-hairline/70 flex-shrink-0">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-semibold text-ink tracking-tight">System Prompt</h2>
+                        <p class="text-xs sm:text-sm text-muted mt-0.5">Choose a preset persona or tailor how ABot responds in this chat.</p>
+                    </div>
+                    <button type="button" id="promptCloseBtn" aria-label="Close prompt library"
+                        class="w-10 h-10 sm:w-8 sm:h-8 -mr-1.5 -mt-0.5 flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-surface dark:hover:bg-raised transition-[background-color,color,transform] duration-fast ease-out active:scale-95">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                        </svg>
+                    </button>
+                </div>
+                <!-- Scrollable presets + custom instructions -->
+                <div class="px-5 py-4 space-y-4 overflow-y-auto scrollbar-custom flex-1 min-h-0">
+                    <div id="promptLibrary" class="space-y-3">
+                        <!-- Preset pills dynamically rendered by js/ui.js -->
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="promptTextarea" class="text-xs font-medium uppercase tracking-wider text-muted">Custom Instructions</label>
+                            <div class="flex items-center gap-2.5">
+                                <span id="promptCharCount" class="text-[11px] text-muted tabular-nums">0 chars</span>
+                                <button type="button" id="promptResetBtn"
+                                    class="text-xs font-medium text-coral hover:text-coral-active transition-colors">Reset default</button>
+                            </div>
+                        </div>
+                        <textarea id="promptTextarea" rows="5"
+                            class="w-full min-h-[120px] sm:min-h-[140px] p-3 text-sm leading-relaxed text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none transition-[border-color,box-shadow] duration-fast ease-out resize-y"
+                            placeholder="e.g., Speak concisely with practical examples…"></textarea>
+                    </div>
+                </div>
+                <!-- Pinned Footer -->
+                <div class="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-hairline/70 bg-surface/50 dark:bg-card flex-shrink-0">
                     <button type="button" id="promptCancelBtn"
-                        class="px-4 py-2 rounded-md bg-card text-ink hover:bg-hairline">Cancel</button>
+                        class="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl text-sm font-medium bg-card text-ink border border-hairline hover:bg-hairline/70 transition-[background-color,transform] duration-fast ease-out active:scale-[0.97]">Cancel</button>
                     <button type="button" id="promptSaveBtn"
-                        class="px-4 py-2 rounded-md bg-coral hover:bg-coral-active text-canvas">Save</button>
+                        class="min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl text-sm font-medium bg-coral hover:bg-coral-active text-canvas shadow-sm transition-[background-color,transform] duration-fast ease-out active:scale-[0.97]">Save prompt</button>
                 </div>
             </div>
         </div>

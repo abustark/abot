@@ -51,8 +51,13 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Unauthorized: Invalid token.' });
     }
 
-    // --- Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis if configured) ---
-    const rl = await checkDistributedRateLimit(chatLimiter, { uid, isAnonymous: isGuest, ip: clientIp(req) });
+    // --- Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis or Firestore Admin) ---
+    const rl = await checkDistributedRateLimit(chatLimiter, {
+        uid,
+        isAnonymous: isGuest,
+        ip: clientIp(req),
+        firestore: admin.firestore(),
+    });
     if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });

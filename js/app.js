@@ -6,9 +6,9 @@
 
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
-import { APP_VERSION, MODEL_CONFIG, getProviderColor } from './config.js';
+import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor } from './config.js';
 import { closeGuestLimitModal } from './ui.js';
-import { closePromptModal } from './ui.js';
+import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
 import { isSidebarOpen, setSidebar, toggleSidebar } from './ui.js';
@@ -918,6 +918,17 @@ function initApp() {
     // --- Modal & Import/Export Listeners ---
     dom.promptOverlay.addEventListener('click', closePromptModal);
     dom.promptCancelBtn.addEventListener('click', closePromptModal);
+    document.getElementById('promptCloseBtn')?.addEventListener('click', closePromptModal);
+    document.getElementById('promptResetBtn')?.addEventListener('click', () => {
+        dom.promptTextarea.value = DEFAULT_SYSTEM_PROMPT;
+        renderPromptLibrary();
+        syncPromptCharCount();
+        dom.promptTextarea.focus();
+    });
+    dom.promptTextarea?.addEventListener('input', () => {
+        renderPromptLibrary();
+        syncPromptCharCount();
+    });
     dom.promptSaveBtn.addEventListener('click', saveSystemPrompt);
     dom.importChatBtn.addEventListener('click', () => dom.importFileInput.click());
     dom.importFileInput.addEventListener('change', (e) => {

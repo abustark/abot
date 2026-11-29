@@ -10,6 +10,7 @@
 const STORAGE_KEY = 'abot-haptics';
 const TICK_MS = 10;
 const MIN_GAP_MS = 90;
+let lastTick = 0;
 
 const isTouch = () => typeof window.matchMedia === 'function'
     && window.matchMedia('(pointer: coarse)').matches;
@@ -34,6 +35,9 @@ export const tick = () => {
     if (!hapticsEnabled()) return;
     if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
     if (!isTouch()) return;
+    const now = Date.now();
+    if (now - lastTick < MIN_GAP_MS) return;
+    lastTick = now;
     navigator.vibrate(TICK_MS);
 };
 
@@ -98,7 +102,6 @@ export const initHaptics = () => {
         else if (typeof mq.addListener === 'function') mq.addListener(onChange);
     }
 
-    let lastTick = 0;
     document.addEventListener('click', (event) => {
         const target = event.target;
         if (!target || typeof target.closest !== 'function') return;
@@ -116,9 +119,6 @@ export const initHaptics = () => {
         // nested inside a button that already ticked).
         if (control.closest('[data-haptic="off"]')) return;
 
-        const now = Date.now();
-        if (now - lastTick < MIN_GAP_MS) return;
-        lastTick = now;
         tick();
-    }, { passive: true });
+    }, { capture: true, passive: true });
 };

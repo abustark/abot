@@ -4,7 +4,7 @@
  * Logic frozen; only imports/exports/state.* renames were applied.
  */
 
-import { GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities } from './config.js';
+import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
 import { MODEL_CONFIG } from './config.js';
 import { applyModelColorTheme, syncComposerChips } from './ui.js';
 import { closeSidebar } from './ui.js';
@@ -13,6 +13,7 @@ import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft
 import { renderMarkdownDual, searchChatsDual, decryptVaultDual, encryptVaultDual } from './wasm-engine.js';
 import { showGuestLimitModal } from './ui.js';
 import { showToast } from './utils.js';
+import { tick } from './haptics.js';
 import { state } from './state.js';
 // --- On-demand highlight.js (skills-audit perf fix: 164 KB eager → lazy).
 // First code block triggers a single deferred <script> load; all highlighting
@@ -289,7 +290,7 @@ export const importChat = (file) => {
                     id: newChatId,
                     name: importedChat.name || "Imported Chat",
                     model: importedChat.model || Object.keys(MODEL_CONFIG)[0],
-                    systemPrompt: importedChat.systemPrompt || "You are a helpful AI assistant.",
+                    systemPrompt: resolveSystemPrompt(importedChat.systemPrompt),
                     messages: importedChat.messages
                 };
 
@@ -389,6 +390,7 @@ export const renderChatList = (searchTerm = '') => {
         };
         optionsBtn.addEventListener('click', e => {
             e.stopPropagation();
+            tick();
             closeOtherOptionsMenus();
             setOptionsMenuOpen(optionsMenu.classList.contains('hidden'));
         });
@@ -410,11 +412,11 @@ export const renderChatList = (searchTerm = '') => {
                 : (i - 1 + optionsItems.length) % optionsItems.length;
             optionsItems[next].focus();
         });
-        chatItemContainer.querySelector('.rename-chat-btn').addEventListener('click', e => { e.stopPropagation(); nameSpan.classList.add('hidden'); renameInput.classList.remove('hidden'); renameInput.focus(); renameInput.select(); setOptionsMenuOpen(false); });
-        chatItemContainer.querySelector('.export-chat-btn').addEventListener('click', e => { e.stopPropagation(); exportChat(chat.id); setOptionsMenuOpen(false); });
-        chatItemContainer.querySelector('.export-md-btn').addEventListener('click', e => { e.stopPropagation(); exportChatMarkdown(chat.id); setOptionsMenuOpen(false); });
-        chatItemContainer.querySelector('.export-vault-btn').addEventListener('click', e => { e.stopPropagation(); exportChatVault(chat.id); setOptionsMenuOpen(false); });
-        chatItemContainer.querySelector('.delete-chat-btn').addEventListener('click', e => { e.stopPropagation(); setOptionsMenuOpen(false); deleteChat(chat.id); });
+        chatItemContainer.querySelector('.rename-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); nameSpan.classList.add('hidden'); renameInput.classList.remove('hidden'); renameInput.focus(); renameInput.select(); setOptionsMenuOpen(false); });
+        chatItemContainer.querySelector('.export-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChat(chat.id); setOptionsMenuOpen(false); });
+        chatItemContainer.querySelector('.export-md-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatMarkdown(chat.id); setOptionsMenuOpen(false); });
+        chatItemContainer.querySelector('.export-vault-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatVault(chat.id); setOptionsMenuOpen(false); });
+        chatItemContainer.querySelector('.delete-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); setOptionsMenuOpen(false); deleteChat(chat.id); });
         dom.chatList.appendChild(chatItemContainer);
     });
 };
@@ -600,7 +602,7 @@ export const createNewChat = async () => {
             id: newChatId,
             name: "New Chat",
             model: Object.keys(MODEL_CONFIG)[0],
-            systemPrompt: "You are an AI assistant powered by ABot, a multi-model chat platform. Your goal is to be helpful, accurate, and concise. When asked about yourself, you can mention you are running on the ABot application.",
+            systemPrompt: DEFAULT_SYSTEM_PROMPT,
             messages: []
         };
 
@@ -748,67 +750,96 @@ const safeSourceUrl = (raw) => {
 
 const splitInlineThinkTags = (raw) => {
     const str = String(raw || '');
-    const re = /<think>([\s\S]*?)<\/think>/gi;
     const thoughts = [];
-    const cleaned = str.replace(re, (_, inner) => {
+    let cleaned = str.replace(/<(?:think|thought)>([\s\S]*?)<\/(?:think|thought)>/gi, (_, inner) => {
         if (inner && inner.trim()) thoughts.push(inner.trim());
         return '';
-    }).trimStart();
-    return { inlineThinking: thoughts.join('\n\n'), cleanContent: cleaned };
+    });
+    // Handle Qwen-style prefilled-template output that starts in reasoning and emits only </think>
+    const leadingClose = cleaned.match(/^([\s\S]*?)<\/(?:think|thought)>\s*/i);
+    if (leadingClose) {
+        if (leadingClose[1] && leadingClose[1].trim()) thoughts.push(leadingClose[1].trim());
+        cleaned = cleaned.slice(leadingClose[0].length);
+    }
+    // Handle unclosed <think> if stream ended/aborted mid-thought
+    const unclosedOpen = cleaned.match(/<(?:think|thought)>([\s\S]*)$/i);
+    if (unclosedOpen) {
+        if (unclosedOpen[1] && unclosedOpen[1].trim()) thoughts.push(unclosedOpen[1].trim());
+        cleaned = cleaned.slice(0, unclosedOpen.index);
+    }
+    return { inlineThinking: thoughts.join('\n\n'), cleanContent: cleaned.trimStart() };
 };
 
 const createThinkStreamSplitter = () => {
     let insideThink = false;
+    let seenOpenThink = false;
     let carry = '';
-    const OPEN_TAG = '<think>';
-    const CLOSE_TAG = '</think>';
+    const OPEN_RE = /<(?:think|thought)>/i;
+    const CLOSE_RE = /<\/(?:think|thought)>/i;
+    const PARTIAL_TAGS = ['<think>', '</think>', '<thought>', '</thought>'];
+
+    const findPartialTailStart = (text) => {
+        const lt = text.lastIndexOf('<');
+        if (lt === -1) return -1;
+        const tail = text.slice(lt).toLowerCase();
+        if (tail.length < 10 && PARTIAL_TAGS.some((tag) => tag.startsWith(tail))) {
+            return lt;
+        }
+        return -1;
+    };
 
     const feed = (chunk) => {
         let input = carry + String(chunk || '');
         carry = '';
         let thinkingDelta = '';
         let contentDelta = '';
+        let retroThink = false;
 
         while (input.length) {
             if (!insideThink) {
-                const idx = input.indexOf(OPEN_TAG);
-                if (idx === -1) {
-                    const partial = OPEN_TAG.length - 1;
-                    if (input.includes('<')) {
-                        const lt = input.lastIndexOf('<');
-                        if (input.length - lt <= partial && OPEN_TAG.startsWith(input.slice(lt))) {
-                            contentDelta += input.slice(0, lt);
-                            carry = input.slice(lt);
-                            break;
-                        }
+                const openMatch = input.match(OPEN_RE);
+                const closeMatch = !seenOpenThink ? input.match(CLOSE_RE) : null;
+                if (closeMatch && (!openMatch || closeMatch.index < openMatch.index)) {
+                    // Model started directly inside pre-seeded <think> and emitted only </think>
+                    thinkingDelta += contentDelta + input.slice(0, closeMatch.index);
+                    contentDelta = '';
+                    retroThink = true;
+                    seenOpenThink = true;
+                    input = input.slice(closeMatch.index + closeMatch[0].length);
+                    continue;
+                }
+                if (!openMatch) {
+                    const partialIdx = findPartialTailStart(input);
+                    if (partialIdx !== -1) {
+                        contentDelta += input.slice(0, partialIdx);
+                        carry = input.slice(partialIdx);
+                        break;
                     }
                     contentDelta += input;
                     break;
                 }
-                contentDelta += input.slice(0, idx);
-                input = input.slice(idx + OPEN_TAG.length);
+                contentDelta += input.slice(0, openMatch.index);
+                input = input.slice(openMatch.index + openMatch[0].length);
                 insideThink = true;
+                seenOpenThink = true;
             } else {
-                const idx = input.indexOf(CLOSE_TAG);
-                if (idx === -1) {
-                    const partial = CLOSE_TAG.length - 1;
-                    if (input.includes('<')) {
-                        const lt = input.lastIndexOf('<');
-                        if (input.length - lt <= partial && CLOSE_TAG.startsWith(input.slice(lt))) {
-                            thinkingDelta += input.slice(0, lt);
-                            carry = input.slice(lt);
-                            break;
-                        }
+                const closeMatch = input.match(CLOSE_RE);
+                if (!closeMatch) {
+                    const partialIdx = findPartialTailStart(input);
+                    if (partialIdx !== -1) {
+                        thinkingDelta += input.slice(0, partialIdx);
+                        carry = input.slice(partialIdx);
+                        break;
                     }
                     thinkingDelta += input;
                     break;
                 }
-                thinkingDelta += input.slice(0, idx);
-                input = input.slice(idx + CLOSE_TAG.length);
+                thinkingDelta += input.slice(0, closeMatch.index);
+                input = input.slice(closeMatch.index + closeMatch[0].length);
                 insideThink = false;
             }
         }
-        return { thinkingDelta, contentDelta };
+        return { thinkingDelta, contentDelta, retroThink };
     };
 
     const flush = () => {
@@ -1264,7 +1295,7 @@ export const sendMessage = async () => {
     }
 
     const messagesToSend = [
-        { role: 'system', content: currentChat.systemPrompt },
+        { role: 'system', content: resolveSystemPrompt(currentChat.systemPrompt) },
         ...currentChat.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-10)
     ];
 
@@ -1437,7 +1468,23 @@ export const sendMessage = async () => {
                         let contentDelta = '';
                         if (rawContent) {
                             const split = thinkSplitter.feed(rawContent);
-                            if (split.thinkingDelta) reasoningDelta += split.thinkingDelta;
+                            if (split.retroThink) {
+                                // Move text streamed prior to unmatched </think> out of convo into thinking block
+                                fullThinking = [fullThinking, fullReply, split.thinkingDelta].filter(Boolean).join('');
+                                fullReply = '';
+                                streamState.fullThinking = fullThinking;
+                                streamState.fullReply = '';
+                                firstContentRendered = false;
+                                if (thinkingStartedAt === null) {
+                                    thinkingStartedAt = Date.now();
+                                    streamState.thinkingStartedAt = thinkingStartedAt;
+                                }
+                                const ch = getLiveBotSpan()?.querySelector('.content-span');
+                                if (ch) ch.innerHTML = '';
+                                syncThinkingDom(!split.contentDelta);
+                            } else if (split.thinkingDelta) {
+                                reasoningDelta += split.thinkingDelta;
+                            }
                             contentDelta = split.contentDelta;
                         }
 
@@ -1607,7 +1654,6 @@ export const sendMessage = async () => {
         if (isCurrentActive()) {
             syncStreamControlsForActiveChat();
             state.webSearchEnabled = false;
-            state.thinkingEnabled = false;
             syncComposerChips();
             window.__abotUnlockScroll?.();
             window.__abotSyncScrollPadding?.();
