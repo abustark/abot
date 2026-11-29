@@ -4,7 +4,7 @@
  * Logic frozen; only imports/exports/state.* renames were applied.
  */
 
-import { SYSTEM_PROMPTS, FUN_PROMPTS, getProviderColor, modelCapabilities } from './config.js';
+import { DEFAULT_SYSTEM_PROMPT, SYSTEM_PROMPTS, WORK_PROMPTS, FUN_PROMPTS, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
 import { dom } from './dom.js';
 import { state } from './state.js';
 // Single source of truth for the sidebar. Two regimes:
@@ -91,67 +91,92 @@ export const syncComposerChips = () => {
     }
 };
 
+let promptCloseTimer = null;
+
+export const syncPromptCharCount = () => {
+    const el = document.getElementById('promptCharCount');
+    if (!el || !dom.promptTextarea) return;
+    const len = dom.promptTextarea.value.length;
+    el.textContent = `${len} char${len === 1 ? '' : 's'}`;
+};
+
 // Function to render the preset buttons
 export const renderPromptLibrary = () => {
     dom.promptLibrary.innerHTML = '';
-    const currentPrompt = dom.promptTextarea.value;
+    const currentPrompt = dom.promptTextarea.value.trim();
 
     const makeButton = (p) => {
         const button = document.createElement('button');
-        const isActive = currentPrompt === p.prompt;
+        button.type = 'button';
+        const isActive = currentPrompt === p.prompt.trim();
 
         button.textContent = p.title;
-                        // 2.2.8: borders per item (owner request) — the chips sat
-                        // bg-on-bg, so the grid read as one undifferentiated block.
-                        // 2.6.7: the accent is light in dark mode, so the active
-                        // chip's label is canvas — text-white vanished against it.
-                        button.className = `px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${isActive ? 'bg-coral text-canvas border-coral shadow-sm' : 'bg-card text-body border-hairline hover:bg-hairline'}`;
+        button.setAttribute('aria-pressed', String(isActive));
+        button.className = `prompt-chip px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-full border transition-[background-color,color,border-color,transform] duration-fast ease-out active:scale-[0.97] ${isActive ? 'bg-coral text-canvas border-coral shadow-sm' : 'bg-surface dark:bg-card text-body border-hairline hover:border-coral/50 hover:text-ink'}`;
 
         button.addEventListener('click', (e) => {
-            e.preventDefault(); // Prevent form submission if it's inside a form
+            e.preventDefault();
             dom.promptTextarea.value = p.prompt;
-            renderPromptLibrary(); // Re-render to update the active state
+            renderPromptLibrary();
+            syncPromptCharCount();
         });
         return button;
     };
 
-    const makeHeading = (text) => {
+    const renderGroup = (title, items) => {
+        const group = document.createElement('div');
+        group.className = 'space-y-1.5';
         const heading = document.createElement('div');
-        heading.className = 'col-span-full text-[11px] uppercase tracking-wide text-muted';
-        heading.textContent = text;
-        return heading;
+        heading.className = 'text-[11px] font-medium uppercase tracking-wider text-muted';
+        heading.textContent = title;
+        const pills = document.createElement('div');
+        pills.className = 'flex flex-wrap gap-1.5';
+        items.forEach((p) => pills.appendChild(makeButton(p)));
+        group.appendChild(heading);
+        group.appendChild(pills);
+        dom.promptLibrary.appendChild(group);
     };
 
-    dom.promptLibrary.appendChild(makeHeading('Assistant'));
-    SYSTEM_PROMPTS.forEach((p) => {
-        dom.promptLibrary.appendChild(makeButton(p));
-    });
-    dom.promptLibrary.appendChild(makeHeading('Fun'));
-    FUN_PROMPTS.forEach((p) => {
-        dom.promptLibrary.appendChild(makeButton(p));
-    });
+    renderGroup('Core', SYSTEM_PROMPTS);
+    renderGroup('Build & Work', WORK_PROMPTS);
+    renderGroup('Creative', FUN_PROMPTS);
+    syncPromptCharCount();
 };
 
 export const openPromptModal = () => {
     if (!state.activeChatId) return;
-    dom.promptTextarea.value = state.chats[state.activeChatId].systemPrompt;
-
-    renderPromptLibrary(); // Renders the buttons and checks for active state
+    if (promptCloseTimer) {
+        clearTimeout(promptCloseTimer);
+        promptCloseTimer = null;
+    }
+    dom.promptTextarea.value = resolveSystemPrompt(state.chats[state.activeChatId].systemPrompt);
+    renderPromptLibrary();
 
     dom.promptModal.classList.remove('hidden');
-    setTimeout(() => {
-        dom.promptPanel.style.opacity = '1';
-        dom.promptPanel.style.transform = 'scale(1)';
-    }, 10);
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => dom.promptModal.classList.add('is-open'));
+    } else {
+        dom.promptModal.classList.add('is-open');
+    }
 };
 
-export const closePromptModal = () => { dom.promptPanel.style.opacity = '0'; dom.promptPanel.style.transform = 'scale(0.95)'; setTimeout(() => dom.promptModal.classList.add('hidden'), 200); };
+export const closePromptModal = () => {
+    if (promptCloseTimer) {
+        clearTimeout(promptCloseTimer);
+        promptCloseTimer = null;
+    }
+    dom.promptModal.classList.remove('is-open');
+    promptCloseTimer = setTimeout(() => {
+        promptCloseTimer = null;
+        dom.promptModal.classList.add('hidden');
+    }, 220);
+};
 
 export const saveSystemPrompt = async () => {
     const currentUser = state.auth.currentUser;
     if (!state.activeChatId || !currentUser) return;
 
-    const newPrompt = dom.promptTextarea.value.trim();
+    const newPrompt = dom.promptTextarea.value.trim() || DEFAULT_SYSTEM_PROMPT;
     state.chats[state.activeChatId].systemPrompt = newPrompt; // Update local state
 
     // Update Firestore

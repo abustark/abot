@@ -1029,6 +1029,31 @@
 /* Modals */
 .modal-transition { transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
 
+/* Prompt library sheet/dialog transitions (mobile sheet glide + desktop scale-lift) */
+#promptOverlay {
+    opacity: 0;
+    transition: opacity 200ms var(--ease-out);
+}
+#promptModal.is-open #promptOverlay {
+    opacity: 1;
+}
+.prompt-sheet {
+    opacity: 0;
+    transform: translateY(20px) scale(0.985);
+    transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-drawer);
+    will-change: transform, opacity;
+}
+@media (min-width: 640px) {
+    .prompt-sheet {
+        transform: translateY(8px) scale(0.96);
+        transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out);
+    }
+}
+#promptModal.is-open .prompt-sheet {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
 /* Streaming cursor (class used by chat.js) */
 @keyframes blink { 50% { opacity: 0; } }
 .blinking-cursor {
@@ -1804,19 +1829,7 @@ body.chat-empty #jumpToLatest { display: none; }
    tooltip's ink disc, padding and -50% translate leaked into the ring,
    rendering a gray blob beside the send button. */
 #stopBtn::before {
-    content: '';
-    position: absolute;
-    inset: -3px;
-    border-radius: inherit;
-    border: 2px solid rgb(var(--c-coral) / 0.6);
-    opacity: 0;
-    pointer-events: none;
-}
-#stopBtn:not(.stop-hidden)::before { animation: stopRing 1.8s var(--ease-in-out) infinite; }
-@keyframes stopRing {
-    0% { opacity: 0.7; transform: scale(0.92); }
-    70% { opacity: 0; transform: scale(1.18); }
-    100% { opacity: 0; transform: scale(1.18); }
+    display: none;
 }
 
 /* --- B5: model panel — enter-only, origin-aware, same pattern as the ⋮ menus

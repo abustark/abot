@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v92'; // 3.0.2: background streaming across chat switches, chip locking, thinking markdown format
+const CACHE_NAME = 'abot-cache-v93'; // 3.0.3: polished send/stop, sidebar haptics, prompt sheet, Qwen thinking, security & FedCM/One Tap
 const STATIC_ASSETS = [
     '/',
     '/index.html',

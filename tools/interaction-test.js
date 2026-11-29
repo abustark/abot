@@ -354,11 +354,25 @@ function stubChain(label) {
         const pill = $('jumpToLatest');
         check('jump pill hidden at rest', pill && pill.classList.contains('hidden') && !pill.classList.contains('flex'));
     }
-    // prompt library (v1.0.3 C1): drawer button opens the modal.
+    // prompt library (v1.0.3 C1 → 3.0.3): drawer button opens the modal with
+    // categorized presets, natural ABot default (no instruction leakage), and reset.
     {
+        const { DEFAULT_SYSTEM_PROMPT, resolveSystemPrompt } = await import('file://' + path.join(esmDir, 'config.js'));
+        check('default system prompt has no instruction meta-leakage',
+            !DEFAULT_SYSTEM_PROMPT.includes('When asked about yourself') && DEFAULT_SYSTEM_PROMPT.includes('ABot'));
+        check('legacy system prompt resolves to clean ABot default',
+            resolveSystemPrompt('You are an AI assistant powered by ABot, a multi-model chat platform. Your goal is to be helpful, accurate, and concise. When asked about yourself, you can mention you are running on the ABot application.') === DEFAULT_SYSTEM_PROMPT);
         click($('sidebarPromptBtn'));
         await sleep(50);
         check('sidebar prompts button opens prompt modal', $('promptModal') && !$('promptModal').classList.contains('hidden'));
+        const chips = $('promptLibrary') ? [...$('promptLibrary').querySelectorAll('.prompt-chip')] : [];
+        check('prompt library renders categorized preset pills', chips.length >= 12, chips.length + ' presets');
+        if ($('promptTextarea') && $('promptResetBtn')) {
+            $('promptTextarea').value = 'Custom temporary instructions';
+            click($('promptResetBtn'));
+            await sleep(20);
+            check('prompt reset button restores clean ABot default', $('promptTextarea').value === DEFAULT_SYSTEM_PROMPT);
+        }
         window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await sleep(300);
         check('prompt modal Escape-closes', $('promptModal').classList.contains('hidden'));
@@ -675,7 +689,18 @@ function stubChain(label) {
 
         // 2.4.6: chat-row ⋮ menu Escape-closes (was outside-click only).
         const rowOptionsBtn = chatItem ? chatItem.closest('.chat-list-item').querySelector('.chat-options-btn') : null;
-        rowOptionsBtn?.click();
+        {
+            const realMM = window.matchMedia;
+            const realVibrate = window.navigator.vibrate;
+            const buzzes = [];
+            window.navigator.vibrate = (ms) => { buzzes.push(ms); return true; };
+            window.matchMedia = (q) => ({ matches: String(q).includes('pointer: coarse'), media: String(q), addEventListener() {}, addListener() {}, removeEventListener() {}, removeListener() {} });
+            rowOptionsBtn?.click();
+            check('chat options button triggers haptic vibration', buzzes.length === 1, buzzes.length + ' ticks');
+            window.matchMedia = realMM || ((q) => ({ matches: false, media: String(q), addEventListener() {}, addListener() {}, removeEventListener() {}, removeListener() {} }));
+            if (realVibrate) window.navigator.vibrate = realVibrate;
+            else delete window.navigator.vibrate;
+        }
         check('chat row options menu opens', !!window.document.querySelector('.chat-options-menu:not(.hidden)'));
         window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         check('Escape closes chat row options menu', !window.document.querySelector('.chat-options-menu:not(.hidden)'));
@@ -925,6 +950,27 @@ function stubChain(label) {
         check('collapsible sources block renders with link',
             !!srcEl && srcEl.querySelector('.source-pill')?.getAttribute('href') === 'https://example.com/guide');
 
+        // Unmatched </think> (prefilled Qwen template) must move prior text into thinking drawer
+        const unmatchedFetch = async () => {
+            const parts = [
+                sse({ choices: [{ delta: { content: 'Internal plan step. ' } }] }),
+                sse({ choices: [{ delta: { content: 'More analysis.</think>\n\nClean final answer.' } }] }),
+                enc.encode('data: [DONE]\n\n'),
+            ];
+            let j = 0;
+            return { ok: true, body: { getReader: () => ({ read: async () => (j < parts.length ? { done: false, value: parts[j++] } : { done: true, value: undefined }) }) } };
+        };
+        window.fetch = unmatchedFetch;
+        global.fetch = unmatchedFetch;
+        $('messageInput').value = 'qwen close tag probe';
+        await chatMod.sendMessage();
+        await sleep(80);
+        const qwenMsg = aiContainers().pop();
+        check('unmatched </think> moves reasoning into thinking drawer, not reply',
+            !!qwenMsg?.querySelector('details.thinking-block .thinking-body')?.textContent.includes('Internal plan step')
+            && qwenMsg?.querySelector('.content-span')?.textContent.includes('Clean final answer')
+            && !qwenMsg?.querySelector('.content-span')?.textContent.includes('Internal plan step'));
+
         // Chat switch mid-stream preserves background stream and updates stop button per chat
         state.chats['7778'] = { id: '7778', name: 'Other chat', model, systemPrompt: 'x', messages: [] };
         let abortedOld = false;
@@ -953,6 +999,23 @@ function stubChain(label) {
             !$('stopBtn').classList.contains('stop-hidden') && state.isStreaming);
         delete state.activeStreams['7777'];
         chatMod.syncStreamControlsForActiveChat();
+
+        // Google One Tap / Chrome FedCM ID token handling in auth.js
+        {
+            const { handleCredentialResponse } = await import('file://' + path.join(esmDir, 'auth.js'));
+            const prevProvider = window.firebase.auth.GoogleAuthProvider;
+            const prevSignIn = state.auth.signInWithCredential;
+            let gotIdToken = null, gotAccessToken = null;
+            window.firebase.auth.GoogleAuthProvider = { credential: (id, acc) => ({ id, acc }) };
+            state.auth.signInWithCredential = async (c) => { gotIdToken = c.id; gotAccessToken = c.acc; };
+            await handleCredentialResponse({ credential: 'fedcm-jwt-token' });
+            check('One Tap / FedCM credential passes idToken to Firebase', gotIdToken === 'fedcm-jwt-token' && gotAccessToken === null);
+            await handleCredentialResponse({ access_token: 'oauth-access-token' });
+            check('OAuth popup passes accessToken to Firebase', gotIdToken === null && gotAccessToken === 'oauth-access-token');
+            if (prevProvider === undefined) delete window.firebase.auth.GoogleAuthProvider;
+            else window.firebase.auth.GoogleAuthProvider = prevProvider;
+            state.auth.signInWithCredential = prevSignIn;
+        }
         check('export vault menu action present in chat options',
             !!window.document.querySelector('.chat-options-menu .export-vault-btn'));
         delete state.chats['7778'];
