@@ -4,7 +4,7 @@
  * Logic frozen; only imports/exports/state.* renames were applied.
  */
 
-import { GUEST_MESSAGE_LIMIT, getProviderColor } from './config.js';
+import { GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities } from './config.js';
 import { MODEL_CONFIG } from './config.js';
 import { applyModelColorTheme, syncComposerChips } from './ui.js';
 import { closeSidebar } from './ui.js';
@@ -514,6 +514,27 @@ window.editMessage = (chatId, msgIndex, container) => {
 };
 }
 
+export const syncStreamControlsForActiveChat = () => {
+    const activeStream = state.activeChatId ? state.activeStreams?.[String(state.activeChatId)] : null;
+    state.abortController = activeStream ? activeStream.abortController : null;
+    state.isStreaming = !!activeStream;
+    if (activeStream) {
+        dom.stopBtn?.classList.remove('stop-hidden');
+        if (dom.modelSelectorBtn) {
+            dom.modelSelectorBtn.disabled = true;
+            dom.modelSelectorBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+    } else {
+        dom.stopBtn?.classList.add('stop-hidden');
+        dom.jumpToLatest?.classList.add('hidden');
+        dom.jumpToLatest?.classList.remove('flex', 'jump-enter');
+        if (dom.modelSelectorBtn) {
+            dom.modelSelectorBtn.disabled = false;
+            dom.modelSelectorBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+    }
+};
+
 export const switchChat = (chatId) => {
     const newChatId = String(chatId);
     if (state.activeChatId === newChatId) {
@@ -525,22 +546,12 @@ export const switchChat = (chatId) => {
         clearInterval(state.titleAnimationInterval);
         state.titleAnimationInterval = null;
     }
-    // 3.0.1: switching chats aborts any active background stream targeting the previous chat,
-    // saving its partial response without corrupting or blocking the newly selected chat.
-    if (state.abortController) {
-        state.abortController.abort();
-        state.abortController = null;
-    }
-    // Reset composer UI cleanly for the target chat
-    dom.stopBtn?.classList.add('stop-hidden');
-    state.isStreaming = false;
-    dom.jumpToLatest?.classList.add('hidden');
-    dom.jumpToLatest?.classList.remove('flex', 'jump-enter');
-    dom.modelSelectorBtn.disabled = false;
-    dom.modelSelectorBtn?.classList.remove('opacity-50', 'cursor-not-allowed');
-
+    // 3.0.2: keep any in-flight stream on the previous chat running in the
+    // background instead of aborting it; only update the composer controls for
+    // the newly selected chat.
     state.activeChatId = newChatId;
     renderActiveChat();
+    syncStreamControlsForActiveChat();
     renderChatList(dom.searchChats.value);
     closeSidebar();
 };
@@ -849,7 +860,8 @@ const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, ope
         ? 'Thinking…'
         : (Number.isFinite(durationSec) && durationSec > 0 ? `Thought for ${durationSec}s` : 'Thought process');
     const pulse = live ? '<span class="thinking-pulse" aria-hidden="true"></span>' : '';
-    return `<details class="thinking-block"${open ? ' open' : ''}><summary class="thinking-summary">${CHEVRON_SVG}${pulse}<span class="thinking-label">${escapeHtmlStr(label)}</span></summary><div class="thinking-body">${escapeHtmlStr(thinkingText)}</div></details>`;
+    const bodyHtml = thinkingText ? renderMarkdownDual(thinkingText) : '';
+    return `<details class="thinking-block"${open ? ' open' : ''}><summary class="thinking-summary">${CHEVRON_SVG}${pulse}<span class="thinking-label">${escapeHtmlStr(label)}</span></summary><div class="thinking-body">${bodyHtml}</div></details>`;
 };
 
 const buildSourcesHtml = (sources = [], { open = false } = {}) => {
@@ -1094,11 +1106,10 @@ export const renderSearchResults = (term) => {
 
 /* NEW Code to Add (This replaces the old start of the function) */
 export const sendMessage = async () => {
-    // v2.0.15 fix (owner report: "two identical responses for one question"):
-    // sendMessage had NO in-flight guard, and isStreaming was set only after a
-    // Firestore await — Enter keydown + send tap (or a double-tap) in that
-    // window launched TWO streams for one prompt. Guard first, set immediately.
-    if (state.isStreaming) return;
+    // v2.0.15 / 3.0.2: prevent double-fire on the same chat while allowing
+    // other chats (e.g. a newly created chat) to remain usable while this one
+    // continues streaming in the background.
+    if (state.activeChatId && state.activeStreams?.[String(state.activeChatId)]) return;
     const activeUser = state.auth.currentUser; // Define user ONCE at the top.
     if (!activeUser) {
         console.error("Attempted to send message without an active user.");
@@ -1118,7 +1129,8 @@ export const sendMessage = async () => {
 
     const currentChat = state.chats[state.activeChatId];
     if (!currentChat) return;
-    const targetChatId = currentChat.id;
+    const targetChatId = String(currentChat.id || state.activeChatId);
+    const isCurrentActive = () => String(state.activeChatId) === targetChatId;
 
     let fullReply = "";
     let fullThinking = "";
@@ -1138,9 +1150,24 @@ export const sendMessage = async () => {
     let firstContentRendered = false;
 
     stopSpeaking(); // any ongoing narration ends when a new message is sent
-    state.isStreaming = true; // set BEFORE any await (double-fire window fix)
     const currentAbortController = new AbortController();
-    state.abortController = currentAbortController; // Create a new controller for this request
+    const streamId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    if (!state.activeStreams) state.activeStreams = {};
+    const streamState = {
+        abortController: currentAbortController,
+        streamId,
+        model: currentChat.model,
+        startedAt: Date.now(),
+        fullReply: '',
+        fullThinking: '',
+        thinkingStartedAt: null,
+        thinkingDurationSec: null,
+        collectedSources,
+        userToggledThinking: false,
+    };
+    state.activeStreams[targetChatId] = streamState;
+    state.isStreaming = true;
+    state.abortController = currentAbortController;
 
     // Create the user message object, now including the current model.
     // 2.2.4 (audit): every message now carries ts (Date.now()) — rendered as a
@@ -1186,12 +1213,14 @@ export const sendMessage = async () => {
     if (isFirstUserMessage) {
         // 2.2.8: the sidebar title block was removed — the header title is the
         // only place this animation shows now.
-        if (dom.headerChatTitle) dom.headerChatTitle.textContent = "Generating Title.";
+        if (isCurrentActive() && dom.headerChatTitle) {
+            dom.headerChatTitle.textContent = "Generating Title.";
+        }
         let dotCount = 1;
         // Start the animation and store its ID
         state.titleAnimationInterval = setInterval(() => {
             dotCount = (dotCount % 3) + 1; // Cycle dotCount between 1, 2, 3
-            if (dom.headerChatTitle && dom.headerChatTitle.textContent.startsWith("Generating")) { // Only animate if not already renamed
+            if (isCurrentActive() && dom.headerChatTitle && dom.headerChatTitle.textContent.startsWith("Generating")) { // Only animate if not already renamed
                 dom.headerChatTitle.textContent = "Generating Title" + ".".repeat(dotCount);
             }
         }, 500); // Update the text every half-second
@@ -1214,23 +1243,23 @@ export const sendMessage = async () => {
 
     // B2: single morphing control — the stop state overlays the send button
     // (same geometry, crossfade), no layout jump.
-    dom.stopBtn.classList.remove('stop-hidden');
-    state.isStreaming = true;
-
-    dom.modelSelectorBtn.disabled = true;
-    dom.modelSelectorBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    syncStreamControlsForActiveChat();
 
     const isGoogleModel = currentChat.model.startsWith('google/');
+    const getLiveBotSpan = () => (isCurrentActive()
+        ? dom.chatHistory.querySelector(`span[data-stream-id="${streamId}"]`)
+        : null);
     // Append the placeholder message with the current model's info
-    appendMessage({ role: 'assistant', content: '', model: currentChat.model, ts: Date.now() }, false, { isGoogle: isGoogleModel });
+    if (isCurrentActive()) {
+        appendMessage({ role: 'assistant', content: '', model: currentChat.model, ts: streamState.startedAt }, false, { isGoogle: isGoogleModel });
+        const allBotSpans = dom.chatHistory.querySelectorAll('span[id^="bot-msg-"]');
+        const initialSpan = allBotSpans[allBotSpans.length - 1];
+        if (initialSpan) initialSpan.dataset.streamId = streamId;
+    }
 
-    const allBotSpans = dom.chatHistory.querySelectorAll('span[id^="bot-msg-"]');
-    const latestBotMessageSpan = allBotSpans[allBotSpans.length - 1];
-
-    if (!latestBotMessageSpan) {
-        dom.stopBtn.classList.add('stop-hidden');
-        state.isStreaming = false;
-        state.abortController = null;
+    if (isCurrentActive() && !getLiveBotSpan()) {
+        delete state.activeStreams[targetChatId];
+        syncStreamControlsForActiveChat();
         return;
     }
 
@@ -1241,17 +1270,18 @@ export const sendMessage = async () => {
 
     const currentUser = state.auth.currentUser;
     if (!currentUser) {
-        // 2.4.15: this early return used to leave the stop button up forever
-        // (isStreaming never reset — same stuck-stop-mode bug class).
-        dom.stopBtn.classList.add('stop-hidden');
-        state.isStreaming = false;
-        state.abortController = null;
-        latestBotMessageSpan.innerHTML = "<strong>Authentication Error:</strong> You are not signed in.";
+        delete state.activeStreams[targetChatId];
+        syncStreamControlsForActiveChat();
+        const span = getLiveBotSpan();
+        if (span) span.innerHTML = "<strong>Authentication Error:</strong> You are not signed in.";
         return;
     }
 
     try {
         const cleanedMessages = messagesToSend.map(({ role, content }) => ({ role, content }));
+        const caps = modelCapabilities(currentChat.model);
+        const effectiveWebSearch = caps.alwaysWebSearch || (caps.webSearch && state.webSearchEnabled);
+        const effectiveThinking = caps.alwaysThinks || (caps.thinking && state.thinkingEnabled);
 
         const idToken = await currentUser.getIdToken(true);
 
@@ -1261,7 +1291,7 @@ export const sendMessage = async () => {
             body: JSON.stringify({
                 model: currentChat.model,
                 messages: cleanedMessages,
-                options: { webSearch: state.webSearchEnabled, thinking: state.thinkingEnabled },
+                options: { webSearch: effectiveWebSearch, thinking: effectiveThinking },
             }),
             signal: currentAbortController.signal
         });
@@ -1315,16 +1345,17 @@ export const sendMessage = async () => {
                     // place) — the user sees one bubble morph, never a second
                     // one appearing next to the placeholder.
                     const safeErr = errMsg.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                    if (latestBotMessageSpan) {
-                        latestBotMessageSpan.innerHTML =
+                    const errSpan = getLiveBotSpan();
+                    if (errSpan) {
+                        errSpan.innerHTML =
                             `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${safeErr}</div>${RETRY_BTN_HTML}`;
                         // 2.2.4 (audit): these morphed-in cards bypass the
                         // index-based wiring inside appendMessage — attach here.
-                        latestBotMessageSpan.querySelector('.retry-btn')?.addEventListener('click', (e) => { e.stopPropagation(); regenerateLastResponse(); });
+                        errSpan.querySelector('.retry-btn')?.addEventListener('click', (e) => { e.stopPropagation(); regenerateLastResponse(); });
                         // 2.4.15: strip the placeholder's copy · speak pair — the
                         // error card morphs in and offers no copy affordance.
-                        latestBotMessageSpan.closest('.message-container')?.querySelectorAll('.copy-message-btn, .speak-btn').forEach((btn) => btn.remove());
-                    } else {
+                        errSpan.closest('.message-container')?.querySelectorAll('.copy-message-btn, .speak-btn').forEach((btn) => btn.remove());
+                    } else if (isCurrentActive()) {
                         dom.chatHistory.querySelector('.typing-indicator')?.closest('.message-container')?.remove();
                         const now = currentChat.messages.length;
                         appendMessage({ role: 'assistant', content: errMsg, model: currentChat.model, isError: true }, false, { index: now });
@@ -1340,25 +1371,32 @@ export const sendMessage = async () => {
                     try {
                         const parsed = JSON.parse(jsonStr);
 
-                        const ensureStreamShell = () => {
-                            if (!isFirstChunk) return;
-                            latestBotMessageSpan.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="blinking-cursor"></span><span class="sources-slot"></span>';
+                        const ensureStreamShell = (span) => {
+                            if (!span) return;
+                            if (!span.querySelector('.content-span')) {
+                                span.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="blinking-cursor"></span><span class="sources-slot"></span>';
+                            }
                             isFirstChunk = false;
                         };
 
                         const syncThinkingDom = (live) => {
                             if (!fullThinking) return;
-                            ensureStreamShell();
-                            const slot = latestBotMessageSpan.querySelector('.thinking-slot');
+                            const span = getLiveBotSpan();
+                            if (!span) return;
+                            ensureStreamShell(span);
+                            const slot = span.querySelector('.thinking-slot');
                             if (!slot) return;
                             let details = slot.querySelector('.thinking-block');
                             if (!details) {
                                 slot.innerHTML = buildThinkingHtml(fullThinking, { live, durationSec: thinkingDurationSec, open: live && !userToggledThinking });
                                 details = slot.querySelector('.thinking-block');
-                                details?.addEventListener('toggle', () => { userToggledThinking = true; });
+                                details?.addEventListener('toggle', () => {
+                                    userToggledThinking = true;
+                                    streamState.userToggledThinking = true;
+                                });
                             } else {
                                 const bodyEl = details.querySelector('.thinking-body');
-                                if (bodyEl) bodyEl.textContent = fullThinking;
+                                if (bodyEl) bodyEl.innerHTML = renderMarkdownDual(fullThinking);
                                 const labelEl = details.querySelector('.thinking-label');
                                 if (labelEl) {
                                     labelEl.textContent = live
@@ -1374,8 +1412,10 @@ export const sendMessage = async () => {
 
                         const syncSourcesDom = () => {
                             if (!collectedSources.length) return;
-                            ensureStreamShell();
-                            const slot = latestBotMessageSpan.querySelector('.sources-slot');
+                            const span = getLiveBotSpan();
+                            if (!span) return;
+                            ensureStreamShell(span);
+                            const slot = span.querySelector('.sources-slot');
                             if (slot) slot.innerHTML = buildSourcesHtml(collectedSources, { open: false });
                         };
 
@@ -1402,21 +1442,28 @@ export const sendMessage = async () => {
                         }
 
                         if (reasoningDelta) {
-                            if (thinkingStartedAt === null) thinkingStartedAt = Date.now();
+                            if (thinkingStartedAt === null) {
+                                thinkingStartedAt = Date.now();
+                                streamState.thinkingStartedAt = thinkingStartedAt;
+                            }
                             fullThinking += reasoningDelta;
+                            streamState.fullThinking = fullThinking;
                             syncThinkingDom(!fullReply);
                         }
 
                         if (contentDelta) {
                             if (fullThinking && thinkingDurationSec === null && thinkingStartedAt !== null) {
                                 thinkingDurationSec = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
+                                streamState.thinkingDurationSec = thinkingDurationSec;
                                 syncThinkingDom(false);
                             }
                             fullReply += contentDelta;
+                            streamState.fullReply = fullReply;
 
-                            if (!firstContentRendered) {
-                                ensureStreamShell();
-                                const ch = latestBotMessageSpan.querySelector('.content-span');
+                            const activeSpan = getLiveBotSpan();
+                            if (!firstContentRendered && activeSpan) {
+                                ensureStreamShell(activeSpan);
+                                const ch = activeSpan.querySelector('.content-span');
                                 if (ch) ch.innerHTML = renderMarkdownDual(fullReply);
                                 firstContentRendered = true;
                             } else {
@@ -1428,8 +1475,11 @@ export const sendMessage = async () => {
                                         streamFlushScheduled = false;
                                         if (streamDone || !streamFlushNeeded) return;
                                         streamFlushNeeded = false;
+                                        const flushSpan = getLiveBotSpan();
+                                        if (!flushSpan) return;
+                                        ensureStreamShell(flushSpan);
                                         if (fullThinking && !fullReply) syncThinkingDom(true);
-                                        const contentHolder = latestBotMessageSpan.querySelector('.content-span');
+                                        const contentHolder = flushSpan.querySelector('.content-span');
                                         if (contentHolder && fullReply) contentHolder.innerHTML = renderMarkdownDual(fullReply);
                                         window.__abotFollowBottom?.();
                                     }, 100);
@@ -1467,37 +1517,43 @@ export const sendMessage = async () => {
             thinkingDurationSec = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
         }
 
-        if (isFirstChunk && (fullThinking || fullReply || collectedSources.length)) {
-            latestBotMessageSpan.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="sources-slot"></span>';
-            isFirstChunk = false;
-        }
-        const thinkingSlot = latestBotMessageSpan.querySelector('.thinking-slot');
-        if (thinkingSlot && fullThinking) {
-            thinkingSlot.innerHTML = buildThinkingHtml(fullThinking, { live: false, durationSec: thinkingDurationSec, open: false });
-        }
-        const contentHolder = latestBotMessageSpan.querySelector('.content-span');
-        const cursor = latestBotMessageSpan.querySelector('.blinking-cursor');
-        if (contentHolder) contentHolder.innerHTML = renderMarkdownDual(fullReply);
-        if (cursor) cursor.remove();
-        const sourcesSlot = latestBotMessageSpan.querySelector('.sources-slot');
-        if (sourcesSlot && collectedSources.length) {
-            sourcesSlot.innerHTML = buildSourcesHtml(collectedSources, { open: false });
-        }
-
-        latestBotMessageSpan.closest('.prose').querySelectorAll('pre code').forEach(block => {
-            decorateCodeBlock(block); // 2.9.7: header + language label + Copy
-            highlightWhenReady(block);
-        });
-
         const assistantMsg = { role: 'assistant', content: fullReply, model: currentChat.model, ts: Date.now() };
         if (fullThinking) assistantMsg.thinking = fullThinking;
         if (Number.isFinite(thinkingDurationSec)) assistantMsg.thinkingDurationSec = thinkingDurationSec;
         if (collectedSources.length) assistantMsg.sources = collectedSources;
         currentChat.messages.push(assistantMsg);
-        // 2.4.9: reply finished — reveal the static end-of-reply action row.
-        attachEndActionRow(latestBotMessageSpan, currentChat.messages.length - 1);
-        if (localStorage.getItem('abot-auto-tts') === 'true' && fullReply) {
-            speakText(fullReply);
+
+        const finalSpan = getLiveBotSpan();
+        if (finalSpan) {
+            if (!finalSpan.querySelector('.content-span') && (fullThinking || fullReply || collectedSources.length)) {
+                finalSpan.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="sources-slot"></span>';
+                isFirstChunk = false;
+            }
+            const thinkingSlot = finalSpan.querySelector('.thinking-slot');
+            if (thinkingSlot && fullThinking) {
+                thinkingSlot.innerHTML = buildThinkingHtml(fullThinking, { live: false, durationSec: thinkingDurationSec, open: false });
+            }
+            const contentHolder = finalSpan.querySelector('.content-span');
+            const cursor = finalSpan.querySelector('.blinking-cursor');
+            if (contentHolder) contentHolder.innerHTML = renderMarkdownDual(fullReply);
+            if (cursor) cursor.remove();
+            const sourcesSlot = finalSpan.querySelector('.sources-slot');
+            if (sourcesSlot && collectedSources.length) {
+                sourcesSlot.innerHTML = buildSourcesHtml(collectedSources, { open: false });
+            }
+
+            finalSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
+                decorateCodeBlock(block); // 2.9.7: header + language label + Copy
+                highlightWhenReady(block);
+            });
+
+            // 2.4.9: reply finished — reveal the static end-of-reply action row.
+            attachEndActionRow(finalSpan, currentChat.messages.length - 1);
+            if (localStorage.getItem('abot-auto-tts') === 'true' && fullReply) {
+                speakText(fullReply);
+            }
+        } else if (isFirstChunk) {
+            isFirstChunk = false;
         }
 
 
@@ -1514,60 +1570,48 @@ export const sendMessage = async () => {
             }
             const finalContent = fullReply || "";
             const stoppedMessage = finalContent + '\n\n*-- Generation stopped --*';
-            if (latestBotMessageSpan && state.activeChatId === targetChatId) {
-                const thHtml = buildThinkingHtml(fullThinking, { live: false, durationSec: thinkingDurationSec, open: false });
-                const srcHtml = buildSourcesHtml(collectedSources, { open: false });
-                latestBotMessageSpan.innerHTML = `${thHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>${srcHtml}`;
-                latestBotMessageSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
-                    decorateCodeBlock(block);
-                    highlightWhenReady(block);
-                });
-            }
             const abortedMsg = { role: 'assistant', content: stoppedMessage, model: currentChat.model, ts: Date.now() };
             if (fullThinking) abortedMsg.thinking = fullThinking;
             if (Number.isFinite(thinkingDurationSec)) abortedMsg.thinkingDurationSec = thinkingDurationSec;
             if (collectedSources.length) abortedMsg.sources = collectedSources;
             currentChat.messages.push(abortedMsg);
-            // 2.4.9: a stopped generation is finished too — show the end row.
-            attachEndActionRow(latestBotMessageSpan, currentChat.messages.length - 1);
+
+            const abortSpan = getLiveBotSpan();
+            if (abortSpan) {
+                const thHtml = buildThinkingHtml(fullThinking, { live: false, durationSec: thinkingDurationSec, open: false });
+                const srcHtml = buildSourcesHtml(collectedSources, { open: false });
+                abortSpan.innerHTML = `${thHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>${srcHtml}`;
+                abortSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
+                    decorateCodeBlock(block);
+                    highlightWhenReady(block);
+                });
+                // 2.4.9: a stopped generation is finished too — show the end row.
+                attachEndActionRow(abortSpan, currentChat.messages.length - 1);
+            }
         } else {
             console.error("sendMessage stream error:", error);
             streamFailed = true;
             streamDone = true; // 2.1.3: pending throttled flush must not overwrite the error card
-            dom.chatHistory.querySelector('.typing-indicator')?.closest('.message-container')?.remove();
             const netErrMsg = { role: 'assistant', content: 'Connection error: ' + (error.message || 'could not reach the server.'), model: currentChat.model, isError: true, ts: Date.now() };
             currentChat.messages.push(netErrMsg);
-            appendMessage(netErrMsg, false, { index: currentChat.messages.length - 1 });
+            if (isCurrentActive()) {
+                dom.chatHistory.querySelector('.typing-indicator')?.closest('.message-container')?.remove();
+                appendMessage(netErrMsg, false, { index: currentChat.messages.length - 1 });
+            }
         }
     }
     finally {
-        // --- 2.4.15: reset the composer UI FIRST. The Firestore save below can
-        // hang for minutes on a broken connection ("Failed to fetch") — the
-        // stop button, chips and model selector must never wait for it (owner
-        // report: the send button stayed in stop mode until a page refresh).
-        // 3.0.1: only reset composer UI elements if the user is still on targetChatId.
-        if (state.activeChatId === targetChatId) {
-            dom.stopBtn.classList.add('stop-hidden');
-            state.isStreaming = false;
-            // Stream over: the E1 pill must never outlive the reply (no scroll
-            // event fires here if the user is parked above, so hide it directly).
-            dom.jumpToLatest?.classList.add('hidden');
-            dom.jumpToLatest?.classList.remove('flex', 'jump-enter');
-            state.abortController = null;
+        // --- 2.4.15 / 3.0.2: clear this chat's stream slot FIRST and sync the
+        // composer controls if the user is still viewing targetChatId.
+        delete state.activeStreams[targetChatId];
+        if (isCurrentActive()) {
+            syncStreamControlsForActiveChat();
             state.webSearchEnabled = false;
             state.thinkingEnabled = false;
             syncComposerChips();
-            // v2.0.21: release any stray scroll lock + settle the view so the
-            // latest content is never stuck behind the composer (owner report:
-            // "can't scroll until refresh" on mobile).
             window.__abotUnlockScroll?.();
             window.__abotSyncScrollPadding?.();
             window.__abotFollowBottom?.();
-            dom.modelSelectorBtn.disabled = false;
-            dom.modelSelectorBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-        } else if (state.abortController === currentAbortController) {
-            state.abortController = null;
-            state.isStreaming = false;
         }
 
         // 2. Save the final state of the chat to Firestore.
@@ -1743,17 +1787,41 @@ export const renderActiveChat = () => {
     if (chat.messages && chat.messages.length === 1 && isEmptyChat(chat)) {
         chat.messages = [];
     }
-    if (!chat.messages || chat.messages.length === 0) {
+    if ((!chat.messages || chat.messages.length === 0) && !state.activeStreams?.[String(state.activeChatId)]) {
         renderEmptyState();
     } else {
         setEmptyMode(false);
-        chat.messages.forEach((msg, index) => appendMessage(msg, true, { index }));
+        (chat.messages || []).forEach((msg, index) => appendMessage(msg, true, { index }));
+        const liveStream = state.activeStreams?.[String(state.activeChatId)];
+        if (liveStream) {
+            appendMessage(
+                { role: 'assistant', content: '', model: liveStream.model, ts: liveStream.startedAt },
+                false,
+                { isGoogle: liveStream.model.startsWith('google/') }
+            );
+            const allBotSpans = dom.chatHistory.querySelectorAll('span[id^="bot-msg-"]');
+            const span = allBotSpans[allBotSpans.length - 1];
+            if (span) {
+                span.dataset.streamId = liveStream.streamId;
+                if (liveStream.fullThinking || liveStream.fullReply || liveStream.collectedSources.length) {
+                    const thHtml = buildThinkingHtml(liveStream.fullThinking, {
+                        live: !liveStream.fullReply,
+                        durationSec: liveStream.thinkingDurationSec,
+                        open: !liveStream.fullReply && !liveStream.userToggledThinking,
+                    });
+                    const contentHtml = liveStream.fullReply ? renderMarkdownDual(liveStream.fullReply) : '';
+                    const srcHtml = buildSourcesHtml(liveStream.collectedSources, { open: false });
+                    span.innerHTML = `<span class="thinking-slot">${thHtml}</span><span class="content-span">${contentHtml}</span><span class="blinking-cursor"></span><span class="sources-slot">${srcHtml}</span>`;
+                }
+            }
+        }
     }
     // Update header elements
     if (dom.headerChatTitle) dom.headerChatTitle.textContent = chat.name;
     dom.modelSelectorLabel.textContent = MODEL_CONFIG[chat.model]?.name || 'Select Model';
     applyModelColorTheme(chat.model);
     syncComposerChips();
+    syncStreamControlsForActiveChat();
     // v2.0.18: re-renders (chat switch, model switch, timestamp toggle) land
     // the view wherever the old scroll was — pin to the newest content when
     // the user is in follow mode so replies never sit behind the composer.

@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.2`** (current head is `3.0.1`)
+> - **`main` → `3.0.3`** (current head is `3.0.2`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,20 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.2 - background chat streaming across new chats, locked chips, thinking format & toggle fix
+- **Date**: 2026-11-29
+- **Why**: owner feedback batch — (a) creating a new chat or switching chats mid-stream prematurely aborted the running generation with "*-- Generation stopped --*"; (b) models that always reason or ground search had active thinking/search chips that could be clicked into an invalid off state; (c) Gemini, NVIDIA NIM, and OpenRouter models with toggleable thinking kept thinking active even when the chip was off because explicit disable flags were omitted; (d) thinking block text rendered as unformatted, unaligned text blocks without paragraph or typography spacing.
+- **Background streaming & chat isolation (`js/state.js`, `js/chat.js`, `js/app.js`, `js/utils.js`)**:
+  - Replaced the global stream-abort on chat switch with per-chat `state.activeStreams[chatId]` tracking.
+  - Creating a new chat or switching chats mid-stream keeps previous streams running in the background without aborting; composer stop/send controls dynamically track the actively viewed chat via `syncStreamControlsForActiveChat()`.
+  - Switching back to a background-streaming chat rehydrates the in-progress stream and restores `#stopBtn`.
+- **Capability chip locking & explicit backend toggles (`js/config.js`, `js/ui.js`, `js/app.js`, `lib/chat-providers.js`, `src/input.css`)**:
+  - Added `alwaysThinks` and `alwaysWebSearch` model capability checks.
+  - Locked models (such as `nemotron-3-nano-omni...reasoning`) now display active, unclickable chips (`.chip-locked`) with explanatory tooltips.
+  - Backend now explicitly sets `thinkingBudget: 0` / `includeThoughts: false` for Gemini, `enable_thinking: false` for NVIDIA NIM, and `reasoning: { enabled: false, exclude: true }` for OpenRouter when thinking is toggled off.
+- **Formatted thinking blocks (`js/chat.js`, `src/input.css`)**:
+  - Thinking traces are rendered through `renderMarkdownDual()` and styled with `.thinking-body` markdown typography (paragraphs, headings, lists, code, and quotes).
 
 ### 3.0.1 - live model refresh, real Thinking & Web Search, compiled Wasm vault, paid-key hardening & switch safety
 - **Date**: 2026-11-29

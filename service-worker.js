@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v91'; // 3.0.1: wasm-engine precache + chat switch/thinking/search updates
+const CACHE_NAME = 'abot-cache-v92'; // 3.0.2: background streaming across chat switches, chip locking, thinking markdown format
 const STATIC_ASSETS = [
     '/',
     '/index.html',

@@ -1331,6 +1331,12 @@ mark {
     border-color: rgb(var(--c-coral) / 0.5);
     background-color: rgb(var(--c-coral-soft) / 0.6);
 }
+.composer-chip.chip-locked {
+    cursor: default;
+}
+.composer-chip.chip-locked:active {
+    transform: none;
+}
 .composer-chip:disabled {
     opacity: 0.4;
     cursor: not-allowed;
@@ -2034,15 +2040,69 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     50% { opacity: 1; transform: scale(1.1); }
 }
 .thinking-body {
-    margin-top: 0.45rem;
-    padding-top: 0.45rem;
+    margin-top: 0.5rem;
+    padding: 0.6rem 0.25rem 0.15rem 0.1rem;
     border-top: 1px solid rgb(var(--c-hairline) / 0.7);
     font-size: 12.5px;
-    line-height: 1.55;
+    line-height: 1.65;
     color: rgb(var(--c-muted));
-    white-space: pre-wrap;
-    max-height: 16rem;
+    text-align: left;
+    white-space: normal;
+    word-break: break-word;
+    max-height: 18rem;
     overflow-y: auto;
+}
+.thinking-body p {
+    margin: 0 0 0.6em;
+}
+.thinking-body p:last-child {
+    margin-bottom: 0;
+}
+.thinking-body ul,
+.thinking-body ol {
+    margin: 0.4em 0 0.65em;
+    padding-left: 1.3rem;
+}
+.thinking-body ul { list-style: disc; }
+.thinking-body ol { list-style: decimal; }
+.thinking-body li {
+    margin-bottom: 0.3em;
+}
+.thinking-body li:last-child {
+    margin-bottom: 0;
+}
+.thinking-body h1,
+.thinking-body h2,
+.thinking-body h3,
+.thinking-body h4 {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgb(var(--c-ink));
+    margin: 0.7em 0 0.35em;
+}
+.thinking-body strong {
+    font-weight: 600;
+    color: rgb(var(--c-ink) / 0.9);
+}
+.thinking-body code {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 11.5px;
+    background-color: rgb(var(--c-hairline) / 0.55);
+    padding: 0.1em 0.32em;
+    border-radius: 0.25rem;
+}
+.thinking-body pre {
+    margin: 0.5em 0;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.45rem;
+    background-color: rgb(var(--c-canvas) / 0.8);
+    border: 1px solid rgb(var(--c-hairline) / 0.8);
+    overflow-x: auto;
+}
+.thinking-body blockquote {
+    margin: 0.5em 0;
+    padding-left: 0.75rem;
+    border-left: 2px solid rgb(var(--c-hairline));
 }
 .sources-block {
     margin-top: 0.75rem;

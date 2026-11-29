@@ -176,12 +176,12 @@ function initApp() {
     // Capability gating lives in syncComposerChips(); re-sync after each toggle
     // so the active visual state follows the (possibly re-gated) state.
     dom.webSearchChip?.addEventListener('click', () => {
-        if (dom.webSearchChip.disabled) return;
+        if (dom.webSearchChip.disabled || dom.webSearchChip.classList.contains('chip-locked')) return;
         state.webSearchEnabled = !state.webSearchEnabled;
         syncComposerChips();
     });
     dom.thinkingChip?.addEventListener('click', () => {
-        if (dom.thinkingChip.disabled) return;
+        if (dom.thinkingChip.disabled || dom.thinkingChip.classList.contains('chip-locked')) return;
         state.thinkingEnabled = !state.thinkingEnabled;
         syncComposerChips();
     });
@@ -669,10 +669,12 @@ function initApp() {
     dom.messageInput.addEventListener('keydown', e => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), sendMessage()));
     dom.stopBtn.addEventListener('click', () => {
         stopSpeaking();
-        // 3.0.1: abort the active stream; sendMessage's AbortError handler cleanly renders
-        // stoppedMessage via renderMarkdownDual, attaches action rows, and saves to Firestore.
-        if (state.abortController) {
-            state.abortController.abort();
+        // 3.0.2: abort only the currently viewed chat's stream; other background
+        // chats continue generating untouched.
+        const activeStream = state.activeChatId ? state.activeStreams?.[String(state.activeChatId)] : null;
+        const controller = activeStream?.abortController || state.abortController;
+        if (controller) {
+            controller.abort();
         }
     });
 
