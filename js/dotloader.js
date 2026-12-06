@@ -38,7 +38,12 @@ export const initDotLoader = (grid) => {
     let index = 0;
     const applyFrame = () => {
         const frame = FRAMES[index];
-        dots.forEach((dot, i) => dot.classList.toggle('active', frame.includes(i)));
+        dots.forEach((dot, i) => {
+            const isActive = frame.includes(i);
+            const isBall = isActive && (i % 7 !== 0 && i % 7 !== 6);
+            dot.classList.toggle('active', isActive);
+            dot.classList.toggle('ball', isBall);
+        });
         index = (index + 1) % FRAMES.length;
     };
 

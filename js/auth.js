@@ -219,46 +219,11 @@ const ensureGisInitialized = () => {
             cancel_on_tap_outside: false,
             itp_support: true,
             use_fedcm_for_prompt: true,
-            use_fedcm_for_button: true,
             context: 'signin',
         });
         isGisOneTapInitialized = true;
     }
     return gisId;
-};
-
-const renderFedcmGoogleButton = (gisId) => {
-    const slot = document.getElementById('google-signin-slot');
-    if (!gisId || typeof gisId.renderButton !== 'function' || !slot) return;
-    if (slot.dataset.rendered === '1' && slot.childElementCount > 0) {
-        slot.classList.remove('hidden');
-        if (dom.googleSigninBtn) dom.googleSigninBtn.classList.add('hidden');
-        return;
-    }
-    try {
-        const isDark = document.documentElement.classList.contains('dark');
-        const measured = Math.round(dom.googleSigninBtn?.getBoundingClientRect?.().width || slot.parentElement?.clientWidth || 320);
-        const width = Math.max(220, Math.min(400, measured || 320));
-        slot.innerHTML = '';
-        gisId.renderButton(slot, {
-            type: 'standard',
-            theme: isDark ? 'filled_black' : 'outline',
-            size: 'large',
-            text: 'continue_with',
-            shape: 'pill',
-            logo_alignment: 'left',
-            width,
-        });
-        if (slot.childElementCount > 0) {
-            slot.dataset.rendered = '1';
-            slot.classList.remove('hidden');
-            if (dom.googleSigninBtn) dom.googleSigninBtn.classList.add('hidden');
-        }
-    } catch (renderErr) {
-        console.warn('[ABot] FedCM Google button render fell back to custom button:', renderErr);
-        slot.classList.add('hidden');
-        if (dom.googleSigninBtn) dom.googleSigninBtn.classList.remove('hidden');
-    }
 };
 
 const triggerGoogleOAuthPopupFallback = () => {
@@ -569,14 +534,12 @@ state.auth.onAuthStateChanged(async (user) => {
         showLoginView();
 
         // Initialize Google Identity Services One Tap + Chrome FedCM prompt once,
-        // render Google's FedCM active-mode button on mobile/desktop (no new tab),
         // and display the native FedCM / One Tap bottom sheet when signed out.
         clearGisOneTapRetry();
         const launchGoogleOneTap = (attempt = 0) => {
             if (state.auth && state.auth.currentUser) return;
             const gisId = ensureGisInitialized();
             if (gisId) {
-                renderFedcmGoogleButton(gisId);
                 try {
                     gisId.prompt();
                 } catch (promptErr) {
