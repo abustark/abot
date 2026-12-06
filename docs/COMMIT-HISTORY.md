@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.4`** (current head is `3.0.3`)
+> - **`main` → `3.0.5`** (current head is `3.0.4`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,16 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.4 - Pong dot-loader ball color fix & clean Google One Tap/FedCM auth card
+- **Date**: 2026-11-30
+- **Why**: owner visual polish — (a) `.dot-loader span:nth-child(22)` had pinned the middle dot of the left Pong paddle (`row 3, col 0`) white instead of the moving ball; (b) mounting the cross-origin GIS `renderButton` iframe alongside `#google-signin-btn` showed two Google buttons and an opaque white iframe slab in Chrome dark mode.
+- **Dot-loader Pong ball (`js/dotloader.js`, `src/input.css`, `dist/output.css`)**:
+  - Updated `initDotLoader()` to toggle `.ball` on the active ball dot inside court columns `1..5` (`i % 7 !== 0 && i % 7 !== 6`) while keeping both paddles coral.
+  - Replaced `span:nth-child(22)` with `.dot-loader span.ball`: crisp `#fff` in dark mode and `rgb(var(--c-ink))` in light mode for high contrast against `--c-canvas`.
+- **Clean Auth Card + One Tap/FedCM (`index.html`, `js/auth.js`, `service-worker.js`)**:
+  - Removed `#google-signin-slot` and `renderFedcmGoogleButton()`, restoring the single theme-matched `#google-signin-btn` (`Continue with Google`) paired with `gisId.prompt()` (`use_fedcm_for_prompt: true`) and OAuth fallback when suppressed.
+  - Bumped cache to `abot-cache-v94`.
 
 ### 3.0.3 - FedCM & One Tap sign-in, prompt sheet UI, Qwen thinking, send/stop polish, haptics & security
 - **Date**: 2026-11-29

@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v93'; // 3.0.3: polished send/stop, sidebar haptics, prompt sheet, Qwen thinking, security & FedCM/One Tap
+const CACHE_NAME = 'abot-cache-v94'; // 3.0.4: Pong dot-loader ball highlight + clean Google One Tap/FedCM auth card
 const STATIC_ASSETS = [
     '/',
     '/index.html',
