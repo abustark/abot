@@ -1000,9 +1000,43 @@ function stubChain(label) {
         delete state.activeStreams['7777'];
         chatMod.syncStreamControlsForActiveChat();
 
-        // Google One Tap / Chrome FedCM ID token handling in auth.js
+        // Google One Tap / Chrome FedCM ID token handling & button rendering in auth.js
         {
-            const { handleCredentialResponse } = await import('file://' + path.join(esmDir, 'auth.js'));
+            const { handleCredentialResponse, renderFedcmGoogleButton } = await import('file://' + path.join(esmDir, 'auth.js'));
+            const wrap = $('google-signin-wrap');
+            const slot = $('google-signin-slot');
+            const fallbackBtn = $('google-signin-btn');
+            check('GIS wrapper uses light color-scheme and pill overflow-hidden slot',
+                !!wrap && wrap.style.colorScheme === 'light'
+                && !!slot && slot.classList.contains('rounded-full') && slot.classList.contains('overflow-hidden'));
+            check('fallback Google button hidden by default (no duplicate button)',
+                !!fallbackBtn && fallbackBtn.classList.contains('hidden'));
+
+            let initOpts = null;
+            let renderOpts = null;
+            let renderTarget = null;
+            const prevGoogle = window.google;
+            window.google = {
+                accounts: {
+                    id: {
+                        initialize: (opts) => { initOpts = opts; },
+                        renderButton: (el, opts) => { renderTarget = el; renderOpts = opts; el.innerHTML = '<div>GIS</div>'; },
+                    },
+                },
+            };
+            renderFedcmGoogleButton();
+            check('GIS initialize enables FedCM for both button and prompt',
+                !!initOpts && initOpts.use_fedcm_for_button === true && initOpts.use_fedcm_for_prompt === true
+                && initOpts.auto_select === false && initOpts.cancel_on_tap_outside === false && initOpts.itp_support === true);
+            check('GIS renderButton renders filled_black pill continue_with button into slot',
+                renderTarget === slot && !!renderOpts
+                && renderOpts.type === 'standard' && renderOpts.theme === 'filled_black'
+                && renderOpts.size === 'large' && renderOpts.shape === 'pill'
+                && renderOpts.text === 'continue_with' && renderOpts.logo_alignment === 'left'
+                && fallbackBtn.classList.contains('hidden'));
+            if (prevGoogle === undefined) delete window.google;
+            else window.google = prevGoogle;
+
             const prevProvider = window.firebase.auth.GoogleAuthProvider;
             const prevSignIn = state.auth.signInWithCredential;
             let gotIdToken = null, gotAccessToken = null;

@@ -66,7 +66,8 @@ app.use(helmet({
             ],
             styleSrc: [
                 "'self'",
-                "'unsafe-inline'"
+                "'unsafe-inline'",
+                "https://accounts.google.com"
             ],
             fontSrc: ["'self'"],
             imgSrc: ["'self'", "data:", "https://i.pravatar.cc", "https://*.googleusercontent.com"],

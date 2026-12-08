@@ -546,6 +546,9 @@
         border-color 160ms var(--ease-out),
         transform 120ms var(--ease-out);
 }
+.auth-secondary.hidden {
+    display: none;
+}
 .auth-secondary:hover {
     background: rgb(var(--c-card));
     border-color: rgb(var(--c-coral) / 0.35);
@@ -1541,8 +1544,10 @@ h1, h2, h3, .prose h1, .prose h2, .prose h3 { text-wrap: balance; }
 .msg-timestamp { font-variant-numeric: tabular-nums; }
 
 /* CSS-only tooltips (roadmap #7) — token colors, 150–200ms, no JS.
-   Usage: <button data-tooltip="New chat">. Pseudo-element, so zero DOM cost. */
-[data-tooltip] { position: relative; }
+   Usage: <button data-tooltip="New chat">. Pseudo-element, so zero DOM cost.
+   :where() keeps specificity (0,0,0) so .absolute/.fixed utilities on
+   tooltipped controls (e.g. #stopBtn, #jumpToLatest) are never overridden. */
+:where([data-tooltip]) { position: relative; }
 [data-tooltip]::after {
     content: attr(data-tooltip);
     position: absolute;
