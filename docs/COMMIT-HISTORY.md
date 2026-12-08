@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.5`** (current head is `3.0.4`)
+> - **`main` → `3.0.6`** (current head is `3.0.5`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,18 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.5 - FedCM Google button flow & composer send button alignment
+- **Date**: 2026-12-08
+- **Why**: owner parity + layout fixes — (a) custom `<button>` elements cannot trigger Chrome FedCM Active Mode (desktop tab-region popup / mobile bottom sheet) in GIS; matched the CoverCraft FedCM `renderButton` setup without dark-mode white iframe slabs; (b) `[data-tooltip] { position: relative; }` overrode `.absolute` on `#stopBtn`, keeping `#stopBtn` in flex flow and pushing `#sendBtn` inward toward the right-middle of the composer on desktop and mobile.
+- **Google FedCM Active Mode (`index.html`, `src/input.css`, `dist/output.css`, `js/dom.js`, `js/auth.js`, `server.js`)**:
+  - Added `#google-signin-wrap` (`color-scheme: light`) + pill-clipped `#google-signin-slot` (`rounded-full overflow-hidden ring-1 ring-hairline`), and hid legacy `#google-signin-btn` by default via `.auth-secondary.hidden`.
+  - Enabled `use_fedcm_for_button: true` alongside `use_fedcm_for_prompt: true` in `ensureGisInitialized()`, added `renderFedcmGoogleButton()` (`filled_black`, `large`, `pill`, `continue_with`) with `showGoogleFallbackButton()` retry/error fallback, and added `https://accounts.google.com` to `server.js` Helmet `styleSrc`.
+- **Composer Send/Stop Alignment (`src/input.css`, `index.html`)**:
+  - Lowered tooltip specificity to `:where([data-tooltip]) { position: relative; }` so `#stopBtn` (`data-tooltip="Stop"`) keeps `position: absolute; inset: 0;` and stops offsetting `#sendBtn`.
+  - Placed the `#sendBtn`/`#stopBtn` wrapper after chips (`-mr-1 md:mr-0`) and removed excess `pr-0.5` on the composer action row.
+- **Tests (`tools/interaction-test.js`)**:
+  - Added interaction assertions covering `#google-signin-wrap`, `#google-signin-slot`, hidden `#google-signin-btn`, `use_fedcm_for_button: true`, and `renderFedcmGoogleButton()`.
 
 ### 3.0.4 - Pong dot-loader ball color fix & clean Google One Tap/FedCM auth card
 - **Date**: 2026-11-30

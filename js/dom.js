@@ -102,6 +102,8 @@ dom.emptySuggestions = document.getElementById('emptySuggestions');
 export function initDomExtras() {
 dom.promptLibrary = document.getElementById('promptLibrary');
 
-// 4. Attach the listener for YOUR custom Google button.
+// Official GIS FedCM button wrapper + fallback custom Google button.
+dom.googleSigninWrap = document.getElementById('google-signin-wrap');
+dom.googleSigninSlot = document.getElementById('google-signin-slot');
 dom.googleSigninBtn = document.getElementById('google-signin-btn');
 }
