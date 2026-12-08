@@ -322,6 +322,9 @@ if (window.google && google.accounts && google.accounts.oauth2) {
 
 const gisScript = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
 if (gisScript) {
+    gisScript.addEventListener('load', () => {
+        if (!isGisButtonRendered) renderFedcmGoogleButton();
+    }, { once: true });
     gisScript.addEventListener('error', () => {
         if (!isGisButtonRendered) showGoogleFallbackButton();
     }, { once: true });
