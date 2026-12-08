@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.6`** (current head is `3.0.5`)
+> - **`main` → `3.0.7`** (current head is `3.0.6`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.6 - Service worker cache busting & slow GIS load recovery
+- **Date**: 2026-12-08
+- **Why**: returning users on the live PWA/site still received cached `3.0.4` `/dist/output.css?v=p65` and `/js/auth.js` from `abot-cache-v94` alongside network-first `3.0.5` `index.html`, leaving `#google-signin-wrap` empty above the unhidden `#google-signin-btn` rectangle, keeping the post-dismissal OAuth popup fallback, and keeping `#stopBtn` in flex flow.
+- **Service Worker Cache Bust & Network-First Shell (`service-worker.js`, `index.html`)**:
+  - Bumped `CACHE_NAME` to `'abot-cache-v95'` and updated cache-busting query versions to `/dist/output.css?v=p66` and `/js/app.js?v=p62` in both `index.html` and `STATIC_ASSETS`.
+  - Switched `/js/*` and `/dist/output.css` from Cache-First to Network-First (`cache: 'no-cache'` with offline cache fallback) while keeping Cache-First for immutable fonts, vendor libs, and icons.
+- **Slow GIS Recovery (`js/auth.js`)**:
+  - Added a `load` listener on the GIS `<script>` element in `initAuth()` so slow script loads after initial timeout still render the FedCM `Continue with Google` pill via `renderFedcmGoogleButton()`.
 
 ### 3.0.5 - FedCM Google button flow & composer send button alignment
 - **Date**: 2026-12-08

@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v94'; // 3.0.4: Pong dot-loader ball highlight + clean Google One Tap/FedCM auth card
+const CACHE_NAME = 'abot-cache-v95'; // 3.0.6: cache bust FedCM Google button + composer alignment + network-first JS/CSS
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -11,8 +11,8 @@ const STATIC_ASSETS = [
     '/favicon-32-light.png',
     '/favicon-32-dark.png',
     '/logo.png',
-    '/dist/output.css?v=p65',
-    '/js/app.js',
+    '/dist/output.css?v=p66',
+    '/js/app.js?v=p62',
     '/js/config.js',
     '/js/dom.js',
     '/js/palette.js',
@@ -85,10 +85,14 @@ self.addEventListener('fetch', (event) => {
     // Only handle GET requests
     if (event.request.method !== 'GET') return;
 
-    // STRATEGY: Network-First for main page (navigation), Cache-First for assets
-    if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    // STRATEGY: Network-First for main page (navigation) and mutable app code/styles
+    // (/js/*, /dist/output.css) so deployments never mix new HTML with stale CSS/JS;
+    // Cache-First for immutable fonts, vendor libraries, and icons.
+    const isAppShellAsset = url.pathname.startsWith('/js/') || url.pathname === '/dist/output.css';
+    if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html' || isAppShellAsset) {
+        const fetchReq = isAppShellAsset ? fetch(event.request, { cache: 'no-cache' }) : fetch(event.request);
         event.respondWith(
-            fetch(event.request)
+            fetchReq
                 .then((networkResponse) => {
                     if (networkResponse && networkResponse.ok) {
                         const responseToCache = networkResponse.clone();
@@ -98,7 +102,7 @@ self.addEventListener('fetch', (event) => {
                     }
                     return networkResponse;
                 })
-                .catch(() => caches.match('/index.html')) // Offline fallback
+                .catch(() => caches.match(event.request).then((hit) => hit || (event.request.mode === 'navigate' ? caches.match('/index.html') : Response.error())))
         );
         return;
     }
