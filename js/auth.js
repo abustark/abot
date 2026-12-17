@@ -261,13 +261,18 @@ export async function triggerGoogleFedcmActiveSignIn() {
             await handleCredentialResponse({ credential: cred.token });
             return 'ok';
         }
-        return 'fallback';
+        return 'aborted';
     } catch (err) {
-        if (err && err.name === 'AbortError') {
-            return 'aborted';
+        if (err && (err.name === 'TypeError' || err.name === 'NotSupportedError')) {
+            console.warn('[ABot] Native FedCM active mode unsupported, falling back:', err?.name, err?.message);
+            return 'unsupported';
         }
-        console.warn('[ABot] Native FedCM active sign-in failed, falling back:', err?.name, err?.message);
-        return 'fallback';
+        // When Chrome supports FedCM and the user closes/dismisses the bottom sheet
+        // (AbortError, IdentityCredentialError, NotAllowedError, NetworkError), stay
+        // on the sign-in card instead of auto-opening a new-tab OAuth popup. Clicking
+        // Continue with Google again re-opens the same FedCM sheet.
+        console.info('[ABot] FedCM active sign-in closed before completion:', err?.name);
+        return 'aborted';
     }
 }
 
@@ -315,23 +320,21 @@ if (dom.googleSigninBtn) {
         setAuthMessage();
         try {
             // Option 1: use Chrome's native FedCM Active Mode from the custom ABot button
-            // so dismissing One Tap doesn't trigger cooldown or force a new OAuth tab.
+            // so dismissing it returns cleanly without forcing an OAuth popup tab.
             const fedcmOutcome = await triggerGoogleFedcmActiveSignIn();
             if (fedcmOutcome === 'ok' || fedcmOutcome === 'aborted') return;
 
-            if (fedcmOutcome === 'unsupported') {
-                const gisId = ensureGisInitialized();
-                if (gisId && typeof gisId.prompt === 'function') {
-                    try {
-                        gisId.prompt((notification) => {
-                            const blocked = (typeof notification?.isNotDisplayed === 'function' && notification.isNotDisplayed())
-                                || (typeof notification?.isSkippedMoment === 'function' && notification.isSkippedMoment());
-                            if (blocked) triggerGoogleOAuthPopupFallback();
-                        });
-                        return;
-                    } catch {
-                        // Fall through to OAuth popup fallback
-                    }
+            const gisId = ensureGisInitialized();
+            if (gisId && typeof gisId.prompt === 'function') {
+                try {
+                    gisId.prompt((notification) => {
+                        const blocked = (typeof notification?.isNotDisplayed === 'function' && notification.isNotDisplayed())
+                            || (typeof notification?.isSkippedMoment === 'function' && notification.isSkippedMoment());
+                        if (blocked) triggerGoogleOAuthPopupFallback();
+                    });
+                    return;
+                } catch {
+                    // Fall through to OAuth popup fallback when GIS prompt throws
                 }
             }
             triggerGoogleOAuthPopupFallback();

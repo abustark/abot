@@ -1069,7 +1069,37 @@ function stubChain(label) {
                 throw err;
             };
             const abortOutcome = await triggerGoogleFedcmActiveSignIn();
-            check('Active FedCM user dismissal returns aborted without popping OAuth tab', abortOutcome === 'aborted');
+            check('Active FedCM AbortError returns aborted without popping OAuth tab', abortOutcome === 'aborted');
+
+            for (const errName of ['IdentityCredentialError', 'NotAllowedError', 'NetworkError']) {
+                window.navigator.credentials.get = async () => {
+                    const err = new Error(`FedCM dismissed (${errName})`);
+                    err.name = errName;
+                    throw err;
+                };
+                const dismissOutcome = await triggerGoogleFedcmActiveSignIn();
+                check(`Active FedCM ${errName} returns aborted without popping OAuth tab`, dismissOutcome === 'aborted');
+            }
+
+            // Re-clicking after dismissal still re-invokes FedCM Active Mode cleanly
+            window.navigator.credentials.get = async (opts) => {
+                fedcmGetOpts = opts;
+                return { token: 'retried-fedcm-jwt' };
+            };
+            const retryOutcome = await triggerGoogleFedcmActiveSignIn();
+            check('Clicking Google button after FedCM close re-opens Active Mode and signs in',
+                retryOutcome === 'ok' && gotIdToken === 'retried-fedcm-jwt');
+
+            // Z-index & dark scrim stacking sanity checks
+            check('sidebar stacks cleanly above seamless header and overlay',
+                $('sidebar').classList.contains('z-30')
+                && $('sidebarOverlay').classList.contains('z-20')
+                && $('appHeader').classList.contains('z-10'));
+            check('sign-out / delete and guest modals use dark modal-scrim overlays instead of bg-ink/60',
+                !$('deleteModal').classList.contains('bg-ink/60')
+                && !$('guestLimitModal').classList.contains('bg-ink/60')
+                && $('deleteOverlay').classList.contains('modal-scrim')
+                && $('guestLimitOverlay').classList.contains('modal-scrim'));
 
             delete window.IdentityCredential;
             const unsupportedOutcome = await triggerGoogleFedcmActiveSignIn();
