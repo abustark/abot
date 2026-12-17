@@ -870,6 +870,22 @@ const extractReasoningDelta = (parsed) => {
     return '';
 };
 
+const extractSearchEventFromPayload = (parsed) => {
+    const searching = parsed?.abot_searching && typeof parsed.abot_searching === 'object'
+        ? {
+            active: true,
+            query: typeof parsed.abot_searching.query === 'string' ? parsed.abot_searching.query.trim() : '',
+            hasUrls: !!parsed.abot_searching.hasUrls,
+        }
+        : null;
+    const queries = Array.isArray(parsed?.abot_search_queries)
+        ? parsed.abot_search_queries.map((q) => String(q || '').trim()).filter(Boolean)
+        : [];
+    const rawSources = parsed?.abot_sources;
+    const hasSourcesEvent = Array.isArray(rawSources);
+    return { searching, queries, hasSourcesEvent };
+};
+
 const extractSourcesFromPayload = (parsed) => {
     const out = [];
     if (Array.isArray(parsed?.abot_sources)) {
@@ -891,6 +907,18 @@ const extractSourcesFromPayload = (parsed) => {
 
 const CHEVRON_SVG = '<svg class="thinking-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>';
 
+const SOURCES_CHEVRON_SVG = '<svg class="sources-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>';
+
+const TYPING_INDICATOR_HTML = '<div class="typing-indicator" role="status" aria-label="ABot is typing"><svg class="typing-a" viewBox="-4 -4 32 44" aria-hidden="true">'
+    + '<circle cx="0" cy="36" r="2.3" style="animation-delay:0ms"/><circle cx="24" cy="36" r="2.3" style="animation-delay:32ms"/>'
+    + '<circle cx="0" cy="30" r="2.3" style="animation-delay:22ms"/><circle cx="24" cy="30" r="2.3" style="animation-delay:54ms"/>'
+    + '<circle cx="0" cy="24" r="2.3" style="animation-delay:44ms"/><circle cx="24" cy="24" r="2.3" style="animation-delay:76ms"/>'
+    + '<circle cx="0" cy="18" r="2.3" style="animation-delay:66ms"/><circle cx="6" cy="18" r="2.3" style="animation-delay:74ms"/><circle cx="12" cy="18" r="2.3" style="animation-delay:82ms"/><circle cx="18" cy="18" r="2.3" style="animation-delay:90ms"/><circle cx="24" cy="18" r="2.3" style="animation-delay:98ms"/>'
+    + '<circle cx="0" cy="12" r="2.3" style="animation-delay:88ms"/><circle cx="24" cy="12" r="2.3" style="animation-delay:120ms"/>'
+    + '<circle cx="0" cy="6" r="2.3" style="animation-delay:110ms"/><circle cx="24" cy="6" r="2.3" style="animation-delay:142ms"/>'
+    + '<circle cx="6" cy="0" r="2.3" style="animation-delay:140ms"/><circle cx="12" cy="0" r="2.3" style="animation-delay:148ms"/><circle cx="18" cy="0" r="2.3" style="animation-delay:156ms"/>'
+    + '</svg></div>';
+
 const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, open = false } = {}) => {
     if (!thinkingText && !live) return '';
     const label = live
@@ -901,16 +929,35 @@ const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, ope
     return `<details class="thinking-block"${open ? ' open' : ''}><summary class="thinking-summary">${CHEVRON_SVG}${pulse}<span class="thinking-label">${escapeHtmlStr(label)}</span></summary><div class="thinking-body">${bodyHtml}</div></details>`;
 };
 
-const buildSourcesHtml = (sources = [], { open = false } = {}) => {
-    if (!Array.isArray(sources) || !sources.length) return '';
-    const pills = sources.map((s) => {
-        const u = safeSourceUrl(s.url);
-        if (!u) return '';
-        const host = u.hostname.replace(/^www\./, '');
-        return `<a class="source-pill" href="${escapeHtmlStr(u.href)}" target="_blank" rel="noopener noreferrer"><span class="source-pill-title">${escapeHtmlStr(s.title || host)}</span><span class="source-pill-host">${escapeHtmlStr(host)}</span></a>`;
-    }).filter(Boolean).join('');
-    if (!pills) return '';
-    return `<details class="sources-block"${open ? ' open' : ''}><summary class="sources-summary">${CHEVRON_SVG.replace('thinking-chevron', 'sources-chevron')}<span>Sources (${sources.length})</span></summary><div class="sources-list">${pills}</div></details>`;
+const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrls = false, queries = [], durationSec = null, open = false } = {}) => {
+    const cleanQueries = Array.isArray(queries) ? queries.map((q) => String(q || '').trim()).filter(Boolean) : [];
+    const pills = Array.isArray(sources)
+        ? sources.map((s) => {
+            const u = safeSourceUrl(s.url);
+            if (!u) return '';
+            const host = u.hostname.replace(/^www\./, '');
+            return `<a class="source-pill" href="${escapeHtmlStr(u.href)}" target="_blank" rel="noopener noreferrer"><span class="source-pill-title">${escapeHtmlStr(s.title || host)}</span><span class="source-pill-host">${escapeHtmlStr(host)}</span></a>`;
+        }).filter(Boolean).join('')
+        : '';
+
+    if (!live && !searched && !pills && !cleanQueries.length) return '';
+
+    const sourceCount = pills ? sources.filter((s) => !!safeSourceUrl(s.url)).length : 0;
+    const durSuffix = Number.isFinite(durationSec) && durationSec > 0 ? ` · ${durationSec}s` : '';
+    const label = live
+        ? (hasUrls ? 'Browsing link & web…' : 'Searching the web…')
+        : (sourceCount > 0
+            ? `Searched · ${sourceCount} source${sourceCount === 1 ? '' : 's'}${durSuffix}`
+            : `Searched web${durSuffix} · 0 results`);
+    const pulse = live ? '<span class="thinking-pulse" aria-hidden="true"></span>' : '';
+    const queriesHtml = cleanQueries.length
+        ? `<div class="search-query-row"><span>Query:</span>${cleanQueries.map((q) => `<span class="search-query-pill">${escapeHtmlStr(q)}</span>`).join('')}</div>`
+        : '';
+    const emptyBodyHtml = !pills && !cleanQueries.length
+        ? `<div class="search-query-row"><span>${live ? 'Fetching live web results…' : 'No external web snippets returned for this prompt.'}</span></div>`
+        : '';
+    const listHtml = pills ? `<div class="sources-list">${pills}</div>` : '';
+    return `<details class="sources-block"${open ? ' open' : ''}><summary class="sources-summary">${SOURCES_CHEVRON_SVG}${pulse}<span class="sources-label">${escapeHtmlStr(label)}</span></summary><div class="sources-body">${queriesHtml}${listHtml}${emptyBodyHtml}</div></details>`;
 };
 
 export const appendMessage = (message, isHistory = false, options = {}) => {
@@ -941,25 +988,17 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                             const { inlineThinking, cleanContent } = splitInlineThinkTags(text);
                             const combinedThinking = [message.thinking, inlineThinking].filter(Boolean).join('\n\n');
                             const thinkingHtml = buildThinkingHtml(combinedThinking, { durationSec: message.thinkingDurationSec, open: false });
-                            const sourcesHtml = buildSourcesHtml(message.sources, { open: false });
+                            const sourcesHtml = buildSourcesHtml(message.sources, {
+                                searched: !!message.searched,
+                                queries: message.searchQueries,
+                                durationSec: message.searchDurationSec,
+                                open: false,
+                            });
                             messageContent = message.isError
                                 ? `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
-                                : `${thinkingHtml}<span id="${uniqueId}">${renderMarkdownDual(cleanContent)}</span>${sourcesHtml}`;
+                                : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}">${renderMarkdownDual(cleanContent)}</span>`;
         } else {
-            // 2.2.8: the three bouncing dots became a mini dotted-"A" — the same
-            // 18 dots as the app-loader wordmark, pulsing in a loop while the
-            // reply streams. Same circle coords/delays as the splash dotmark
-            // (index.html), so the wait state is on-brand; viewBox crops to "A".
-            let indicatorHtml = '<div class="typing-indicator" role="status" aria-label="ABot is typing"><svg class="typing-a" viewBox="-4 -4 32 44" aria-hidden="true">'
-                + '<circle cx="0" cy="36" r="2.3" style="animation-delay:0ms"/><circle cx="24" cy="36" r="2.3" style="animation-delay:32ms"/>'
-                + '<circle cx="0" cy="30" r="2.3" style="animation-delay:22ms"/><circle cx="24" cy="30" r="2.3" style="animation-delay:54ms"/>'
-                + '<circle cx="0" cy="24" r="2.3" style="animation-delay:44ms"/><circle cx="24" cy="24" r="2.3" style="animation-delay:76ms"/>'
-                + '<circle cx="0" cy="18" r="2.3" style="animation-delay:66ms"/><circle cx="6" cy="18" r="2.3" style="animation-delay:74ms"/><circle cx="12" cy="18" r="2.3" style="animation-delay:82ms"/><circle cx="18" cy="18" r="2.3" style="animation-delay:90ms"/><circle cx="24" cy="18" r="2.3" style="animation-delay:98ms"/>'
-                + '<circle cx="0" cy="12" r="2.3" style="animation-delay:88ms"/><circle cx="24" cy="12" r="2.3" style="animation-delay:120ms"/>'
-                + '<circle cx="0" cy="6" r="2.3" style="animation-delay:110ms"/><circle cx="24" cy="6" r="2.3" style="animation-delay:142ms"/>'
-                + '<circle cx="6" cy="0" r="2.3" style="animation-delay:140ms"/><circle cx="12" cy="0" r="2.3" style="animation-delay:148ms"/><circle cx="18" cy="0" r="2.3" style="animation-delay:156ms"/>'
-                + '</svg></div>';
-            messageContent = `<span id="${uniqueId}">${indicatorHtml}</span>`;
+            messageContent = `<span id="${uniqueId}">${TYPING_INDICATOR_HTML}</span>`;
         }
     }
 
@@ -1176,6 +1215,14 @@ export const sendMessage = async () => {
     let userToggledThinking = false;
     const collectedSources = [];
     const seenSourceUrls = new Set();
+    const collectedSearchQueries = [];
+    const seenSearchQueries = new Set();
+    let isSearchingLive = false;
+    let didWebSearch = false;
+    let hasSearchUrls = /\bhttps?:\/\/[^\s<>"'`]+/i.test(message);
+    let searchStartedAt = null;
+    let searchDurationSec = null;
+    let userToggledSources = false;
     const thinkSplitter = createThinkStreamSplitter();
     let streamFailed = false; // v2.0.13: an SSE/provider error occurred — skip title-gen, persist the error
     let streamAborted = false;
@@ -1200,7 +1247,13 @@ export const sendMessage = async () => {
         thinkingStartedAt: null,
         thinkingDurationSec: null,
         collectedSources,
+        collectedSearchQueries,
+        isSearchingLive: false,
+        didWebSearch: false,
+        hasSearchUrls,
+        searchDurationSec: null,
         userToggledThinking: false,
+        userToggledSources: false,
     };
     state.activeStreams[targetChatId] = streamState;
     state.isStreaming = true;
@@ -1324,6 +1377,51 @@ export const sendMessage = async () => {
             syncComposerChips();
         }
 
+        const ensureStreamShell = (span) => {
+            if (!span) return;
+            if (!span.querySelector('.content-span')) {
+                span.innerHTML = `<span class="thinking-slot"></span><span class="sources-slot"></span><span class="content-span">${TYPING_INDICATOR_HTML}</span><span class="blinking-cursor hidden"></span>`;
+            }
+            isFirstChunk = false;
+        };
+
+        const syncSourcesDom = (live) => {
+            if (!live && !didWebSearch && !collectedSources.length && !collectedSearchQueries.length) return;
+            const span = getLiveBotSpan();
+            if (!span) return;
+            ensureStreamShell(span);
+            const slot = span.querySelector('.sources-slot');
+            if (!slot) return;
+            const prevDetails = slot.querySelector('.sources-block');
+            const isOpen = prevDetails ? prevDetails.open : false;
+            slot.innerHTML = buildSourcesHtml(collectedSources, {
+                live,
+                searched: didWebSearch,
+                hasUrls: hasSearchUrls,
+                queries: collectedSearchQueries,
+                durationSec: searchDurationSec,
+                open: isOpen,
+            });
+            slot.querySelector('.sources-block')?.addEventListener('toggle', () => {
+                userToggledSources = true;
+                streamState.userToggledSources = true;
+            });
+        };
+
+        if (effectiveWebSearch) {
+            didWebSearch = true;
+            isSearchingLive = true;
+            searchStartedAt = Date.now();
+            streamState.didWebSearch = true;
+            streamState.isSearchingLive = true;
+            const initialQuery = String(message || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+            if (initialQuery && !seenSearchQueries.has(initialQuery)) {
+                seenSearchQueries.add(initialQuery);
+                collectedSearchQueries.push(initialQuery);
+            }
+            syncSourcesDom(true);
+        }
+
         const idToken = await currentUser.getIdToken(true);
 
         const response = await fetch('/api/chat', {
@@ -1412,14 +1510,6 @@ export const sendMessage = async () => {
                     try {
                         const parsed = JSON.parse(jsonStr);
 
-                        const ensureStreamShell = (span) => {
-                            if (!span) return;
-                            if (!span.querySelector('.content-span')) {
-                                span.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="blinking-cursor"></span><span class="sources-slot"></span>';
-                            }
-                            isFirstChunk = false;
-                        };
-
                         const syncThinkingDom = (live) => {
                             if (!fullThinking) return;
                             const span = getLiveBotSpan();
@@ -1451,26 +1541,60 @@ export const sendMessage = async () => {
                             }
                         };
 
-                        const syncSourcesDom = () => {
-                            if (!collectedSources.length) return;
-                            const span = getLiveBotSpan();
-                            if (!span) return;
-                            ensureStreamShell(span);
-                            const slot = span.querySelector('.sources-slot');
-                            if (slot) slot.innerHTML = buildSourcesHtml(collectedSources, { open: false });
-                        };
-
+                        const searchEvent = extractSearchEventFromPayload(parsed);
                         const incomingSources = extractSourcesFromPayload(parsed);
+                        let searchUpdated = false;
+                        if (searchEvent.searching) {
+                            didWebSearch = true;
+                            isSearchingLive = true;
+                            if (searchStartedAt === null) searchStartedAt = Date.now();
+                            if (searchEvent.searching.hasUrls) hasSearchUrls = true;
+                            streamState.didWebSearch = true;
+                            streamState.isSearchingLive = true;
+                            streamState.hasSearchUrls = hasSearchUrls;
+                            if (searchEvent.searching.query && !seenSearchQueries.has(searchEvent.searching.query)) {
+                                seenSearchQueries.add(searchEvent.searching.query);
+                                collectedSearchQueries.push(searchEvent.searching.query);
+                            }
+                            searchUpdated = true;
+                        }
+                        if (searchEvent.queries.length) {
+                            didWebSearch = true;
+                            streamState.didWebSearch = true;
+                            if (!seenSearchQueries.has(searchEvent.queries[0]) && collectedSearchQueries.length === 1) {
+                                seenSearchQueries.clear();
+                                collectedSearchQueries.length = 0;
+                            }
+                            for (const q of searchEvent.queries) {
+                                if (!seenSearchQueries.has(q)) {
+                                    seenSearchQueries.add(q);
+                                    collectedSearchQueries.push(q);
+                                }
+                            }
+                            searchUpdated = true;
+                        }
                         if (incomingSources.length) {
-                            let added = false;
                             for (const s of incomingSources) {
                                 if (!seenSourceUrls.has(s.url)) {
                                     seenSourceUrls.add(s.url);
                                     collectedSources.push(s);
-                                    added = true;
+                                    searchUpdated = true;
                                 }
                             }
-                            if (added) syncSourcesDom();
+                        }
+                        if (searchEvent.hasSourcesEvent || incomingSources.length) {
+                            didWebSearch = true;
+                            isSearchingLive = false;
+                            if (searchStartedAt !== null && searchDurationSec === null) {
+                                searchDurationSec = Math.max(1, Math.round((Date.now() - searchStartedAt) / 1000));
+                                streamState.searchDurationSec = searchDurationSec;
+                            }
+                            streamState.didWebSearch = true;
+                            streamState.isSearchingLive = false;
+                            searchUpdated = true;
+                        }
+                        if (searchUpdated) {
+                            syncSourcesDom(isSearchingLive);
                         }
 
                         let reasoningDelta = extractReasoningDelta(parsed);
@@ -1526,6 +1650,7 @@ export const sendMessage = async () => {
                                 ensureStreamShell(activeSpan);
                                 const ch = activeSpan.querySelector('.content-span');
                                 if (ch) ch.innerHTML = renderMarkdownDual(fullReply);
+                                activeSpan.querySelector('.blinking-cursor')?.classList.remove('hidden');
                                 firstContentRendered = true;
                             } else {
                                 // 2.1.3 (B-47): throttle markdown + innerHTML to ~100ms per flush.
@@ -1541,7 +1666,10 @@ export const sendMessage = async () => {
                                         ensureStreamShell(flushSpan);
                                         if (fullThinking && !fullReply) syncThinkingDom(true);
                                         const contentHolder = flushSpan.querySelector('.content-span');
-                                        if (contentHolder && fullReply) contentHolder.innerHTML = renderMarkdownDual(fullReply);
+                                        if (contentHolder && fullReply) {
+                                            contentHolder.innerHTML = renderMarkdownDual(fullReply);
+                                            flushSpan.querySelector('.blinking-cursor')?.classList.remove('hidden');
+                                        }
                                         window.__abotFollowBottom?.();
                                     }, 100);
                                 }
@@ -1577,17 +1705,24 @@ export const sendMessage = async () => {
         if (fullThinking && thinkingDurationSec === null && thinkingStartedAt !== null) {
             thinkingDurationSec = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
         }
+        if (didWebSearch && searchDurationSec === null && searchStartedAt !== null) {
+            searchDurationSec = Math.max(1, Math.round((Date.now() - searchStartedAt) / 1000));
+        }
+        isSearchingLive = false;
 
         const assistantMsg = { role: 'assistant', content: fullReply, model: currentChat.model, ts: Date.now() };
         if (fullThinking) assistantMsg.thinking = fullThinking;
         if (Number.isFinite(thinkingDurationSec)) assistantMsg.thinkingDurationSec = thinkingDurationSec;
+        if (didWebSearch) assistantMsg.searched = true;
+        if (collectedSearchQueries.length) assistantMsg.searchQueries = collectedSearchQueries;
+        if (Number.isFinite(searchDurationSec)) assistantMsg.searchDurationSec = searchDurationSec;
         if (collectedSources.length) assistantMsg.sources = collectedSources;
         currentChat.messages.push(assistantMsg);
 
         const finalSpan = getLiveBotSpan();
         if (finalSpan) {
-            if (!finalSpan.querySelector('.content-span') && (fullThinking || fullReply || collectedSources.length)) {
-                finalSpan.innerHTML = '<span class="thinking-slot"></span><span class="content-span"></span><span class="sources-slot"></span>';
+            if (!finalSpan.querySelector('.content-span') && (fullThinking || fullReply || didWebSearch || collectedSources.length)) {
+                finalSpan.innerHTML = '<span class="thinking-slot"></span><span class="sources-slot"></span><span class="content-span"></span>';
                 isFirstChunk = false;
             }
             const thinkingSlot = finalSpan.querySelector('.thinking-slot');
@@ -1599,8 +1734,15 @@ export const sendMessage = async () => {
             if (contentHolder) contentHolder.innerHTML = renderMarkdownDual(fullReply);
             if (cursor) cursor.remove();
             const sourcesSlot = finalSpan.querySelector('.sources-slot');
-            if (sourcesSlot && collectedSources.length) {
-                sourcesSlot.innerHTML = buildSourcesHtml(collectedSources, { open: false });
+            if (sourcesSlot && (didWebSearch || collectedSources.length || collectedSearchQueries.length)) {
+                sourcesSlot.innerHTML = buildSourcesHtml(collectedSources, {
+                    live: false,
+                    searched: didWebSearch,
+                    hasUrls: hasSearchUrls,
+                    queries: collectedSearchQueries,
+                    durationSec: searchDurationSec,
+                    open: false,
+                });
             }
 
             finalSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
@@ -1629,19 +1771,33 @@ export const sendMessage = async () => {
             if (fullThinking && thinkingDurationSec === null && thinkingStartedAt !== null) {
                 thinkingDurationSec = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
             }
+            if (didWebSearch && searchDurationSec === null && searchStartedAt !== null) {
+                searchDurationSec = Math.max(1, Math.round((Date.now() - searchStartedAt) / 1000));
+            }
+            isSearchingLive = false;
             const finalContent = fullReply || "";
             const stoppedMessage = finalContent + '\n\n*-- Generation stopped --*';
             const abortedMsg = { role: 'assistant', content: stoppedMessage, model: currentChat.model, ts: Date.now() };
             if (fullThinking) abortedMsg.thinking = fullThinking;
             if (Number.isFinite(thinkingDurationSec)) abortedMsg.thinkingDurationSec = thinkingDurationSec;
+            if (didWebSearch) abortedMsg.searched = true;
+            if (collectedSearchQueries.length) abortedMsg.searchQueries = collectedSearchQueries;
+            if (Number.isFinite(searchDurationSec)) abortedMsg.searchDurationSec = searchDurationSec;
             if (collectedSources.length) abortedMsg.sources = collectedSources;
             currentChat.messages.push(abortedMsg);
 
             const abortSpan = getLiveBotSpan();
             if (abortSpan) {
                 const thHtml = buildThinkingHtml(fullThinking, { live: false, durationSec: thinkingDurationSec, open: false });
-                const srcHtml = buildSourcesHtml(collectedSources, { open: false });
-                abortSpan.innerHTML = `${thHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>${srcHtml}`;
+                const srcHtml = buildSourcesHtml(collectedSources, {
+                    live: false,
+                    searched: didWebSearch,
+                    hasUrls: hasSearchUrls,
+                    queries: collectedSearchQueries,
+                    durationSec: searchDurationSec,
+                    open: false,
+                });
+                abortSpan.innerHTML = `${thHtml}${srcHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>`;
                 abortSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
                     decorateCodeBlock(block);
                     highlightWhenReady(block);
@@ -1862,15 +2018,22 @@ export const renderActiveChat = () => {
             const span = allBotSpans[allBotSpans.length - 1];
             if (span) {
                 span.dataset.streamId = liveStream.streamId;
-                if (liveStream.fullThinking || liveStream.fullReply || liveStream.collectedSources.length) {
+                if (liveStream.fullThinking || liveStream.fullReply || liveStream.didWebSearch || liveStream.collectedSources.length) {
                     const thHtml = buildThinkingHtml(liveStream.fullThinking, {
                         live: !liveStream.fullReply,
                         durationSec: liveStream.thinkingDurationSec,
                         open: !liveStream.fullReply && !liveStream.userToggledThinking,
                     });
-                    const contentHtml = liveStream.fullReply ? renderMarkdownDual(liveStream.fullReply) : '';
-                    const srcHtml = buildSourcesHtml(liveStream.collectedSources, { open: false });
-                    span.innerHTML = `<span class="thinking-slot">${thHtml}</span><span class="content-span">${contentHtml}</span><span class="blinking-cursor"></span><span class="sources-slot">${srcHtml}</span>`;
+                    const contentHtml = liveStream.fullReply ? renderMarkdownDual(liveStream.fullReply) : TYPING_INDICATOR_HTML;
+                    const srcHtml = buildSourcesHtml(liveStream.collectedSources, {
+                        live: !!liveStream.isSearchingLive,
+                        searched: !!liveStream.didWebSearch,
+                        hasUrls: !!liveStream.hasSearchUrls,
+                        queries: liveStream.collectedSearchQueries,
+                        durationSec: liveStream.searchDurationSec,
+                        open: false,
+                    });
+                    span.innerHTML = `<span class="thinking-slot">${thHtml}</span><span class="sources-slot">${srcHtml}</span><span class="content-span">${contentHtml}</span><span class="blinking-cursor${liveStream.fullReply ? '' : ' hidden'}"></span>`;
                 }
             }
         }
