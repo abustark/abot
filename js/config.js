@@ -9,7 +9,7 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.0.6';
+export const APP_VERSION = '3.0.7';
 
 // --- Provider identity colors (owner spec: OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
@@ -66,7 +66,7 @@ export const MODEL_CONFIG = {
     'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash', color: 'gemini' },
     'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash Lite', color: 'gemini-pro' },
 
-    // --- NVIDIA NIM (verified live from integrate.api.nvidia.com/v1/models, 2026-11-28) ---
+    // --- NVIDIA NIM (verified live from integrate.api.nvidia.com/v1/models, 2026-12-17) ---
     'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b': { name: 'Nemotron 3.5 Super VL', color: 'nvidia-green' },
     'nvidia/nvidia/nemotron-3-ultra-550b-a55b': { name: 'Nemotron 3 Ultra 550B', color: 'nvidia-green' },
     'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b': { name: 'Nemotron 3.5 Lightning', color: 'nvidia-green' },
@@ -74,13 +74,14 @@ export const MODEL_CONFIG = {
     'nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning': { name: 'Nemotron 3 Nano Omni', color: 'nvidia-green' },
     'nvidia/moonshotai/kimi-k3.1-pro': { name: 'Kimi K3.1 Pro', color: 'nvidia-green' },
     'nvidia/z-ai/glm-5.3-flash': { name: 'GLM 5.3 Flash', color: 'nvidia-green' },
-    'nvidia/mistralai/mistral-large-4-1t-a52b': { name: 'Mistral Large 4 1T', color: 'nvidia-green' },
+    'nvidia/qwen/qwen4-35b-a3b': { name: 'Qwen 4 35B A3B', color: 'nvidia-green' },
+    'nvidia/thinkingmachines/inkling-2-small': { name: 'Inkling 2 Small', color: 'nvidia-green' },
     'nvidia/stepfun-ai/step-5-preview': { name: 'Step 5 Preview', color: 'nvidia-green' },
     'nvidia/minimaxai/minimax-m3.1-flash': { name: 'MiniMax M3.1 Flash', color: 'nvidia-green' },
     'nvidia/poolside/laguna-xs-2.1': { name: 'Poolside Laguna XS 2.1', color: 'nvidia-green' },
     'nvidia/google/gemma-3-12b-it': { name: 'Gemma 3 12B', color: 'nvidia-green' },
 
-    // --- OPENROUTER (:free — verified live from openrouter.ai/api/v1/models, 2026-11-28) ---
+    // --- OPENROUTER (:free — verified live from openrouter.ai/api/v1/models, 2026-12-17) ---
     'openrouter/free': { name: 'OpenRouter Auto (Free)', color: 'openrouter-free' },
     'nvidia/nemotron-3-ultra-550b-a55b:free': { name: 'Nemotron 3 Ultra', color: 'openrouter-free' },
     'nvidia/nemotron-3.5-lightning:free': { name: 'Nemotron 3.5 Lightning', color: 'openrouter-free' },
@@ -88,10 +89,9 @@ export const MODEL_CONFIG = {
     'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free': { name: 'Nemotron 3 Nano Omni', color: 'openrouter-free' },
     'google/gemma-4-31b-it:free': { name: 'Gemma 4 31B', color: 'openrouter-free' },
     'google/gemma-4-26b-a4b-it:free': { name: 'Gemma 4 26B A4B', color: 'openrouter-free' },
-    'baidu/ernie-5.5-flash-preview:free': { name: 'ERNIE 5.5 Flash', color: 'openrouter-free' },
-    'particle-ai/particle-1:free': { name: 'Particle-1', color: 'openrouter-free' },
+    'z-ai/glm-5.3:free': { name: 'GLM 5.3', color: 'openrouter-free' },
     'liquid/lfm-3-1.7b:free': { name: 'Liquid LFM3 1.7B', color: 'openrouter-free' },
-    'recursive/flint-v1.0:free': { name: 'Recursive Flint', color: 'openrouter-free' },
+    'recursive/flint-v1.1:free': { name: 'Recursive Flint 1.1', color: 'openrouter-free' },
 };
 
 // =================================================================================

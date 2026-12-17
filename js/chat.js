@@ -751,18 +751,19 @@ const safeSourceUrl = (raw) => {
 const splitInlineThinkTags = (raw) => {
     const str = String(raw || '');
     const thoughts = [];
-    let cleaned = str.replace(/<(?:think|thought)>([\s\S]*?)<\/(?:think|thought)>/gi, (_, inner) => {
+    let cleaned = str.replace(/<(?:think|thought)>([\s\S]*?)<\/(?:think|thought)>|<\|channel>thought([\s\S]*?)<channel\|>/gi, (_, stdInner, gemmaInner) => {
+        const inner = stdInner ?? gemmaInner;
         if (inner && inner.trim()) thoughts.push(inner.trim());
         return '';
     });
-    // Handle Qwen-style prefilled-template output that starts in reasoning and emits only </think>
-    const leadingClose = cleaned.match(/^([\s\S]*?)<\/(?:think|thought)>\s*/i);
+    // Handle Qwen/Gemma-style prefilled-template output that starts in reasoning and emits only closing marker
+    const leadingClose = cleaned.match(/^([\s\S]*?)(?:<\/(?:think|thought)>|<channel\|>)\s*/i);
     if (leadingClose) {
         if (leadingClose[1] && leadingClose[1].trim()) thoughts.push(leadingClose[1].trim());
         cleaned = cleaned.slice(leadingClose[0].length);
     }
-    // Handle unclosed <think> if stream ended/aborted mid-thought
-    const unclosedOpen = cleaned.match(/<(?:think|thought)>([\s\S]*)$/i);
+    // Handle unclosed <think> / <|channel>thought if stream ended/aborted mid-thought
+    const unclosedOpen = cleaned.match(/(?:<(?:think|thought)>|<\|channel>thought)([\s\S]*)$/i);
     if (unclosedOpen) {
         if (unclosedOpen[1] && unclosedOpen[1].trim()) thoughts.push(unclosedOpen[1].trim());
         cleaned = cleaned.slice(0, unclosedOpen.index);
@@ -774,15 +775,15 @@ const createThinkStreamSplitter = () => {
     let insideThink = false;
     let seenOpenThink = false;
     let carry = '';
-    const OPEN_RE = /<(?:think|thought)>/i;
-    const CLOSE_RE = /<\/(?:think|thought)>/i;
-    const PARTIAL_TAGS = ['<think>', '</think>', '<thought>', '</thought>'];
+    const OPEN_RE = /<(?:think|thought)>|<\|channel>thought/i;
+    const CLOSE_RE = /<\/(?:think|thought)>|<channel\|>/i;
+    const PARTIAL_TAGS = ['<think>', '</think>', '<thought>', '</thought>', '<|channel>thought', '<channel|>'];
 
     const findPartialTailStart = (text) => {
         const lt = text.lastIndexOf('<');
         if (lt === -1) return -1;
         const tail = text.slice(lt).toLowerCase();
-        if (tail.length < 10 && PARTIAL_TAGS.some((tag) => tag.startsWith(tail))) {
+        if (tail.length <= 18 && PARTIAL_TAGS.some((tag) => tag.startsWith(tail))) {
             return lt;
         }
         return -1;
@@ -854,12 +855,17 @@ const createThinkStreamSplitter = () => {
 };
 
 const extractReasoningDelta = (parsed) => {
-    const delta = parsed?.choices?.[0]?.delta;
+    const delta = parsed?.choices?.[0]?.delta || parsed?.choices?.[0]?.message;
     if (!delta) return '';
     if (typeof delta.reasoning_content === 'string' && delta.reasoning_content) return delta.reasoning_content;
     if (typeof delta.reasoning === 'string' && delta.reasoning) return delta.reasoning;
     if (Array.isArray(delta.reasoning_details)) {
-        return delta.reasoning_details.map((d) => (d && typeof d.text === 'string' ? d.text : '')).join('');
+        return delta.reasoning_details.map((d) => {
+            if (!d) return '';
+            if (typeof d.text === 'string') return d.text;
+            if (typeof d.summary === 'string') return d.summary;
+            return '';
+        }).join('');
     }
     return '';
 };
@@ -1313,6 +1319,10 @@ export const sendMessage = async () => {
         const caps = modelCapabilities(currentChat.model);
         const effectiveWebSearch = caps.alwaysWebSearch || (caps.webSearch && state.webSearchEnabled);
         const effectiveThinking = caps.alwaysThinks || (caps.thinking && state.thinkingEnabled);
+        if (!caps.alwaysWebSearch && state.webSearchEnabled) {
+            state.webSearchEnabled = false;
+            syncComposerChips();
+        }
 
         const idToken = await currentUser.getIdToken(true);
 
@@ -1464,7 +1474,11 @@ export const sendMessage = async () => {
                         }
 
                         let reasoningDelta = extractReasoningDelta(parsed);
-                        const rawContent = (parsed.candidates?.[0]?.content?.parts?.[0]?.text) || (parsed.choices?.[0]?.delta?.content) || '';
+                        const deltaContent = parsed.choices?.[0]?.delta?.content;
+                        const textFromDeltaContent = Array.isArray(deltaContent)
+                            ? deltaContent.map((p) => (typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : ''))).join('')
+                            : (typeof deltaContent === 'string' ? deltaContent : '');
+                        const rawContent = (parsed.candidates?.[0]?.content?.parts?.[0]?.text) || textFromDeltaContent || '';
                         let contentDelta = '';
                         if (rawContent) {
                             const split = thinkSplitter.feed(rawContent);
@@ -1653,7 +1667,6 @@ export const sendMessage = async () => {
         delete state.activeStreams[targetChatId];
         if (isCurrentActive()) {
             syncStreamControlsForActiveChat();
-            state.webSearchEnabled = false;
             syncComposerChips();
             window.__abotUnlockScroll?.();
             window.__abotSyncScrollPadding?.();

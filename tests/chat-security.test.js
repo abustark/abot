@@ -159,17 +159,23 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   assert(written === '', 'ended stream is not written to');
 }
 
-// --- Provider router & thinking/search payload unit contracts (3.0.1) ---
+// --- Provider router & thinking/search payload unit contracts (3.0.1+) ---
 {
   const prov = require('../lib/chat-providers.js');
   const gPayload = prov.transformMessagesForGoogle(
     [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }],
     { webSearch: true, thinking: true },
-    4096
+    4096,
+    'gemini-2.5-flash'
   );
   assert(gPayload.generationConfig && gPayload.generationConfig.maxOutputTokens === 4096, 'gemini nests maxOutputTokens in generationConfig');
-  assert(gPayload.generationConfig.thinkingConfig && gPayload.generationConfig.thinkingConfig.includeThoughts === true, 'gemini sets generationConfig.thinkingConfig.includeThoughts');
+  assert(gPayload.generationConfig.thinkingConfig && gPayload.generationConfig.thinkingConfig.includeThoughts === true && gPayload.generationConfig.thinkingConfig.thinkingBudget === 8192, 'gemini 2.5 uses thinkingBudget=8192');
   assert(Array.isArray(gPayload.tools) && gPayload.tools[0].google_search, 'gemini attaches google_search tool');
+
+  const g3On = prov.transformMessagesForGoogle([{ role: 'user', content: 'hi' }], { thinking: true }, 4096, 'gemini-3.8-flash');
+  assert(g3On.generationConfig.thinkingConfig && g3On.generationConfig.thinkingConfig.thinkingLevel === 'HIGH' && !('thinkingBudget' in g3On.generationConfig.thinkingConfig), 'gemini 3.x/4.x uses thinkingLevel=HIGH without thinkingBudget');
+  const g4Off = prov.transformMessagesForGoogle([{ role: 'user', content: 'hi' }], { thinking: false }, 4096, 'gemini-4-hydrogen');
+  assert(g4Off.generationConfig.thinkingConfig && g4Off.generationConfig.thinkingConfig.includeThoughts === false && g4Off.generationConfig.thinkingConfig.thinkingLevel === 'LOW', 'gemini 4 uses thinkingLevel=LOW when off');
 
   const gEvents = prov.extractGeminiStreamEvents({
     candidates: [{
@@ -190,8 +196,31 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   assert(qwenOff.reasoning_effort === 'none' && qwenOff.reasoning_format === 'hidden', 'groq qwen3.8 sets reasoning_effort=none and hidden format when thinking is off');
 
   const nvPayload = prov.buildOpenAICompatPayload({ leg: 'nvidia', upstreamModel: 'nvidia/nemotron-3-ultra-550b-a55b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
-  assert(nvPayload.chat_template_kwargs && nvPayload.chat_template_kwargs.enable_thinking === true, 'nvidia thinking passes chat_template_kwargs');
+  assert(nvPayload.chat_template_kwargs && nvPayload.chat_template_kwargs.enable_thinking === true, 'nvidia nemotron passes chat_template_kwargs.enable_thinking');
+
+  const kimiPayload = prov.buildOpenAICompatPayload({ leg: 'nvidia', upstreamModel: 'moonshotai/kimi-k3.1-pro', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(kimiPayload.chat_template_kwargs && kimiPayload.chat_template_kwargs.thinking === true, 'nvidia kimi passes chat_template_kwargs.thinking');
+
+  const miniMaxPayload = prov.buildOpenAICompatPayload({ leg: 'nvidia', upstreamModel: 'minimaxai/minimax-m3.1-flash', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(miniMaxPayload.chat_template_kwargs && miniMaxPayload.chat_template_kwargs.thinking_mode === 'enabled', 'nvidia minimax passes chat_template_kwargs.thinking_mode');
+
+  assert(V({ model: 'z-ai/glm-5.3:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'z-ai/glm-5.3:free accepted');
+  assert(V({ model: 'recursive/flint-v1.1:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'recursive/flint-v1.1:free accepted');
+  assert(V({ model: 'nvidia/qwen/qwen4-35b-a3b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/qwen/qwen4-35b-a3b accepted');
+  assert(V({ model: 'nvidia/thinkingmachines/inkling-2-small', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/thinkingmachines/inkling-2-small accepted');
+
+  const inklingPayload = prov.buildOpenAICompatPayload({ leg: 'nvidia', upstreamModel: 'thinkingmachines/inkling-2-small', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(inklingPayload.reasoning_effort === 'high', 'nvidia inkling-2-small uses reasoning_effort=high');
+
+  const nvQwen4Payload = prov.buildOpenAICompatPayload({ leg: 'nvidia', upstreamModel: 'qwen/qwen4-35b-a3b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
+  assert(nvQwen4Payload.chat_template_kwargs && nvQwen4Payload.chat_template_kwargs.enable_thinking === true, 'nvidia qwen4-35b-a3b passes chat_template_kwargs.enable_thinking');
 
   const orFreePayload = prov.buildOpenAICompatPayload({ leg: 'openrouter', upstreamModel: 'openrouter/free', messages: [], chatOptions: { webSearch: true, thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: true });
   assert(orFreePayload.model === 'openrouter/free' && orFreePayload.reasoning && orFreePayload.reasoning.enabled === true, 'openrouter :free keeps free id and enables reasoning');
+
+  const rssItems = prov.parseRssItems('<rss><channel><item><title>BTC &amp; ETH</title><link>http://www.bing.com/news/apiclick.aspx?url=https%3A%2F%2Fexample.com%2Fnews</link><description><![CDATA[Price <b>update</b>]]></description></item></channel></rss>');
+  assert(rssItems.length === 1 && rssItems[0].title === 'BTC & ETH' && rssItems[0].url === 'https://example.com/news' && rssItems[0].snippet === 'Price update', 'RSS parser unwraps Bing redirect links and decodes entities');
+
+  const emptySearchMsgs = prov.injectWebContextIntoMessages([{ role: 'user', content: 'hi' }], [], 'latest news');
+  assert(emptySearchMsgs[0].role === 'system' && emptySearchMsgs[0].content.includes('returned no matching web snippets'), 'empty web search still supplies live date context note');
 }
