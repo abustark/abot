@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v96'; // 3.0.7: Option 1 FedCM button + thinking/search fixes + liquid glass header/sidebar
+const CACHE_NAME = 'abot-cache-v97'; // 3.0.8: z-index stacking, dark modal-scrim, FedCM dismiss no-popup, auth card/preview polish
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -11,8 +11,8 @@ const STATIC_ASSETS = [
     '/favicon-32-light.png',
     '/favicon-32-dark.png',
     '/logo.png',
-    '/dist/output.css?v=p67',
-    '/js/app.js?v=p63',
+    '/dist/output.css?v=p68',
+    '/js/app.js?v=p64',
     '/js/config.js',
     '/js/dom.js',
     '/js/palette.js',

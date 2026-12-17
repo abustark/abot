@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.8`** (current head is `3.0.7`)
+> - **`main` → `3.0.9`** (current head is `3.0.8`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,17 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.8 - Sidebar stacking, dark modal scrims, auth card/preview polish & FedCM close fix
+- **Date**: 2026-12-17
+- **Why**: fix the floating chat header overlaying the open sidebar, stop dark-mode modal/sidebar backdrops from turning off-white (`--c-ink`), keep the auth sign-in card and conversation preview clean without translucent glass boxes, and stop FedCM sheet dismissal on mobile from opening a new OAuth tab.
+- **Layer Stacking & Dark Scrims (`index.html`, `src/input.css`)**:
+  - Updated z-index layers to `#appHeader` / `#jumpToLatest` (`z-10`) < `#sidebarOverlay` (`z-20`) < `#sidebar` (`z-30`) < modals (`z-40`/`z-50`), and added `min-w-0` on the main flex column so the header title never overlays the sidebar.
+  - Replaced `bg-ink/*` and `--c-ink` backdrops on `#deleteModal`, `#guestLimitModal`, `#promptOverlay`, `#commandPaletteOverlay`, `#searchBackdrop`, and `#sidebarOverlay` with `.modal-scrim` and `--c-shadow` so sign-out/dialog overlays stay dark and translucent in dark mode.
+- **Auth Card, Preview & FedCM Dismissal (`src/input.css`, `js/auth.js`, `service-worker.js`, `tools/interaction-test.js`)**:
+  - Restored solid surface colors on `.auth-card`, `.auth-input`, and `.auth-preview-bubble` and removed the glass card box from `.auth-preview`, keeping frosted Liquid Glass blur on `#google-signin-btn` (`.auth-secondary`).
+  - Updated `triggerGoogleFedcmActiveSignIn()` so FedCM dismissals (`AbortError`, `IdentityCredentialError`, `NotAllowedError`, `NetworkError`) return `'aborted'` without auto-opening a popup tab and cleanly allow retrying on the next tap.
+  - Bumped SW cache to `abot-cache-v97` (`?v=p68`/`?v=p64`) and expanded interaction tests for FedCM dismissals, z-index layering, and dark scrims.
 
 ### 3.0.7 - Liquid Glass UI, FedCM button flow, thinking/search fixes, and live model sync
 - **Date**: 2026-12-17
