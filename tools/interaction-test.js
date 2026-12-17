@@ -971,6 +971,30 @@ function stubChain(label) {
             && qwenMsg?.querySelector('.content-span')?.textContent.includes('Clean final answer')
             && !qwenMsg?.querySelector('.content-span')?.textContent.includes('Internal plan step'));
 
+        // Gemma 4 channel tags (<|channel>thought...<channel|>) + OpenRouter reasoning_details.summary
+        const gemmaFetch = async () => {
+            const parts = [
+                sse({ choices: [{ delta: { reasoning_details: [{ type: 'reasoning.summary', summary: 'Summary thought. ' }] } }] }),
+                sse({ choices: [{ delta: { content: '<|channel>tho' } }] }),
+                sse({ choices: [{ delta: { content: 'ught\nGemma inner trace<channel|>Gemma final reply.' } }] }),
+                enc.encode('data: [DONE]\n\n'),
+            ];
+            let k = 0;
+            return { ok: true, body: { getReader: () => ({ read: async () => (k < parts.length ? { done: false, value: parts[k++] } : { done: true, value: undefined }) }) } };
+        };
+        window.fetch = gemmaFetch;
+        global.fetch = gemmaFetch;
+        $('messageInput').value = 'gemma channel tag probe';
+        await chatMod.sendMessage();
+        await sleep(80);
+        const gemmaMsg = aiContainers().pop();
+        const gemmaThinkBody = gemmaMsg?.querySelector('details.thinking-block .thinking-body')?.textContent || '';
+        const gemmaReplyBody = gemmaMsg?.querySelector('.content-span')?.textContent || '';
+        check('Gemma 4 <|channel>thought tags and reasoning_details.summary route into thinking drawer',
+            gemmaThinkBody.includes('Summary thought') && gemmaThinkBody.includes('Gemma inner trace')
+            && gemmaReplyBody.includes('Gemma final reply.')
+            && !gemmaReplyBody.includes('channel>thought') && !gemmaReplyBody.includes('Gemma inner trace'));
+
         // Chat switch mid-stream preserves background stream and updates stop button per chat
         state.chats['7778'] = { id: '7778', name: 'Other chat', model, systemPrompt: 'x', messages: [] };
         let abortedOld = false;
@@ -1000,48 +1024,62 @@ function stubChain(label) {
         delete state.activeStreams['7777'];
         chatMod.syncStreamControlsForActiveChat();
 
-        // Google One Tap / Chrome FedCM ID token handling & button rendering in auth.js
+        // Google One Tap / Chrome FedCM ID token handling & native FedCM active button in auth.js
         {
-            const { handleCredentialResponse, renderFedcmGoogleButton } = await import('file://' + path.join(esmDir, 'auth.js'));
-            const wrap = $('google-signin-wrap');
-            const slot = $('google-signin-slot');
-            const fallbackBtn = $('google-signin-btn');
-            check('GIS wrapper uses light color-scheme and pill overflow-hidden slot',
-                !!wrap && wrap.style.colorScheme === 'light'
-                && !!slot && slot.classList.contains('rounded-full') && slot.classList.contains('overflow-hidden'));
-            check('fallback Google button hidden by default (no duplicate button)',
-                !!fallbackBtn && fallbackBtn.classList.contains('hidden'));
+            const { handleCredentialResponse, triggerGoogleFedcmActiveSignIn, buildFedcmCredentialOptions } = await import('file://' + path.join(esmDir, 'auth.js'));
+            const googleBtn = $('google-signin-btn');
+            check('custom Google sign-in button visible directly with no GIS slot wrapper',
+                !!googleBtn && !googleBtn.classList.contains('hidden')
+                && !$('google-signin-wrap') && !$('google-signin-slot'));
 
-            let initOpts = null;
-            let renderOpts = null;
-            let renderTarget = null;
-            const prevGoogle = window.google;
-            window.google = {
-                accounts: {
-                    id: {
-                        initialize: (opts) => { initOpts = opts; },
-                        renderButton: (el, opts) => { renderTarget = el; renderOpts = opts; el.innerHTML = '<div>GIS</div>'; },
-                    },
-                },
-            };
-            renderFedcmGoogleButton();
-            check('GIS initialize enables FedCM for both button and prompt',
-                !!initOpts && initOpts.use_fedcm_for_button === true && initOpts.use_fedcm_for_prompt === true
-                && initOpts.auto_select === false && initOpts.cancel_on_tap_outside === false && initOpts.itp_support === true);
-            check('GIS renderButton renders filled_black pill continue_with button into slot',
-                renderTarget === slot && !!renderOpts
-                && renderOpts.type === 'standard' && renderOpts.theme === 'filled_black'
-                && renderOpts.size === 'large' && renderOpts.shape === 'pill'
-                && renderOpts.text === 'continue_with' && renderOpts.logo_alignment === 'left'
-                && fallbackBtn.classList.contains('hidden'));
-            if (prevGoogle === undefined) delete window.google;
-            else window.google = prevGoogle;
+            const fedcmOpts = buildFedcmCredentialOptions();
+            check('FedCM options configure Chrome Active Mode for Google configURL',
+                fedcmOpts.mediation === 'required'
+                && fedcmOpts.identity?.mode === 'active'
+                && fedcmOpts.identity?.context === 'signin'
+                && fedcmOpts.identity?.providers?.[0]?.configURL === 'https://accounts.google.com/gsi/fedcm.json'
+                && fedcmOpts.identity?.providers?.[0]?.params?.response_type === 'id_token');
 
+            const prevIdCred = window.IdentityCredential;
+            const prevCreds = window.navigator.credentials;
             const prevProvider = window.firebase.auth.GoogleAuthProvider;
             const prevSignIn = state.auth.signInWithCredential;
-            let gotIdToken = null, gotAccessToken = null;
+            let gotIdToken = null, gotAccessToken = null, fedcmGetOpts = null;
             window.firebase.auth.GoogleAuthProvider = { credential: (id, acc) => ({ id, acc }) };
             state.auth.signInWithCredential = async (c) => { gotIdToken = c.id; gotAccessToken = c.acc; };
+
+            window.IdentityCredential = function () {};
+            Object.defineProperty(window.navigator, 'credentials', {
+                configurable: true,
+                value: {
+                    get: async (opts) => {
+                        fedcmGetOpts = opts;
+                        return { token: 'active-fedcm-jwt' };
+                    },
+                },
+            });
+            const okOutcome = await triggerGoogleFedcmActiveSignIn();
+            check('Active FedCM click calls navigator.credentials.get(mode=active) and signs into Firebase',
+                okOutcome === 'ok' && fedcmGetOpts?.identity?.mode === 'active'
+                && gotIdToken === 'active-fedcm-jwt' && gotAccessToken === null);
+
+            window.navigator.credentials.get = async () => {
+                const err = new Error('User cancelled');
+                err.name = 'AbortError';
+                throw err;
+            };
+            const abortOutcome = await triggerGoogleFedcmActiveSignIn();
+            check('Active FedCM user dismissal returns aborted without popping OAuth tab', abortOutcome === 'aborted');
+
+            delete window.IdentityCredential;
+            const unsupportedOutcome = await triggerGoogleFedcmActiveSignIn();
+            check('Missing IdentityCredential returns unsupported for popup fallback', unsupportedOutcome === 'unsupported');
+
+            if (prevIdCred === undefined) delete window.IdentityCredential;
+            else window.IdentityCredential = prevIdCred;
+            Object.defineProperty(window.navigator, 'credentials', { configurable: true, value: prevCreds });
+
+            gotIdToken = null; gotAccessToken = null;
             await handleCredentialResponse({ credential: 'fedcm-jwt-token' });
             check('One Tap / FedCM credential passes idToken to Firebase', gotIdToken === 'fedcm-jwt-token' && gotAccessToken === null);
             await handleCredentialResponse({ access_token: 'oauth-access-token' });

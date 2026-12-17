@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.7`** (current head is `3.0.6`)
+> - **`main` → `3.0.8`** (current head is `3.0.7`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,20 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.7 - Liquid Glass UI, FedCM button flow, thinking/search fixes, and live model sync
+- **Date**: 2026-12-17
+- **Why**: restore ABot's branded Google Sign-In button with Chrome FedCM Active Mode, fix web search & reasoning across Gemini/Groq/NVIDIA/OpenRouter, upgrade header/sidebar/composer surfaces to seamless progressive-blur Liquid Glass, and sync rotated OpenRouter `:free` and NVIDIA NIM model IDs.
+- **Custom Google FedCM Sign-In (`index.html`, `js/dom.js`, `js/auth.js`, `src/input.css`)**:
+  - Restored full-width `#google-signin-btn` (`auth-secondary`) and wired direct Chrome FedCM Active Mode (`buildFedcmCredentialOptions()`, `triggerGoogleFedcmActiveSignIn()`) with clean popup fallback when FedCM is unsupported or dismissed.
+- **Thinking & Web Search Reliability (`lib/chat-providers.js`, `js/chat.js`)**:
+  - Added zero-key Bing Web RSS, Bing News RSS (unwrapping `apiclick.aspx?url=`), and Google News RSS alongside DDG Instant + Wikipedia grounding, plus dated empty-result fallback context.
+  - Configured Gemini `thinkingBudget` (`gemini-2.5-*`) vs `thinkingLevel` (`HIGH`/`LOW` on 3.x/4.x, skipping `gemini-3.5-flash-lite`), Gemini SSE EOF trailing flush, and per-family NVIDIA NIM reasoning params (`kimi`/`step`, `minimax`, `inkling`, `nemotron`/`glm`/`qwen4`).
+  - Extended `js/chat.js` stream parser for Gemma 4 `<|channel>thought` … `<channel|>` tags, `reasoning_details[].summary`, array `delta.content` parts, and immediate send-time `webSearchEnabled` reset.
+- **Liquid Glass UI & Auth Preview (`index.html`, `src/input.css`, `dist/output.css`, `js/auth-preview.js`, `service-worker.js`)**:
+  - Replaced boxed header bar with seamless stacked progressive blur (`#appHeader` + `.header-blur-veil`), increased sidebar translucency (`0.48`/`0.50` + `blur(32px)`), unified Liquid Glass surfaces with `prefers-reduced-transparency` fallbacks, expanded auth preview to 8 Q&As rotating live model trios, and bumped SW cache to `abot-cache-v96`.
+- **Live Model Catalog Sync & Tests (`js/config.js`, `lib/chat-security.js`, `lib/chat-providers.js`, `docs/PROJECT-INFO.md`, `tests/chat-security.test.js`, `tools/interaction-test.js`)**:
+  - Replaced retired routes (`baidu/ernie-5.5-flash-preview:free`, `particle-ai/particle-1:free`, `recursive/flint-v1.0:free`, `nvidia/mistralai/mistral-large-4-1t-a52b`) with live endpoints (`z-ai/glm-5.3:free`, `recursive/flint-v1.1:free`, `nvidia/qwen/qwen4-35b-a3b`, `nvidia/thinkingmachines/inkling-2-small`) keeping 31 active models and added matching unit/interaction coverage.
 
 ### 3.0.6 - Service worker cache busting & slow GIS load recovery
 - **Date**: 2026-12-08

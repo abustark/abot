@@ -30,46 +30,79 @@ const PROVIDER_META = {
     openrouter: { dot: 'bg-provider-openrouter' }
 };
 
-// 2.7.0 (owner request): the thread used to show one frozen prompt. It now
-// rotates through several, so the panel reads as range rather than a single
-// screenshot. Each prompt carries a reply per provider, and every reply is kept
-// short enough to stay on one line at the preview's width — the typing loop
-// must never reflow the page.
+// 2.7.0 -> 3.0.7: rotated prompts across engineering, debugging, live search,
+// extended reasoning, UI craft, and performance — kept crisp so rows don't reflow.
 const QUESTIONS = [
     {
         q: 'Why did the login button stop working on iOS?',
         replies: {
             google: 'Found it — the guard runs before the token check.',
-            groq: 'Same path, cheaper fix: bail out before the guard.',
-            nvidia: 'Patched, plus a test that reproduces it.',
-            openrouter: 'Reproduced on a free route, then fixed at the source.'
+            groq: 'Same path, faster fix: bail out before the guard.',
+            nvidia: 'Patched, plus a regression test that reproduces it.',
+            openrouter: 'Verified via free route, then fixed at the source.'
         }
     },
     {
-        q: 'Can you split this 400-line component into hooks?',
+        q: 'Turn Web Search + Think on: what changed in React 19.2?',
         replies: {
-            google: 'Yes — three hooks, one render path, no new state.',
-            groq: 'Start with the fetch hook; that is the biggest win.',
-            nvidia: 'Split, plus a snapshot test for each hook.',
-            openrouter: 'Refactored on a free route; behaviour unchanged.'
+            google: 'Pulling release notes now — checking Activity & Effect updates.',
+            groq: 'Found 3 key changes in the latest notes with cited sources.',
+            nvidia: 'Reasoning through migration impact and listing breaking refs.',
+            openrouter: 'Cross-checked docs and changelog links in one pass.'
+        }
+    },
+    {
+        q: 'Can you split this 400-line component into clean hooks?',
+        replies: {
+            google: 'Yes — three hooks, one render path, no duplicate state.',
+            groq: 'Start with the fetch hook; that isolates 60% of the noise.',
+            nvidia: 'Split cleanly, plus unit coverage for each async state.',
+            openrouter: 'Refactored on a free route; public API untouched.'
+        }
+    },
+    {
+        q: 'Why is the chat header blurry box cutting off messages?',
+        replies: {
+            google: 'Drop the bottom border and feather backdrop-filter with a mask.',
+            groq: 'Stack two blur bands + gradient tint so messages glide under.',
+            nvidia: 'Progressive mask eliminates the seam across light & dark.',
+            openrouter: 'Fixed with zero extra DOM weight and 60fps scroll.'
+        }
+    },
+    {
+        q: 'Debug this slow Postgres query joining 4 tables cleanly.',
+        replies: {
+            google: 'Missing composite index on (tenant_id, created_at DESC).',
+            groq: 'Swap correlated subquery for a CTE + index — drops to 4ms.',
+            nvidia: 'EXPLAIN shows sequential scan; added partial covering index.',
+            openrouter: 'Cut latency by 92% without changing the schema contract.'
         }
     },
     {
         q: 'Why is the sidebar jumpy when I scroll on Android?',
         replies: {
-            google: 'The transform fights the scroll container.',
-            groq: 'Drop will-change — one class, no JS needed.',
-            nvidia: 'Fixed and covered by a layout test.',
-            openrouter: 'Reproduced on a low-end phone, then patched.'
+            google: 'A root transform fights overflow-scrolling in Chrome.',
+            groq: 'Drop will-change — one CSS fix, no JS workarounds.',
+            nvidia: 'Fixed and verified with mobile viewport touch-scroll audit.',
+            openrouter: 'Reproduced on mobile emulation, then patched cleanly.'
         }
     },
     {
-        q: "What's the cheapest way to stream a 200-token reply?",
+        q: 'How can we keep free-tier SSE streaming resilient on spikes?',
         replies: {
-            google: 'Trim the system prompt; it is most of the bill.',
-            groq: 'Flush per chunk instead of per sentence.',
-            nvidia: 'Measured: 38% fewer tokens, same answer.',
-            openrouter: 'Compared three routes; this one costs least.'
+            google: 'Abort idle streams at 55s and sanitize upstream 429s.',
+            groq: 'Flush delta chunks immediately; only parse reasoning per tag.',
+            nvidia: 'Isolate per-chat stream state so tab switching never aborts.',
+            openrouter: 'Compared 4 routes; added clean retry + rate-limit hints.'
+        }
+    },
+    {
+        q: 'Compare edge caching strategies for vanilla ES modules.',
+        replies: {
+            google: 'Use Network-First in the SW so HTML and JS never drift.',
+            groq: 'Version query strings plus no-cache revalidation on deploy.',
+            nvidia: 'Zero mismatched chunks across clients while keeping offline fallback.',
+            openrouter: 'One SW rule upgrade prevents stale CSS/JS lockups.'
         }
     }
 ];
@@ -109,10 +142,8 @@ const initThread = () => {
     const userRow = document.querySelector('#auth-preview .auth-preview-user');
     if (!host || !section) return;
 
-    // 2.6.3: a different trio on every load. Every provider in MODEL_CONFIG gets
-    // a slot, the slots are shuffled and three are shown, and the model inside a
-    // slot is random — so refreshing the page shows another slice of the
-    // catalogue while still never naming a model that is not in the app.
+    // 2.6.3 -> 3.0.7: read live current models straight from MODEL_CONFIG
+    // and refresh the featured trio per prompt.
     const byProvider = new Map();
     for (const [id, meta] of Object.entries(MODEL_CONFIG)) {
         const key = providerOf(id);
@@ -120,13 +151,13 @@ const initThread = () => {
         byProvider.get(key).push(meta.name);
     }
 
-    const slots = shuffled(Object.keys(PROVIDER_META))
-        .filter((key) => byProvider.has(key))
+    const activeProviders = Object.keys(PROVIDER_META).filter((key) => byProvider.has(key));
+    const pickSlots = () => shuffled(activeProviders)
         .slice(0, 3)
         .map((key) => ({ key, ...PROVIDER_META[key], model: pickOne(byProvider.get(key)) }));
 
     const rows = [];
-    for (const slot of slots) {
+    for (const slot of pickSlots()) {
         const row = document.createElement('div');
         row.className = 'auth-preview-reply';
 
@@ -145,7 +176,7 @@ const initThread = () => {
         text.append(who, document.createTextNode(' — '), body);
         row.append(dot, text);
         host.append(row);
-        rows.push({ row, body, provider: slot.key });
+        rows.push({ row, dot, who, body, provider: slot.key });
     }
     if (!rows.length) return;
 
@@ -168,16 +199,23 @@ const initThread = () => {
     // every await re-checks it, so a hidden auth screen costs nothing.
     const play = async (myToken) => {
         while (myToken === token) {
-            // 2.7.0: rotate the prompt, one per cycle. The swap happens while
-            // the replies are empty and the bubble is faded out, so the reader
-            // never sees a half-changed thread.
             const question = QUESTIONS[cycle % QUESTIONS.length];
+            const nextSlots = cycle === 0 ? null : pickSlots();
             cycle += 1;
 
             userRow?.classList.add('is-swapping');
             reset();
             await sleep(220);
             if (myToken !== token) return;
+            if (nextSlots) {
+                rows.forEach((r, idx) => {
+                    const next = nextSlots[idx];
+                    if (!next) return;
+                    r.provider = next.key;
+                    r.dot.className = `auth-preview-dot ${next.dot}`;
+                    r.who.textContent = next.model;
+                });
+            }
             if (bubble) bubble.textContent = question.q;
             userRow?.classList.remove('is-swapping');
             rows.forEach((r) => { r.line = question.replies[r.provider] || ''; });

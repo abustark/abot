@@ -200,41 +200,11 @@ export async function handleCredentialResponse(response) {
 
 let isGisOneTapInitialized = false;
 let gisOneTapRetryTimer = null;
-let gisButtonRetryTimer = null;
-let isGisButtonRendered = false;
 
 const clearGisOneTapRetry = () => {
     if (gisOneTapRetryTimer) {
         clearTimeout(gisOneTapRetryTimer);
         gisOneTapRetryTimer = null;
-    }
-};
-
-const clearGisButtonRetry = () => {
-    if (gisButtonRetryTimer) {
-        clearTimeout(gisButtonRetryTimer);
-        gisButtonRetryTimer = null;
-    }
-};
-
-const showGoogleFallbackButton = () => {
-    clearGisButtonRetry();
-    if (dom.googleSigninWrap) {
-        dom.googleSigninWrap.classList.add('hidden');
-        dom.googleSigninWrap.classList.remove('flex');
-    }
-    if (dom.googleSigninBtn) {
-        dom.googleSigninBtn.classList.remove('hidden');
-    }
-};
-
-const showGisGoogleButtonWrap = () => {
-    if (dom.googleSigninWrap) {
-        dom.googleSigninWrap.classList.remove('hidden');
-        dom.googleSigninWrap.classList.add('flex');
-    }
-    if (dom.googleSigninBtn) {
-        dom.googleSigninBtn.classList.add('hidden');
     }
 };
 
@@ -249,7 +219,6 @@ const ensureGisInitialized = () => {
             cancel_on_tap_outside: false,
             itp_support: true,
             use_fedcm_for_prompt: true,
-            use_fedcm_for_button: true,
             context: 'signin',
         });
         isGisOneTapInitialized = true;
@@ -257,41 +226,50 @@ const ensureGisInitialized = () => {
     return gisId;
 };
 
-export const renderFedcmGoogleButton = (attempt = 0) => {
-    const slot = dom.googleSigninSlot;
-    if (!slot) return;
-    if (isGisButtonRendered && slot.childElementCount > 0) {
-        showGisGoogleButtonWrap();
-        return;
-    }
-    const gisId = ensureGisInitialized();
-    if (gisId && typeof gisId.renderButton === 'function') {
-        clearGisButtonRetry();
-        try {
-            slot.textContent = '';
-            gisId.renderButton(slot, {
-                type: 'standard',
-                theme: 'filled_black',
-                size: 'large',
-                shape: 'pill',
-                text: 'continue_with',
-                logo_alignment: 'left',
-            });
-            isGisButtonRendered = true;
-            showGisGoogleButtonWrap();
-            return;
-        } catch (err) {
-            console.warn('[ABot] GIS renderButton failed, showing fallback button:', err);
-            showGoogleFallbackButton();
-            return;
-        }
-    }
-    if (attempt < 30) { // ~6s of retries at 200ms while async GIS script loads
-        gisButtonRetryTimer = setTimeout(() => renderFedcmGoogleButton(attempt + 1), 200);
-    } else {
-        showGoogleFallbackButton();
-    }
+export const buildFedcmCredentialOptions = () => {
+    const nonce = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return {
+        identity: {
+            context: 'signin',
+            mode: 'active',
+            providers: [{
+                configURL: 'https://accounts.google.com/gsi/fedcm.json',
+                clientId: GOOGLE_CLIENT_ID,
+                fields: ['name', 'email', 'picture'],
+                params: {
+                    response_type: 'id_token',
+                    ss_domain: window.location.origin,
+                    scope: 'email profile openid',
+                    nonce,
+                },
+            }],
+        },
+        mediation: 'required',
+    };
 };
+
+export async function triggerGoogleFedcmActiveSignIn() {
+    if (typeof window.IdentityCredential !== 'function' || typeof navigator?.credentials?.get !== 'function') {
+        return 'unsupported';
+    }
+    try { window.google?.accounts?.id?.cancel?.(); } catch { }
+    try {
+        const cred = await navigator.credentials.get(buildFedcmCredentialOptions());
+        if (cred && cred.token) {
+            await handleCredentialResponse({ credential: cred.token });
+            return 'ok';
+        }
+        return 'fallback';
+    } catch (err) {
+        if (err && err.name === 'AbortError') {
+            return 'aborted';
+        }
+        console.warn('[ABot] Native FedCM active sign-in failed, falling back:', err?.name, err?.message);
+        return 'fallback';
+    }
+}
 
 const triggerGoogleOAuthPopupFallback = () => {
     if (state.tokenClient) {
@@ -320,18 +298,6 @@ if (window.google && google.accounts && google.accounts.oauth2) {
     });
 }
 
-const gisScript = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
-if (gisScript) {
-    gisScript.addEventListener('load', () => {
-        if (!isGisButtonRendered) renderFedcmGoogleButton();
-    }, { once: true });
-    gisScript.addEventListener('error', () => {
-        if (!isGisButtonRendered) showGoogleFallbackButton();
-    }, { once: true });
-}
-clearGisButtonRetry();
-renderFedcmGoogleButton();
-
 // 3. Attach standard listeners.
 dom.showSignup.addEventListener('click', (e) => { e.preventDefault(); showSignupView(); });
 
@@ -342,23 +308,36 @@ dom.showForgotPassword.addEventListener('click', (e) => { e.preventDefault(); sh
 dom.backToLogin.addEventListener('click', (e) => { e.preventDefault(); showLoginView(); });
 
 if (dom.googleSigninBtn) {
-    dom.googleSigninBtn.addEventListener('click', () => {
-        // Try Chrome FedCM / One Tap in-page sheet first on mobile & desktop
-        // before falling back to a popup tab if suppressed or in cooldown.
-        const gisId = ensureGisInitialized();
-        if (gisId && typeof gisId.prompt === 'function') {
-            try {
-                gisId.prompt((notification) => {
-                    const blocked = (typeof notification?.isNotDisplayed === 'function' && notification.isNotDisplayed())
-                        || (typeof notification?.isSkippedMoment === 'function' && notification.isSkippedMoment());
-                    if (blocked) triggerGoogleOAuthPopupFallback();
-                });
-                return;
-            } catch {
-                // Fall through to OAuth popup fallback
+    let googleSignInPending = false;
+    dom.googleSigninBtn.addEventListener('click', async () => {
+        if (googleSignInPending) return;
+        googleSignInPending = true;
+        setAuthMessage();
+        try {
+            // Option 1: use Chrome's native FedCM Active Mode from the custom ABot button
+            // so dismissing One Tap doesn't trigger cooldown or force a new OAuth tab.
+            const fedcmOutcome = await triggerGoogleFedcmActiveSignIn();
+            if (fedcmOutcome === 'ok' || fedcmOutcome === 'aborted') return;
+
+            if (fedcmOutcome === 'unsupported') {
+                const gisId = ensureGisInitialized();
+                if (gisId && typeof gisId.prompt === 'function') {
+                    try {
+                        gisId.prompt((notification) => {
+                            const blocked = (typeof notification?.isNotDisplayed === 'function' && notification.isNotDisplayed())
+                                || (typeof notification?.isSkippedMoment === 'function' && notification.isSkippedMoment());
+                            if (blocked) triggerGoogleOAuthPopupFallback();
+                        });
+                        return;
+                    } catch {
+                        // Fall through to OAuth popup fallback
+                    }
+                }
             }
+            triggerGoogleOAuthPopupFallback();
+        } finally {
+            googleSignInPending = false;
         }
-        triggerGoogleOAuthPopupFallback();
     });
 }
 
@@ -576,7 +555,6 @@ state.auth.onAuthStateChanged(async (user) => {
 
     if (user) {
         clearGisOneTapRetry();
-        clearGisButtonRetry();
         try { window.google?.accounts?.id?.cancel?.(); } catch { }
         // Gate all non-anonymous users whose email isn't verified.
         // Google users always have emailVerified=true so they pass through.
@@ -612,9 +590,6 @@ state.auth.onAuthStateChanged(async (user) => {
         state.chats = {};
         state.activeChatId = null;
         showLoginView();
-
-        clearGisButtonRetry();
-        renderFedcmGoogleButton();
 
         // Initialize Google Identity Services One Tap + Chrome FedCM prompt once,
         // and display the native FedCM / One Tap bottom sheet when signed out.

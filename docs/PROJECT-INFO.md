@@ -93,8 +93,8 @@
 | Database | Cloud Firestore | client SDK, rules `users/{uid}/chats/{chatId}` owner-only | Chat CRUD |
 | AI (direct) | Google Gemini API | `generativelanguage.googleapis.com` (`:streamGenerateContent?alt=sse`), `x-goog-api-key` | 5 `google/*` models (3.8 Flash, 3.6 Flash, 4 Hydrogen, 2.5 Flash, 3.5 Flash Lite) |
 | AI (OpenAI-compat) | Groq | `api.groq.com/openai/v1/chat/completions` | 3 `groq/*` models (`gpt-oss-120b`, `gpt-oss-20b`, `qwen/qwen3.8-27b`) |
-| AI (OpenAI-compat) | NVIDIA NIM | `integrate.api.nvidia.com/v1/chat/completions` | 12 live `nvidia/*` models (`nemotron-3.5/*`, `nemotron-3-ultra`, `kimi-k3.1-pro`, `glm-5.3-flash`, `mistral-large-4`, `step-5-preview`, …) |
-| AI (OpenAI-compat) | OpenRouter | `openrouter.ai/api/v1/chat/completions` | 10 active `*:free` models + `openrouter/free` auto-router |
+| AI (OpenAI-compat) | NVIDIA NIM | `integrate.api.nvidia.com/v1/chat/completions` | 13 live `nvidia/*` models (`nemotron-3.5/*`, `nemotron-3-ultra`, `kimi-k3.1-pro`, `glm-5.3-flash`, `qwen4-35b-a3b`, `inkling-2-small`, `step-5-preview`, …) |
+| AI (OpenAI-compat) | OpenRouter | `openrouter.ai/api/v1/chat/completions` | 9 active `*:free` models + `openrouter/free` auto-router |
 | Markdown | marked (vendored) | `vendor/marked.min.js` 43 KB (+ npm `^18.0.11`) | JS fallback renderer |
 | Highlight | highlight.js (vendored) | `vendor/highlight.min.js` 160 KB (+ npm `^11.12.0`) | Lazy on first code block |
 | Systems Core | Rust (`crates/abot_core`) | 2021 edition (Rust 1.100.0) | Streaming markdown parser, quote-aware HTML sanitizer, fuzzy/keyword search, zero-knowledge vault |
@@ -133,7 +133,7 @@
 
 ## 4. Feature inventory (technical depth for bullet generation)
 
-1. **31 configured live models** (`js/config.js MODEL_CONFIG`): 5 Gemini direct (3.8 Flash, 3.6 Flash, 4 Hydrogen, 2.5 Flash, 3.5 Flash Lite), 3 Groq (GPT-OSS 120B — default, GPT-OSS 20B, Qwen 3.8 27B), 12 NVIDIA NIM (`nemotron-3.5-super-vl`, `nemotron-3-ultra-550b`, `nemotron-3.5-lightning`, `nemotron-3.5-bolt`, `nemotron-3-nano-omni`, `kimi-k3.1-pro`, `glm-5.3-flash`, `mistral-large-4-1t`, `step-5-preview`, `minimax-m3.1-flash`, `laguna-xs-2.1`, `gemma-3-12b`), and 11 OpenRouter `:free` models + `openrouter/free` auto-failover router.
+1. **31 configured live models** (`js/config.js MODEL_CONFIG`): 5 Gemini direct (3.8 Flash, 3.6 Flash, 4 Hydrogen, 2.5 Flash, 3.5 Flash Lite), 3 Groq (GPT-OSS 120B — default, GPT-OSS 20B, Qwen 3.8 27B), 13 NVIDIA NIM (`nemotron-3.5-super-vl`, `nemotron-3-ultra-550b`, `nemotron-3.5-lightning`, `nemotron-3.5-bolt`, `nemotron-3-nano-omni`, `kimi-k3.1-pro`, `glm-5.3-flash`, `qwen4-35b-a3b`, `inkling-2-small`, `step-5-preview`, `minimax-m3.1-flash`, `laguna-xs-2.1`, `gemma-3-12b`), and 9 OpenRouter `:free` models + `openrouter/free` auto-failover router (`glm-5.3:free`, `flint-v1.1:free`, `gemma-4-*`, `nemotron-*`, `lfm-3-1.7b`).
 2. **SSE streaming + Thinking accordions** — unified multi-provider streaming across all 4 providers (including streamed Gemini SSE), 100 ms throttled rendering, collapsible `<details class="thinking-block">` reasoning trace viewer (`"Thinking…"` → `"Thought for Xs"`), stop-generation via `AbortController`, clean stream abort on chat switch, live follow-scroll + jump-to-latest pill, error cards with one-click retry.
 3. **Web Search grounding + Sources** — Gemini native `google_search`, paid OpenRouter `:online` citations, and free server-side search grounding (`TAVILY_API_KEY` or DuckDuckGo Instant + Wikipedia JSON) surfaced in collapsible `<details class="sources-block">` citations.
 4. **Markdown + code** — Rust Wasm markdown/sanitizer (`renderMarkdownDual`) with vendored `marked` fallback + lazy `highlight.js` (`atom-one-dark`).
