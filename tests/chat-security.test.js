@@ -170,7 +170,15 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   );
   assert(gPayload.generationConfig && gPayload.generationConfig.maxOutputTokens === 4096, 'gemini nests maxOutputTokens in generationConfig');
   assert(gPayload.generationConfig.thinkingConfig && gPayload.generationConfig.thinkingConfig.includeThoughts === true && gPayload.generationConfig.thinkingConfig.thinkingBudget === 8192, 'gemini 2.5 uses thinkingBudget=8192');
-  assert(Array.isArray(gPayload.tools) && gPayload.tools[0].google_search, 'gemini attaches google_search tool');
+  assert(Array.isArray(gPayload.tools) && gPayload.tools.length === 1 && gPayload.tools[0].google_search, 'gemini attaches google_search tool when no URL in prompt');
+
+  const gUrlPayload = prov.transformMessagesForGoogle(
+    [{ role: 'user', content: 'Summarize https://example.com/guide and latest docs' }],
+    { webSearch: true, thinking: false },
+    4096,
+    'gemini-3.8-flash'
+  );
+  assert(Array.isArray(gUrlPayload.tools) && gUrlPayload.tools.some((t) => t.google_search) && gUrlPayload.tools.some((t) => t.url_context), 'gemini adds url_context tool alongside google_search when URL present');
 
   const g3On = prov.transformMessagesForGoogle([{ role: 'user', content: 'hi' }], { thinking: true }, 4096, 'gemini-3.8-flash');
   assert(g3On.generationConfig.thinkingConfig && g3On.generationConfig.thinkingConfig.thinkingLevel === 'HIGH' && !('thinkingBudget' in g3On.generationConfig.thinkingConfig), 'gemini 3.x/4.x uses thinkingLevel=HIGH without thinkingBudget');
@@ -180,12 +188,19 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   const gEvents = prov.extractGeminiStreamEvents({
     candidates: [{
       content: { parts: [{ text: 'let me think', thought: true }, { text: 'final answer' }] },
-      groundingMetadata: { groundingChunks: [{ web: { title: 'Docs', uri: 'https://example.com/docs' } }, { web: { title: 'Bad', uri: 'javascript:alert(1)' } }] },
+      groundingMetadata: {
+        webSearchQueries: ['gemini url context docs'],
+        groundingChunks: [{ web: { title: 'Docs', uri: 'https://example.com/docs' } }, { web: { title: 'Bad', uri: 'javascript:alert(1)' } }],
+      },
+      urlContextMetadata: {
+        urlMetadata: [{ retrievedUrl: 'https://example.com/guide' }],
+      },
     }],
   });
   assert(gEvents[0].choices[0].delta.reasoning_content === 'let me think', 'gemini thought part normalizes to reasoning_content');
   assert(gEvents[1].choices[0].delta.content === 'final answer', 'gemini answer part normalizes to content');
-  assert(gEvents[2].abot_sources.length === 1 && gEvents[2].abot_sources[0].url === 'https://example.com/docs', 'gemini grounding skips unsafe URIs');
+  assert(Array.isArray(gEvents[2].abot_search_queries) && gEvents[2].abot_search_queries[0] === 'gemini url context docs', 'gemini extracts webSearchQueries');
+  assert(gEvents[3].abot_sources.length === 2 && gEvents[3].abot_sources[0].url === 'https://example.com/docs' && gEvents[3].abot_sources[1].url === 'https://example.com/guide', 'gemini extracts both grounding and url_context sources cleanly');
 
   const groqPayload = prov.buildOpenAICompatPayload({ leg: 'groq', upstreamModel: 'openai/gpt-oss-120b', messages: [], chatOptions: { thinking: true }, maxOutputTokens: 8192, isOpenRouterFree: false });
   assert(groqPayload.include_reasoning === true && groqPayload.reasoning_effort === 'high' && !('reasoning_format' in groqPayload), 'groq gpt-oss avoids mutually exclusive reasoning_format');

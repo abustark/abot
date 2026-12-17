@@ -2268,15 +2268,44 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     border-left: 2px solid rgb(var(--c-hairline));
 }
 .sources-block {
-    margin-top: 0.75rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid rgb(var(--c-hairline) / 0.65);
+    margin-top: 0.35rem;
+    margin-bottom: 0.55rem;
+}
+.sources-body {
+    margin-top: 0.45rem;
+    padding: 0.5rem 0.25rem 0.1rem 0.1rem;
+    border-top: 1px solid rgb(var(--c-hairline) / 0.7);
+}
+.search-query-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.45rem;
+    font-size: 11.5px;
+    color: rgb(var(--c-muted));
+}
+.search-query-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 0.15rem 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid rgb(var(--c-hairline));
+    background-color: rgb(var(--c-canvas) / 0.75);
+    color: rgb(var(--c-ink));
+    font-size: 11.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dark .search-query-pill {
+    background-color: rgb(var(--c-card));
 }
 .sources-list {
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-    margin-top: 0.5rem;
 }
 .source-pill {
     display: inline-flex;

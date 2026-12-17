@@ -920,6 +920,8 @@ function stubChain(label) {
             // end row is correctly withheld. Streamed in chunks exercising
             // collapsible thinking, web search sources, and markdown content.
             const parts = [
+                sse({ abot_searching: { query: 'stream probe', hasUrls: false } }),
+                sse({ abot_search_queries: ['latest docs guide'] }),
                 sse({ abot_sources: [{ title: 'Official Docs', url: 'https://example.com/guide' }] }),
                 sse({ choices: [{ delta: { reasoning_content: 'Step 1: check docs' } }] }),
                 sse({ choices: [{ delta: { content: 'Hello ' } }] }),
@@ -947,8 +949,34 @@ function stubChain(label) {
             thinkEl.open = true;
             check('thinking block expands on toggle', thinkEl.open === true);
         }
-        check('collapsible sources block renders with link',
-            !!srcEl && srcEl.querySelector('.source-pill')?.getAttribute('href') === 'https://example.com/guide');
+        check('collapsible sources block renders with link, summary, and query tag',
+            !!srcEl
+            && srcEl.querySelector('.sources-label')?.textContent.includes('Searched · 1 source')
+            && srcEl.querySelector('.search-query-pill')?.textContent.includes('latest docs guide')
+            && srcEl.querySelector('.source-pill')?.getAttribute('href') === 'https://example.com/guide');
+
+        // Web Search toggle active on send shows live Searching status cleanly even if 0 sources return
+        state.webSearchEnabled = true;
+        const zeroSourceFetch = async () => {
+            const parts = [
+                sse({ abot_searching: { query: 'live zero check', hasUrls: true } }),
+                sse({ abot_sources: [], abot_search_queries: ['live zero check'] }),
+                sse({ choices: [{ delta: { content: 'No live articles matched.' } }] }),
+                enc.encode('data: [DONE]\n\n'),
+            ];
+            let m = 0;
+            return { ok: true, body: { getReader: () => ({ read: async () => (m < parts.length ? { done: false, value: parts[m++] } : { done: true, value: undefined }) }) } };
+        };
+        window.fetch = zeroSourceFetch;
+        global.fetch = zeroSourceFetch;
+        $('messageInput').value = 'check https://example.com news';
+        await chatMod.sendMessage();
+        await sleep(80);
+        const zeroSrcMsg = aiContainers().pop();
+        check('web search with 0 results still surfaces searched status drawer and resets webSearch toggle',
+            !state.webSearchEnabled
+            && zeroSrcMsg?.querySelector('.sources-label')?.textContent.includes('0 results')
+            && zeroSrcMsg?.querySelector('.search-query-pill')?.textContent.includes('live zero check'));
 
         // Unmatched </think> (prefilled Qwen template) must move prior text into thinking drawer
         const unmatchedFetch = async () => {

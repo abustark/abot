@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.9`** (current head is `3.0.8`)
+> - **`main` → `3.0.10`** (current head is `3.0.9`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.9 - Live web-search/URL browsing status drawer & telemetry
+- **Date**: 2026-12-18
+- **Why**: give Web Search the same live collapsible progress & status clarity as Thinking across all 4 providers without adding billable search-tool calls.
+- **Provider Grounding & URL Context (`lib/chat-providers.js`, `tests/chat-security.test.js`)**:
+  - Added conditional `{ url_context: {} }` alongside `{ google_search: {} }` on Gemini (`google/*`) when a user prompt includes an `http://`/`https://` URL, and extracted `webSearchQueries` + `urlContextMetadata.urlMetadata` into normalized SSE events.
+  - Emitted immediate `{ abot_searching: { query, hasUrls } }` before upstream/search fetch starts and always emitted `{ abot_sources, abot_search_queries }` after zero-cost server web lookup (`groq/*`, `nvidia/*`, `*:free`).
+- **Live Browsing/Search UI (`js/chat.js`, `src/input.css`, `dist/output.css`, `tools/interaction-test.js`)**:
+  - Added pulsing `Searching the web…` / `Browsing link & web…` drawer (`buildSourcesHtml`, `extractSearchEventFromPayload`) that resolves to `Searched · N source(s)` (or `0 results`) with `.search-query-pill` tags and `.source-pill` links, persisted across reloads and chat switches, plus unit/interaction test coverage.
 
 ### 3.0.8 - Sidebar stacking, dark modal scrims, auth card/preview polish & FedCM close fix
 - **Date**: 2026-12-17
