@@ -159,10 +159,18 @@ function stubChain(label) {
         check('account menu opens from the profile row', !menu.classList.contains('hidden'));
         check('trigger reports expanded state', trigger.getAttribute('aria-expanded') === 'true');
         check('menu carries menu semantics', menu.getAttribute('role') === 'menu');
-        check('import chat lives in the menu', menu.contains($('importChatBtn')));
+        check('settings entry lives in the account menu', menu.contains($('settingsBtn')));
         check('read-aloud switch lives in the menu', menu.contains($('ttsToggle')));
         check('timestamps switch lives in the menu', menu.contains($('timestampsToggle')));
-        check('haptics switch lives in the menu', menu.contains($('hapticsToggle')));
+        const settingsModal = $('settingsModal');
+        check('extra tools live in the floating settings card',
+            !!settingsModal && settingsModal.contains($('importChatBtn'))
+            && settingsModal.contains($('exportAllVaultBtn'))
+            && settingsModal.contains($('hapticsToggle'))
+            && settingsModal.contains($('diagnosticsBtn'))
+            && settingsModal.contains($('shortcutsBtn')));
+        check('keyboard shortcuts hidden on mobile in settings card',
+            $('shortcutsBtn').classList.contains('hidden') && $('shortcutsBtn').classList.contains('md:flex'));
         const ht = $('hapticsToggle');
         check('haptics switch defaults on', !!ht && ht.checked === true);
         ht.checked = false;
@@ -1279,6 +1287,14 @@ function stubChain(label) {
             window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
             await sleep(30);
             check('Escape closes shortcuts modal', $('shortcutsModal').classList.contains('hidden'));
+
+            click($('settingsBtn'));
+            await sleep(30);
+            check('settings button opens floating settings card and closes account menu',
+                !$('settingsModal').classList.contains('hidden') && $('profileMenu').classList.contains('hidden'));
+            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await sleep(30);
+            check('Escape closes settings card', $('settingsModal').classList.contains('hidden'));
 
             click($('diagnosticsBtn'));
             await sleep(40);

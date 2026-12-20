@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.4`** (current head is `3.1.3`)
+> - **`main` → `3.1.5`** (current head is `3.1.4`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,16 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.4 - Bigger sidebar Prompts button & floating Settings card
+- **Date**: 2026-12-20
+- **Why**: owner requested a larger, more visible Prompts button in the sidebar on mobile and PC, moving less-used extra options out of the account menu into a compact floating Settings card (with Keyboard shortcuts hidden on mobile), and making commit-and-push automatic before asking about gates.
+- **UI & Wiring (`index.html`, `js/dom.js`, `js/ui.js`, `js/app.js`, `src/input.css`, `dist/output.css`, `tools/interaction-test.js`)**:
+  - Enlarged `#sidebarPromptBtn` (`min-h-[44px] md:min-h-[40px]`, `text-sm font-medium text-ink`, stronger border/surface contrast, coral `w-4 h-4` icon).
+  - Slimmed `#profileMenu` to everyday toggles (`Dark mode`, `Read replies aloud`, `Show timestamps`), a new **`Settings`** entry, and `Sign out`.
+  - Added compact floating `#settingsModal` card containing **Data & Backup** (`Import chat`, `Backup all (Vault)`) and **More** (`Haptic feedback` on touch devices only, `Keyboard shortcuts` desktop-only via `hidden md:flex`, `Diagnostics & about`), wired to `observeModal`, `trapFocus`, `Escape`, `__abotUnlockScroll`, `@media print`, and `44px` touch-target sizing for `#settingsCloseBtn`.
+  - Updated `tools/interaction-test.js` assertions for the split menu/card and mobile shortcuts visibility.
+- **Rules (`AGENTS.md`)**: updated §3.2 and §5.0 to always commit and push completed feature/fix updates to `origin main` (rebuilding `dist/output.css` when CSS/markup classes change) before asking once about gates.
 
 ### 3.1.3 - Unwrap FedCM Google tokens & fix Google auth error message
 - **Date**: 2026-12-20

@@ -199,10 +199,12 @@ git merge origin/main    # on the arena branch, resolve, commit
    No `npm run lint`, no `npm run check`, no `npm run test`, no `npm run build:css`,
    no `npm run visual`, no verification scripts of any kind — unless the owner explicitly
    tells you to run them ("run the gates", "run checks", "verify", "test it", …).
-2. **Ask once after genuinely new, unverified code edits — never repeat in loops:** when a
-   code fix/change is done and has not yet been verified, report what changed and ask:
+2. **Commit & push completed updates first, then ask once about gates (never repeat in loops):**
+   After finishing a requested code feature/fix update, run `bun run build:css` if CSS/config/markup
+   classes changed, commit (one version per request batch), and push to `origin main` (never mirror
+   `arena`). Then, if those edits have not yet been verified, report what changed and ask once:
    *"Update done — want me to run the gate passes / tests to verify, or leave it?"* Then **wait
-   for the answer**. Skip this prompt after commits/pushes of already-verified changes, doc-only
+   for the answer**. Skip this prompt after pure commits/pushes of already-verified changes, doc-only
    edits, follow-up questions, or when the relevant checks already ran for the current working
    tree (no re-asking the same question).
    **When asking, always name WHICH checks would run and split them into fast vs. slow**
@@ -302,10 +304,12 @@ For PHASE D: load `emil-design-eng` + `animate` + `taste-skill` before writing U
 
 ## 5. Hard rules
 
-0. **Commands: write-only — NO self-initiated runs.** When the owner asks to fix or change
-   a file/code, the agent does **exactly that and nothing else**. Commands may be used **only**
-   to write, read, copy, check, or move files and code (editing, creating, copying, listing,
-   `git add`/`commit`/`push`). The agent must **never** run verification of any kind on its own —
+0. **Commands: write-only + standing commit-and-push for completed updates (owner directive, 2026-12-20).**
+   When the owner asks to fix or change a file/code, the agent does **exactly that**, then runs
+   `bun run build:css` if CSS/config/markup classes changed, commits (one version per request batch),
+   and pushes to `origin main` (never auto-mirror `arena`) — then asks once about gates only if
+   unverified. Commands may be used only to write, read, copy, check, or move files and code
+   (editing, creating, copying, listing, `git add`/`commit`/`push`, plus `build:css` per §3.0). The agent must **never** run verification of any kind on its own —
    no tests, no lints, no builds, no checks, no browser suites, and no `git` probing to "confirm"
    (no `git log`/`diff`/`ls-remote` fishing, no fetching just to look). **Only the owner may say
    "run / verify / test / pass"** — and only then does the agent run those commands.

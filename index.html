@@ -446,9 +446,9 @@
                     <!-- 2.3.4: message search moved to the header (left of New chat);
                          Prompts is the only quick action left here. -->
                     <button type="button" id="sidebarPromptBtn" aria-label="Open prompt library"
-                        class="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs text-muted hover:text-ink bg-canvas/35 dark:bg-card/40 hover:bg-canvas/65 dark:hover:bg-card/65 border border-hairline/40 transition-colors">
-                        <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2H4zm3 2a1 1 0 00-1 1v1a1 1 0 002 0V5a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0V5a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0V5a1 1 0 00-1-1zM7 8a1 1 0 00-1 1v1a1 1 0 002 0v-1a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0v-1a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0v-1a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
-                        Prompts
+                        class="flex-1 flex items-center justify-center gap-2 min-h-[44px] md:min-h-[40px] py-2.5 px-3 rounded-xl text-sm font-medium text-ink bg-canvas/70 dark:bg-card/75 hover:bg-canvas/90 dark:hover:bg-card/90 border border-hairline/80 shadow-soft transition-[background-color,border-color,color,transform] duration-fast ease-out active:scale-[0.98]">
+                        <svg class="w-4 h-4 text-coral flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 2a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2H4zm3 2a1 1 0 00-1 1v1a1 1 0 002 0V5a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0V5a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0V5a1 1 0 00-1-1zM7 8a1 1 0 00-1 1v1a1 1 0 002 0v-1a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0v-1a1 1 0 00-1-1zm4 0a1 1 0 00-1 1v1a1 1 0 002 0v-1a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
+                        <span>Prompts</span>
                     </button>
                 </div>
             </div>
@@ -461,40 +461,6 @@
                      button; Sign out sits last, in red. -->
                 <div id="profileMenu" role="menu" aria-label="Account and settings"
                     class="menu-panel hidden absolute bottom-full left-3 right-3 mb-2 z-30 rounded-2xl bg-canvas dark:bg-card border border-hairline shadow-lift overflow-hidden">
-                    <button type="button" id="importChatBtn" role="menuitem" class="menu-row">
-                        <span class="menu-label">
-                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                            </svg>
-                            <span>Import chat</span>
-                        </span>
-                    </button>
-                    <button type="button" id="exportAllVaultBtn" role="menuitem" class="menu-row">
-                        <span class="menu-label">
-                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                            </svg>
-                            <span>Backup all (Vault)</span>
-                        </span>
-                    </button>
-                    <button type="button" id="shortcutsBtn" role="menuitem" class="menu-row hidden md:flex">
-                        <span class="menu-label">
-                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5A2.25 2.25 0 016 5.25h12A2.25 2.25 0 0120.25 7.5v9A2.25 2.25 0 0118 18.75H6A2.25 2.25 0 013.75 16.5v-9z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 10.5h.008v.008H7.5V10.5zm3 0h.008v.008h-.008V10.5zm3 0h.008v.008h-.008V10.5zm3 0h.008v.008h-.008V10.5zm-9 3.75h9" />
-                            </svg>
-                            <span>Keyboard shortcuts</span>
-                        </span>
-                    </button>
-                    <button type="button" id="diagnosticsBtn" role="menuitem" class="menu-row">
-                        <span class="menu-label">
-                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
-                            </svg>
-                            <span>Diagnostics &amp; about</span>
-                        </span>
-                    </button>
-                    <div class="h-px bg-hairline/70 mx-3"></div>
                     <label class="menu-row cursor-pointer select-none">
                         <span class="menu-label">
                             <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
@@ -525,18 +491,18 @@
                         <input type="checkbox" id="timestampsToggle" class="peer sr-only" aria-label="Show timestamps">
                         <span class="switch" aria-hidden="true"></span>
                     </label>
-                    <!-- 2.8.0: hidden by default — js/haptics.js reveals it only on
-                         coarse pointers (desktop can never vibrate). -->
-                    <label class="menu-row cursor-pointer select-none hidden">
+                    <button type="button" id="settingsBtn" role="menuitem" class="menu-row">
                         <span class="menu-label">
                             <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                             </svg>
-                            <span>Haptic feedback</span>
+                            <span>Settings</span>
                         </span>
-                        <input type="checkbox" id="hapticsToggle" class="peer sr-only" aria-label="Haptic feedback on button taps">
-                        <span class="switch" aria-hidden="true"></span>
-                    </label>
+                        <svg class="w-4 h-4 text-muted flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 011.06 0l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 010-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
                     <div class="h-px bg-hairline/70 mx-3"></div>
                     <button type="button" id="signoutBtn" role="menuitem" class="menu-row menu-row-danger">
                         <span class="menu-label">
@@ -943,6 +909,71 @@
                         class="px-4 py-2 text-sm font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Continue</button>
                 </div>
             </form>
+        </div>
+
+        <!-- Compact Floating Settings Card (extra tools, backup, haptics, diagnostics) -->
+        <div id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" class="fixed inset-0 z-40 flex items-center justify-center hidden">
+            <div id="settingsOverlay" class="modal-scrim absolute inset-0"></div>
+            <div class="liquid-glass-surface relative z-10 w-full max-w-sm p-5 mx-4 rounded-2xl shadow-lift space-y-3">
+                <div class="flex items-center justify-between gap-2 pb-1 border-b border-hairline/60">
+                    <h3 id="settings-modal-title" class="text-base font-semibold text-ink tracking-tight">Settings</h3>
+                    <button type="button" id="settingsCloseBtn" aria-label="Close settings"
+                        class="w-9 h-9 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-card">
+                        <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" /></svg>
+                    </button>
+                </div>
+                <div class="space-y-1">
+                    <div class="px-3 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted/80">Data &amp; Backup</div>
+                    <button type="button" id="importChatBtn" class="menu-row rounded-xl">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            <span>Import chat</span>
+                        </span>
+                    </button>
+                    <button type="button" id="exportAllVaultBtn" class="menu-row rounded-xl">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                            </svg>
+                            <span>Backup all (Vault)</span>
+                        </span>
+                    </button>
+                </div>
+                <div class="h-px bg-hairline/60 mx-2"></div>
+                <div class="space-y-1">
+                    <div class="px-3 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted/80">More</div>
+                    <!-- Hidden by default — js/haptics.js reveals only on coarse pointers (touch devices). -->
+                    <label class="menu-row rounded-xl cursor-pointer select-none hidden">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+                            </svg>
+                            <span>Haptic feedback</span>
+                        </span>
+                        <input type="checkbox" id="hapticsToggle" class="peer sr-only" aria-label="Haptic feedback on button taps">
+                        <span class="switch" aria-hidden="true"></span>
+                    </label>
+                    <button type="button" id="shortcutsBtn" class="menu-row rounded-xl hidden md:flex">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5A2.25 2.25 0 016 5.25h12A2.25 2.25 0 0120.25 7.5v9A2.25 2.25 0 0118 18.75H6A2.25 2.25 0 013.75 16.5v-9z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 10.5h.008v.008H7.5V10.5zm3 0h.008v.008h-.008V10.5zm3 0h.008v.008h-.008V10.5zm3 0h.008v.008h-.008V10.5zm-9 3.75h9" />
+                            </svg>
+                            <span>Keyboard shortcuts</span>
+                        </span>
+                    </button>
+                    <button type="button" id="diagnosticsBtn" class="menu-row rounded-xl">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                            </svg>
+                            <span>Diagnostics &amp; about</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
         </div>
 
         <!-- Keyboard Shortcuts Modal -->

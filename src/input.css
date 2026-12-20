@@ -2238,6 +2238,7 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     #appHeader button { min-width: 44px; min-height: 44px; }
     #searchCloseBtn { min-width: 44px; min-height: 44px; justify-content: center; }
     .model-fav-btn,
+    #settingsCloseBtn,
     #shortcutsCloseBtn,
     #diagCloseBtn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
@@ -2562,6 +2563,7 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     #deleteModal,
     #guestLimitModal,
     #vaultModal,
+    #settingsModal,
     #shortcutsModal,
     #diagModal,
     .msg-actions-end,

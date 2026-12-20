@@ -7,7 +7,7 @@
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
-import { closeDiagModal, closeGuestLimitModal, closeShortcutsModal, closeVaultModal, initVaultModal, openDiagModal, openShortcutsModal, updateComposerMeta } from './ui.js';
+import { closeDiagModal, closeGuestLimitModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initVaultModal, openDiagModal, openSettingsModal, openShortcutsModal, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
@@ -657,7 +657,7 @@ function initApp() {
         }, 250);
     };
     window.__abotUnlockScroll = () => {
-        const anyModalOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.commandPalette, dom.vaultModal, dom.shortcutsModal, dom.diagModal]
+        const anyModalOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.commandPalette, dom.vaultModal, dom.settingsModal, dom.shortcutsModal, dom.diagModal]
             .some((m) => m && !m.classList.contains('hidden'));
         const mobileSidebarOpen = window.innerWidth < 768 && dom.sidebar && !dom.sidebar.classList.contains('-translate-x-full');
         if (!anyModalOpen && !mobileSidebarOpen) document.body.style.overflow = '';
@@ -994,6 +994,10 @@ function initApp() {
                 closeDiagModal();
                 return;
             }
+            if (dom.settingsModal && !dom.settingsModal.classList.contains('hidden')) {
+                closeSettingsModal();
+                return;
+            }
             if (!dom.guestLimitModal.classList.contains('hidden')) {
                 document.getElementById('guestLimitCancelBtn').click();
                 return;
@@ -1053,7 +1057,10 @@ function initApp() {
         syncPromptCharCount();
     });
     dom.promptSaveBtn.addEventListener('click', saveSystemPrompt);
-    dom.importChatBtn.addEventListener('click', () => dom.importFileInput.click());
+    dom.importChatBtn.addEventListener('click', () => {
+        closeSettingsModal();
+        dom.importFileInput.click();
+    });
     dom.importFileInput.addEventListener('change', (e) => {
         if (e.target.files.length > 0) { importChat(e.target.files[0]); }
         e.target.value = null;
@@ -1082,11 +1089,21 @@ function initApp() {
         }).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
     };
     initVaultModal();
-    dom.exportAllVaultBtn?.addEventListener('click', () => exportAllChatsVault());
-    dom.shortcutsBtn?.addEventListener('click', () => openShortcutsModal());
+    dom.settingsBtn?.addEventListener('click', () => openSettingsModal());
+    dom.settingsOverlay?.addEventListener('click', closeSettingsModal);
+    dom.settingsCloseBtn?.addEventListener('click', closeSettingsModal);
+    dom.exportAllVaultBtn?.addEventListener('click', () => {
+        closeSettingsModal();
+        exportAllChatsVault();
+    });
+    dom.shortcutsBtn?.addEventListener('click', () => {
+        closeSettingsModal();
+        openShortcutsModal();
+    });
     dom.shortcutsOverlay?.addEventListener('click', closeShortcutsModal);
     dom.shortcutsCloseBtn?.addEventListener('click', closeShortcutsModal);
     const openDiagnosticsModal = async () => {
+        closeSettingsModal();
         const chats = Object.values(state.chats || {});
         const totalMsgs = chats.reduce((sum, c) => sum + (Array.isArray(c.messages) ? c.messages.length : 0), 0);
         let cacheNames = 'unavailable';
@@ -1133,6 +1150,7 @@ function initApp() {
     observeModal(dom.guestLimitModal);
     observeModal(dom.promptModal);
     observeModal(dom.vaultModal);
+    observeModal(dom.settingsModal);
     observeModal(dom.shortcutsModal);
     observeModal(dom.diagModal);
 
@@ -1162,6 +1180,7 @@ function initApp() {
     trapFocus(dom.guestLimitModal);
     trapFocus(dom.promptModal);
     trapFocus(dom.vaultModal);
+    trapFocus(dom.settingsModal);
     trapFocus(dom.shortcutsModal);
     trapFocus(dom.diagModal);
 

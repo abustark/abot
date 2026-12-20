@@ -331,6 +331,14 @@ export const initVaultModal = () => {
     });
 };
 
+export const openSettingsModal = () => {
+    dom.settingsModal?.classList.remove('hidden');
+    setTimeout(() => dom.settingsCloseBtn?.focus(), 10);
+};
+export const closeSettingsModal = () => {
+    dom.settingsModal?.classList.add('hidden');
+};
+
 export const openShortcutsModal = () => {
     dom.shortcutsModal?.classList.remove('hidden');
     setTimeout(() => dom.shortcutsCloseBtn?.focus(), 10);
