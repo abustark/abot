@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.1`** (current head is `3.1.0`)
+> - **`main` → `3.1.2`** (current head is `3.1.1`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,11 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.1 - Tighten gate-prompt rule in AGENTS.md
+- **Date**: 2026-12-20
+- **Why**: stop repetitive FAST/SLOW verification prompts after commits of already-tested work, doc-only updates, and follow-up replies.
+- **Rules (`AGENTS.md`)**: clarified §3.2 so the gate prompt fires once after genuinely new, unverified code edits instead of looping on already-verified states.
 
 ### 3.1.0 - Fix web search TDZ, query placeholder & html-validate
 - **Date**: 2026-12-20

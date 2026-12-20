@@ -199,10 +199,12 @@ git merge origin/main    # on the arena branch, resolve, commit
    No `npm run lint`, no `npm run check`, no `npm run test`, no `npm run build:css`,
    no `npm run visual`, no verification scripts of any kind — unless the owner explicitly
    tells you to run them ("run the gates", "run checks", "verify", "test it", …).
-2. **Ask after every meaningful update — always, once, in plain words:** when a fix/change
-   is done, the agent reports what changed and then asks: *"Update done — want me to run
-   the gate passes / tests to verify, or leave it?"* Then it **waits for the answer**.
-   This reminder is mandatory and may not be skipped or folded into other text.
+2. **Ask once after genuinely new, unverified code edits — never repeat in loops:** when a
+   code fix/change is done and has not yet been verified, report what changed and ask:
+   *"Update done — want me to run the gate passes / tests to verify, or leave it?"* Then **wait
+   for the answer**. Skip this prompt after commits/pushes of already-verified changes, doc-only
+   edits, follow-up questions, or when the relevant checks already ran for the current working
+   tree (no re-asking the same question).
    **When asking, always name WHICH checks would run and split them into fast vs. slow**
    (see §3.0 below) so the owner can approve part of the set. **Copy this template — do not
    paraphrase it:**
