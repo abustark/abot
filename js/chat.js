@@ -1693,6 +1693,7 @@ export const sendMessage = async () => {
             syncComposerChips();
         }
 
+        let isFirstChunk = true;
         const ensureStreamShell = (span) => {
             if (!span) return;
             if (!span.querySelector('.content-span')) {
@@ -1728,6 +1729,7 @@ export const sendMessage = async () => {
             }
         };
 
+        let usedPlaceholderQuery = false;
         if (effectiveWebSearch) {
             didWebSearch = true;
             isSearchingLive = true;
@@ -1738,6 +1740,7 @@ export const sendMessage = async () => {
             if (initialQuery && !seenSearchQueries.has(initialQuery)) {
                 seenSearchQueries.add(initialQuery);
                 collectedSearchQueries.push(initialQuery);
+                usedPlaceholderQuery = true;
             }
             syncSourcesDom(true);
         }
@@ -1773,7 +1776,6 @@ export const sendMessage = async () => {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
-        let isFirstChunk = true;
 
         while (true) {
             const { done, value } = await reader.read();
@@ -1873,6 +1875,11 @@ export const sendMessage = async () => {
                             streamState.isSearchingLive = true;
                             streamState.hasSearchUrls = hasSearchUrls;
                             if (searchEvent.searching.query && !seenSearchQueries.has(searchEvent.searching.query)) {
+                                if (usedPlaceholderQuery) {
+                                    seenSearchQueries.clear();
+                                    collectedSearchQueries.length = 0;
+                                    usedPlaceholderQuery = false;
+                                }
                                 seenSearchQueries.add(searchEvent.searching.query);
                                 collectedSearchQueries.push(searchEvent.searching.query);
                             }
@@ -1881,9 +1888,10 @@ export const sendMessage = async () => {
                         if (searchEvent.queries.length) {
                             didWebSearch = true;
                             streamState.didWebSearch = true;
-                            if (!seenSearchQueries.has(searchEvent.queries[0]) && collectedSearchQueries.length === 1) {
+                            if (usedPlaceholderQuery || (!seenSearchQueries.has(searchEvent.queries[0]) && collectedSearchQueries.length === 1)) {
                                 seenSearchQueries.clear();
                                 collectedSearchQueries.length = 0;
+                                usedPlaceholderQuery = false;
                             }
                             for (const q of searchEvent.queries) {
                                 if (!seenSearchQueries.has(q)) {

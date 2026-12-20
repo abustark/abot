@@ -1217,8 +1217,8 @@ function stubChain(label) {
             check('searchChatsDual matches inside thinking traces', thinkHits.some((h) => h.matchField === 'thinking'));
             check('searchChatsDual matches inside sources metadata', sourceHits.some((h) => h.matchField === 'sources'));
 
-            // Per-chat draft persistence
-            chatMod.saveChatDraft('7777', 'draft for 7777');
+            // Per-chat draft persistence (real user flow: type in active chat, switch away, switch back)
+            $('messageInput').value = 'draft for 7777';
             chatMod.switchChat('7778');
             check('draft clears when switching to chat without draft', $('messageInput').value === '');
             chatMod.switchChat('7777');

@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.0`** (current head is `3.0.10`)
+> - **`main` → `3.1.1`** (current head is `3.1.0`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,16 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.0 - Fix web search TDZ, query placeholder & html-validate
+- **Date**: 2026-12-20
+- **Why**: fix the `isFirstChunk` Temporal Dead Zone crash when Web Search is toggled on, clean up duplicate search query pills, and resolve the 3 failures caught by the FAST gate suite (`test:html` + `interaction`).
+- **Web Search Fixes (`js/chat.js`)**:
+  - Hoisted `let isFirstChunk = true;` above `ensureStreamShell()` so `syncSourcesDom(true)` running before `fetch()` never throws `ReferenceError: Cannot access 'isFirstChunk' before initialization`.
+  - Tracked `usedPlaceholderQuery` so server-emitted query telemetry (`abot_searching.query` / `abot_search_queries`) cleanly replaces the pre-seeded initial prompt placeholder instead of leaving duplicate query pills.
+- **HTML & Test Fixes (`index.html`, `tools/interaction-test.js`)**:
+  - Switched `#vaultPassphraseInput` and `#vaultConfirmInput` from `autocomplete="off"` to `autocomplete="new-password"` to pass `html-validate`.
+  - Updated the draft persistence interaction test to type into `#messageInput` before calling `switchChat()`, matching real user flow.
 
 ### 3.0.10 - Bugfixes, UI upgrades, vault modal & header parity
 - **Date**: 2026-12-19
