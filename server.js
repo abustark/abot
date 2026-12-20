@@ -87,16 +87,26 @@ app.use(helmet({
             ],
             frameSrc: ["https://accounts.google.com"],
             objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+            formAction: ["'self'"],
+            frameAncestors: ["'none'"],
             upgradeInsecureRequests: []
         }
     },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    hsts: { maxAge: 31536000, includeSubDomains: true },
     crossOriginEmbedderPolicy: false, // Required for some CDN resources
 }));
 
-// 2.4.9: mirror vercel.json's Permissions-Policy so local + prod match.
+// Mirror vercel.json's Permissions-Policy and /api Cache-Control so local + prod match.
 // (helmet v8 removed the permissionsPolicy middleware; set it explicitly.)
 app.use((req, res, next) => {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+});
+app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
     next();
 });
 

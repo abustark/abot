@@ -238,4 +238,14 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
 
   const emptySearchMsgs = prov.injectWebContextIntoMessages([{ role: 'user', content: 'hi' }], [], 'latest news');
   assert(emptySearchMsgs[0].role === 'system' && emptySearchMsgs[0].content.includes('returned no matching web snippets'), 'empty web search still supplies live date context note');
+
+  const origMsgs = [{ role: 'system', content: 'Base' }, { role: 'user', content: 'Latest Node LTS?' }];
+  const groundedMsgs = prov.injectWebContextIntoMessages(
+    origMsgs,
+    [{ title: 'Node Releases', url: 'https://nodejs.org/en/about/previous-releases', snippet: 'Node 22 LTS' }],
+    'Latest Node LTS?'
+  );
+  assert(groundedMsgs[0].role === 'system' && groundedMsgs[0].content.includes('ABot ALREADY ran a live web search') && !groundedMsgs[0].content.includes('https://nodejs.org'), 'grounded system prompt overrides refusal without duplicating snippets');
+  assert(groundedMsgs[1].role === 'user' && groundedMsgs[1].content.includes('<web_search_results') && groundedMsgs[1].content.includes('[1] Node Releases') && groundedMsgs[1].content.includes('Latest Node LTS?'), 'grounded results attach right before latest user prompt');
+  assert(!origMsgs[1].content.includes('<web_search_results'), 'original messages array is not mutated');
 }

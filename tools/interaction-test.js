@@ -102,7 +102,7 @@ function stubChain(label) {
         await sleep(300);
         const panel = $('modelSelectorPanel');
         const open = panel && !panel.classList.contains('hidden');
-        const options = panel ? panel.querySelectorAll('button').length : 0;
+        const options = panel ? panel.querySelectorAll('button[data-model-key]').length : 0;
         check('model selector opens', !!open, options + ' options');
         if (open) click($('modelSelectorBtn')); // toggle closed via the button itself
         await sleep(300);
@@ -705,14 +705,18 @@ function stubChain(label) {
         window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         check('Escape closes chat row options menu', !window.document.querySelector('.chat-options-menu:not(.hidden)'));
 
-        // 2.4.10 (owner request): ⋮ menu arrow-key navigation.
+        // 2.4.10 (owner request) + 3.0.10 (Pin first): ⋮ menu arrow-key navigation.
         rowOptionsBtn?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
         check('ArrowDown opens the ⋮ menu', !!window.document.querySelector('.chat-options-menu:not(.hidden)'));
-        check('first item focused (Rename)', window.document.activeElement?.textContent === 'Rename', window.document.activeElement?.textContent);
+        check('first item focused (Pin)', window.document.activeElement?.textContent === 'Pin', window.document.activeElement?.textContent);
+        window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        check('ArrowDown moves focus to Rename', window.document.activeElement?.textContent === 'Rename', window.document.activeElement?.textContent);
         window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
         check('ArrowDown moves focus to Export JSON', window.document.activeElement?.textContent === 'Export JSON', window.document.activeElement?.textContent);
         window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
         check('ArrowUp moves focus back to Rename', window.document.activeElement?.textContent === 'Rename', window.document.activeElement?.textContent);
+        window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+        check('ArrowUp moves focus back to Pin', window.document.activeElement?.textContent === 'Pin', window.document.activeElement?.textContent);
         window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         check('Escape closes the menu and restores focus to the ⋮ trigger',
             !window.document.querySelector('.chat-options-menu:not(.hidden)') && window.document.activeElement === rowOptionsBtn);
@@ -1148,6 +1152,138 @@ function stubChain(label) {
         }
         check('export vault menu action present in chat options',
             !!window.document.querySelector('.chat-options-menu .export-vault-btn'));
+
+        // --- 3.0.10 regressions & new features -------------------------------
+        {
+            // Unique bot-msg-* ids across multiple AI replies + copy reads .content-span only + branch button present
+            const origClipboard = window.navigator.clipboard;
+            let copiedText = '';
+            Object.defineProperty(window.navigator, 'clipboard', {
+                configurable: true,
+                value: { writeText: async (t) => { copiedText = String(t); } },
+            });
+            // Code block Wrap + sandboxed static Preview toggle for html blocks
+            const prevMarkedParse = window.marked.parse;
+            const fencedMarked = (s) => {
+                const m = String(s).match(/^```(\w+)\n([\s\S]*?)\n```$/);
+                if (!m) return prevMarkedParse(s);
+                const escaped = m[2].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `<pre><code class="language-${m[1]}">${escaped}</code></pre>`;
+            };
+            window.marked.parse = fencedMarked;
+            global.marked.parse = fencedMarked;
+            state.chats['7777'].messages = [
+                { role: 'user', content: 'q1', model, ts: Date.now() },
+                { role: 'assistant', content: 'Clean answer one', thinking: 'Secret reasoning trace', sources: [{ title: 'Ref Site', url: 'https://example.org/ref' }], model, ts: Date.now() },
+                { role: 'user', content: 'q2', model, ts: Date.now() },
+                { role: 'assistant', content: '```html\n<p>Preview me</p>\n```', model, ts: Date.now() },
+            ];
+            chatMod.renderActiveChat();
+            await sleep(40);
+            window.marked.parse = prevMarkedParse;
+            global.marked.parse = prevMarkedParse;
+            const botIds = [...window.document.querySelectorAll('#chatHistory span[id^="bot-msg-"]')].map((el) => el.id);
+            check('bot-msg-* ids are unique across multiple AI replies', botIds.length === 2 && new Set(botIds).size === 2, botIds.join(', '));
+            const firstAi = aiContainers()[0];
+            check('AI reply exposes branch/fork button', !!firstAi?.querySelector('.branch-msg-btn'));
+            click(firstAi.querySelector('.copy-message-btn'));
+            await sleep(20);
+            check('copy message copies .content-span only (no thinking or sources)',
+                copiedText === 'Clean answer one' && !copiedText.includes('Secret reasoning'),
+                JSON.stringify(copiedText));
+
+            // Code block Wrap + sandboxed static Preview toggle for html blocks
+            const htmlPre = window.document.querySelector('#chatHistory pre.code-block');
+            const wrapBtn = htmlPre?.querySelector('.code-action-btn[aria-label="Toggle line wrapping"]');
+            const previewBtn = htmlPre?.querySelector('.preview-code-btn');
+            check('code block renders Wrap and Preview actions', !!wrapBtn && !!previewBtn);
+            if (wrapBtn) {
+                click(wrapBtn);
+                check('Wrap button toggles .code-wrap class', htmlPre.classList.contains('code-wrap') && wrapBtn.getAttribute('aria-pressed') === 'true');
+            }
+            if (previewBtn) {
+                click(previewBtn);
+                const iframe = htmlPre?.querySelector('iframe.code-preview-frame');
+                check('Preview renders strictly sandboxed iframe (sandbox="")', !!iframe && iframe.getAttribute('sandbox') === '');
+                click(previewBtn);
+                check('Preview toggles back to code view', !htmlPre?.querySelector('iframe.code-preview-frame'));
+            }
+            Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: origClipboard });
+
+            // Search indexing across thinking & sources
+            const { searchChatsDual } = await import('file://' + path.join(esmDir, 'wasm-engine.js'));
+            const thinkHits = searchChatsDual(state.chats, 'reasoning trace');
+            const sourceHits = searchChatsDual(state.chats, 'example.org');
+            check('searchChatsDual matches inside thinking traces', thinkHits.some((h) => h.matchField === 'thinking'));
+            check('searchChatsDual matches inside sources metadata', sourceHits.some((h) => h.matchField === 'sources'));
+
+            // Per-chat draft persistence
+            chatMod.saveChatDraft('7777', 'draft for 7777');
+            chatMod.switchChat('7778');
+            check('draft clears when switching to chat without draft', $('messageInput').value === '');
+            chatMod.switchChat('7777');
+            check('draft restores when switching back to chat', $('messageInput').value === 'draft for 7777');
+            chatMod.saveChatDraft('7777', '');
+            $('messageInput').value = '';
+
+            // Sidebar date grouping + Pinned section
+            state.chats['7777'].pinned = true;
+            chatMod.renderChatList();
+            const headings = [...window.document.querySelectorAll('#chatList .sidebar-group-heading')].map((h) => h.textContent);
+            check('sidebar renders Pinned group heading for pinned chat', headings.includes('Pinned'), headings.join(', '));
+            state.chats['7777'].pinned = false;
+
+            // Model picker search filter + Favorites star toggle
+            click($('modelSelectorBtn'));
+            await sleep(60);
+            const panel = $('modelSelectorPanel');
+            const searchIn = panel?.querySelector('.model-search-input');
+            check('model picker renders filter search input', !!searchIn);
+            if (searchIn) {
+                searchIn.value = 'gemini 3.8';
+                searchIn.dispatchEvent(new window.Event('input', { bubbles: true }));
+                await sleep(30);
+                const visibleModels = panel.querySelectorAll('button[data-model-key]').length;
+                check('model picker search filters options', visibleModels === 1, visibleModels + ' match');
+                const favBtn = panel.querySelector('.model-fav-btn');
+                if (favBtn) {
+                    click(favBtn);
+                    await sleep(20);
+                    check('model favorite star pins into Favorites group',
+                        [...panel.querySelectorAll('div')].some((d) => d.textContent === 'Favorites'));
+                    // unpin to keep localStorage clean
+                    const unfav = panel.querySelector('.model-fav-btn[aria-pressed="true"]');
+                    if (unfav) click(unfav);
+                }
+            }
+            click($('modelSelectorBtn'));
+            await sleep(40);
+
+            // New modals: shortcuts (?), diagnostics, and vault passphrase
+            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }));
+            await sleep(30);
+            check('? shortcut opens keyboard shortcuts modal', !$('shortcutsModal').classList.contains('hidden'));
+            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await sleep(30);
+            check('Escape closes shortcuts modal', $('shortcutsModal').classList.contains('hidden'));
+
+            click($('diagnosticsBtn'));
+            await sleep(40);
+            check('diagnostics modal opens with version row', !$('diagModal').classList.contains('hidden') && $('diagStats').textContent.includes('App version'));
+            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await sleep(30);
+            check('Escape closes diagnostics modal', $('diagModal').classList.contains('hidden'));
+
+            const { requestVaultPassphrase } = await import('file://' + path.join(esmDir, 'ui.js'));
+            const vaultPromise = requestVaultPassphrase({ mode: 'export', title: 'Test Vault' });
+            await sleep(30);
+            check('vault passphrase modal opens with confirm field on export',
+                !$('vaultModal').classList.contains('hidden') && !$('vaultConfirmWrap').classList.contains('hidden'));
+            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            const vaultRes = await vaultPromise;
+            check('Escape cancels vault passphrase modal cleanly', $('vaultModal').classList.contains('hidden') && vaultRes === null);
+        }
+
         delete state.chats['7778'];
         chatMod.switchChat('7777');
 

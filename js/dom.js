@@ -98,6 +98,33 @@ dom.searchCloseBtn = document.getElementById('searchCloseBtn');
 // v1.0.6 new-chat landing (empty state centres the composer).
 dom.emptyWelcome = document.getElementById('emptyWelcome');
 dom.emptySuggestions = document.getElementById('emptySuggestions');
+dom.composerMeta = document.getElementById('composerMeta');
+dom.contextWindowHint = document.getElementById('contextWindowHint');
+dom.composerCharCount = document.getElementById('composerCharCount');
+dom.exportAllVaultBtn = document.getElementById('exportAllVaultBtn');
+dom.shortcutsBtn = document.getElementById('shortcutsBtn');
+dom.diagnosticsBtn = document.getElementById('diagnosticsBtn');
+dom.vaultModal = document.getElementById('vaultModal');
+dom.vaultOverlay = document.getElementById('vaultOverlay');
+dom.vaultForm = document.getElementById('vaultForm');
+dom.vaultModalTitle = document.getElementById('vault-modal-title');
+dom.vaultModalDesc = document.getElementById('vaultModalDesc');
+dom.vaultPassphraseInput = document.getElementById('vaultPassphraseInput');
+dom.vaultConfirmWrap = document.getElementById('vaultConfirmWrap');
+dom.vaultConfirmInput = document.getElementById('vaultConfirmInput');
+dom.vaultStrengthHint = document.getElementById('vaultStrengthHint');
+dom.vaultErrorMsg = document.getElementById('vaultErrorMsg');
+dom.vaultCancelBtn = document.getElementById('vaultCancelBtn');
+dom.vaultSubmitBtn = document.getElementById('vaultSubmitBtn');
+dom.shortcutsModal = document.getElementById('shortcutsModal');
+dom.shortcutsOverlay = document.getElementById('shortcutsOverlay');
+dom.shortcutsCloseBtn = document.getElementById('shortcutsCloseBtn');
+dom.diagModal = document.getElementById('diagModal');
+dom.diagOverlay = document.getElementById('diagOverlay');
+dom.diagCloseBtn = document.getElementById('diagCloseBtn');
+dom.diagDoneBtn = document.getElementById('diagDoneBtn');
+dom.diagResetCacheBtn = document.getElementById('diagResetCacheBtn');
+dom.diagStats = document.getElementById('diagStats');
 
 export function initDomExtras() {
 dom.promptLibrary = document.getElementById('promptLibrary');

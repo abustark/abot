@@ -538,8 +538,11 @@ const enterApp = async (user) => {
     if (chatsLoaded) {
         const chatIds = Object.keys(state.chats);
         if (chatIds.length > 0) {
-            const lastChatId = Math.max(...chatIds.map(Number));
-            switchChat(String(lastChatId));
+            const numericIds = chatIds.map((id) => ({ id, n: Number(id) })).filter((x) => Number.isFinite(x.n));
+            const lastChatId = numericIds.length
+                ? String(numericIds.reduce((best, cur) => (cur.n > best.n ? cur : best)).id)
+                : chatIds.sort().slice(-1)[0];
+            switchChat(lastChatId);
         } else {
             await createNewChat();
         }

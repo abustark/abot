@@ -6,13 +6,10 @@
 
 import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
 import { MODEL_CONFIG } from './config.js';
-import { applyModelColorTheme, syncComposerChips } from './ui.js';
-import { closeSidebar } from './ui.js';
+import { CONTEXT_WINDOW_MESSAGES, applyModelColorTheme, closeSidebar, requestVaultPassphrase, showGuestLimitModal, syncComposerChips, updateComposerMeta } from './ui.js';
 import { dom } from './dom.js';
-import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft } from './utils.js';
+import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
 import { renderMarkdownDual, searchChatsDual, decryptVaultDual, encryptVaultDual } from './wasm-engine.js';
-import { showGuestLimitModal } from './ui.js';
-import { showToast } from './utils.js';
 import { tick } from './haptics.js';
 import { state } from './state.js';
 // --- On-demand highlight.js (skills-audit perf fix: 164 KB eager → lazy).
@@ -83,6 +80,19 @@ const detectLanguage = (block) => {
     return LANGUAGE_LABELS[raw] || m[1];
 };
 
+const detectRawLanguage = (block) => {
+    const cls = `${block.className} ${block.parentElement?.className || ''}`;
+    const m = cls.match(/language-([\w+#-]+)/i);
+    return m ? m[1].toLowerCase() : '';
+};
+
+const buildStaticPreviewDoc = (code, rawLang) => {
+    const content = rawLang === 'svg'
+        ? `<div style="display:flex;align-items:center;justify-content:center;min-height:180px;">${code}</div>`
+        : code;
+    return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:12px;font-family:system-ui,sans-serif;color:#16130f;background:#fff;}</style></head><body>${content}</body></html>`;
+};
+
 const decorateCodeBlock = (block) => {
     const pre = block.parentElement;
     if (!pre || pre.dataset.decorated === '1') return;
@@ -96,26 +106,73 @@ const decorateCodeBlock = (block) => {
     lang.className = 'code-lang-name';
     lang.textContent = detectLanguage(block) || 'Code';
 
+    const actions = document.createElement('div');
+    actions.className = 'code-block-actions';
+
+    const wrapBtn = document.createElement('button');
+    wrapBtn.type = 'button';
+    wrapBtn.className = 'code-action-btn';
+    wrapBtn.setAttribute('aria-pressed', 'false');
+    wrapBtn.setAttribute('aria-label', 'Toggle line wrapping');
+    wrapBtn.textContent = 'Wrap';
+    wrapBtn.addEventListener('click', () => {
+        const wrapped = pre.classList.toggle('code-wrap');
+        wrapBtn.setAttribute('aria-pressed', String(wrapped));
+    });
+
+    const attachPreviewIfEligible = () => {
+        const rawLang = detectRawLanguage(block);
+        if (!['html', 'htm', 'svg'].includes(rawLang) || actions.querySelector('.preview-code-btn')) return;
+        const previewBtn = document.createElement('button');
+        previewBtn.type = 'button';
+        previewBtn.className = 'code-action-btn preview-code-btn';
+        previewBtn.setAttribute('aria-pressed', 'false');
+        previewBtn.setAttribute('aria-label', 'Toggle static preview');
+        previewBtn.textContent = 'Preview';
+        let frame = null;
+        previewBtn.addEventListener('click', () => {
+            if (frame) {
+                frame.remove();
+                frame = null;
+                previewBtn.setAttribute('aria-pressed', 'false');
+                previewBtn.textContent = 'Preview';
+                return;
+            }
+            frame = document.createElement('iframe');
+            frame.className = 'code-preview-frame';
+            // Strict sandbox: no allow-scripts, no allow-same-origin — static HTML/SVG only.
+            frame.setAttribute('sandbox', '');
+            frame.setAttribute('title', 'Static code preview');
+            frame.srcdoc = buildStaticPreviewDoc(block.textContent || '', rawLang);
+            pre.appendChild(frame);
+            previewBtn.setAttribute('aria-pressed', 'true');
+            previewBtn.textContent = 'Code';
+        });
+        actions.insertBefore(previewBtn, wrapBtn);
+    };
+
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'copy-code-btn';
     copyBtn.setAttribute('aria-label', 'Copy code');
     copyBtn.innerHTML = '<svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 3.5A1.5 1.5 0 018.5 2h5A1.5 1.5 0 0115 3.5v5a1.5 1.5 0 01-1.5 1.5h-5A1.5 1.5 0 017 8.5v-5z"/><path d="M5 6.5A1.5 1.5 0 003.5 8v5A1.5 1.5 0 005 14.5h5a1.5 1.5 0 001.5-1.5v-1h-1.5v1h-5v-5h1V6.5H5z"/></svg><span>Copy</span>';
     copyBtn.addEventListener('click', () => {
-        navigator.clipboard.writeText(block.textContent).then(() => flashCopiedState(copyBtn, 'w-3.5 h-3.5'));
+        navigator.clipboard.writeText(block.textContent)
+            .then(() => flashCopiedState(copyBtn, 'w-3.5 h-3.5'))
+            .catch(() => showToast('Failed to copy code', 'error'));
     });
 
+    actions.appendChild(wrapBtn);
+    actions.appendChild(copyBtn);
+    attachPreviewIfEligible();
     header.appendChild(lang);
-    header.appendChild(copyBtn);
-    // Insert the header INSIDE the <pre> as its first child, so the copy button
-    // scrolled with the code instead of floating over it.
+    header.appendChild(actions);
     pre.insertBefore(header, block);
 
-    // Re-detect after highlight.js runs: it can add a language class that
-    // marked did not emit (e.g. a plain ``` block inferred from content).
     loadHighlightJs().then(() => {
         const better = detectLanguage(block);
         if (better && better !== lang.textContent) lang.textContent = better;
+        attachPreviewIfEligible();
     });
 };
 
@@ -187,10 +244,10 @@ export const renameChat = async (chatId, newName) => {
     const chatDocRef = state.db.collection('users').doc(currentUser.uid).collection('chats').doc(chatId);
     chatDocRef.update({ name: trimmedName }).catch(err => console.error("Failed to rename chat in DB", err));
 
-    // 3. Force a complete UI refresh
-    renderChatList(); // Redraws the sidebar
-    if (String(chatId) === String(state.activeChatId)) {
-        renderActiveChat(); // Redraws the main header and content area
+    // 3. Refresh sidebar + header text in place without wiping open drawers/highlighting.
+    renderChatList(dom.searchChats?.value || '');
+    if (String(chatId) === String(state.activeChatId) && dom.headerChatTitle) {
+        dom.headerChatTitle.textContent = trimmedName;
     }
 };
 
@@ -201,10 +258,25 @@ export const exportChatMarkdown = (chatId) => {
     lines.push(`# ${chat.name}`, '');
     lines.push(`_Exported from ABot on ${new Date().toLocaleString()}_`, '', '---', '');
     (chat.messages || []).forEach((msg) => {
+        if (msg.isError) return;
         const modelLabel = msg.role === 'assistant'
             ? (MODEL_CONFIG[msg.model]?.name || msg.model || 'AI')
             : null;
-        lines.push(msg.role === 'user' ? '### 🧑 You' : `### 🤖 ${modelLabel}`, '', msg.content, '', '---', '');
+        lines.push(msg.role === 'user' ? '### You' : `### ${modelLabel}`, '');
+        if (msg.role === 'assistant' && msg.thinking) {
+            lines.push('<details><summary>Thought process</summary>', '', String(msg.thinking).trim(), '', '</details>', '');
+        }
+        const cleaned = msg.role === 'assistant' ? splitInlineThinkTags(msg.content).cleanContent : msg.content;
+        lines.push(cleaned || '', '');
+        if (msg.role === 'assistant' && Array.isArray(msg.sources) && msg.sources.length) {
+            lines.push('**Sources:**');
+            msg.sources.forEach((s, i) => {
+                const u = safeSourceUrl(s?.url);
+                if (u) lines.push(`${i + 1}. [${s.title || u.hostname}](${u.href})`);
+            });
+            lines.push('');
+        }
+        lines.push('---', '');
     });
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -241,7 +313,11 @@ export const exportChatVault = async (chatId, passphrase) => {
     const chat = state.chats[chatId];
     const secret = passphrase !== undefined
         ? passphrase
-        : window.prompt('Enter a passphrase to encrypt this chat vault:');
+        : await requestVaultPassphrase({
+            mode: 'export',
+            title: 'Export Encrypted Vault',
+            description: `Encrypt "${chat.name}" locally before downloading.`,
+        });
     if (!secret || !secret.trim()) {
         if (passphrase === undefined) showToast('Vault export cancelled.', 'info');
         return;
@@ -265,6 +341,43 @@ export const exportChatVault = async (chatId, passphrase) => {
     }
 };
 
+export const exportAllChatsVault = async (passphrase) => {
+    const allChats = Object.values(state.chats || {});
+    if (!allChats.length) {
+        showToast('No chats to back up yet.', 'info');
+        return;
+    }
+    const secret = passphrase !== undefined
+        ? passphrase
+        : await requestVaultPassphrase({
+            mode: 'export',
+            title: 'Backup All Chats (Vault)',
+            description: `Encrypt all ${allChats.length} chat${allChats.length === 1 ? '' : 's'} into one zero-knowledge backup file.`,
+        });
+    if (!secret || !secret.trim()) {
+        if (passphrase === undefined) showToast('Vault backup cancelled.', 'info');
+        return;
+    }
+    try {
+        const bundle = { format: 'abot-vault-bundle-v1', exportedAt: Date.now(), chats: allChats };
+        const vaultJson = await encryptVaultDual(bundle, secret);
+        const blob = new Blob([vaultJson], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.download = `abot_all_chats_${dateTag}.vault.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Backed up ${allChats.length} chats into encrypted vault!`);
+    } catch (err) {
+        console.error('All-chats vault export error:', err);
+        showToast('Vault backup failed.', 'error');
+    }
+};
+
 export const importChat = (file) => {
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -275,23 +388,55 @@ export const importChat = (file) => {
         }
 
         try {
-            let importedChat = JSON.parse(e.target.result);
-            if (importedChat && importedChat.format === 'abot-vault-v1' && importedChat.encrypted) {
-                const passphrase = window.prompt('Enter vault passphrase to decrypt chat:');
+            let imported = JSON.parse(e.target.result);
+            if (imported && imported.format === 'abot-vault-v1' && imported.encrypted) {
+                const passphrase = await requestVaultPassphrase({
+                    mode: 'decrypt',
+                    title: 'Decrypt Vault Backup',
+                    description: 'Enter the passphrase used to lock this vault file.',
+                });
                 if (!passphrase) {
-                    showToast('Import cancelled (passphrase required).', 'error');
+                    showToast('Import cancelled (passphrase required).', 'info');
                     return;
                 }
-                importedChat = await decryptVaultDual(e.target.result, passphrase);
+                imported = await decryptVaultDual(e.target.result, passphrase);
             }
-            if (importedChat.name && Array.isArray(importedChat.messages)) {
+            if (imported && imported.format === 'abot-vault-bundle-v1' && Array.isArray(imported.chats)) {
+                let count = 0;
+                let lastId = null;
+                for (const item of imported.chats) {
+                    if (!item || !item.name || !Array.isArray(item.messages)) continue;
+                    const newChatId = String(Date.now() + count);
+                    const newChatData = {
+                        id: newChatId,
+                        name: item.name,
+                        model: MODEL_CONFIG[item.model] ? item.model : Object.keys(MODEL_CONFIG)[0],
+                        systemPrompt: resolveSystemPrompt(item.systemPrompt),
+                        messages: item.messages,
+                        pinned: !!item.pinned,
+                    };
+                    await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(newChatId).set(newChatData);
+                    state.chats[newChatId] = newChatData;
+                    lastId = newChatId;
+                    count += 1;
+                }
+                if (count > 0 && lastId) {
+                    switchChat(lastId);
+                    showToast(`Imported ${count} chat${count === 1 ? '' : 's'} from vault!`);
+                } else {
+                    showToast('Vault bundle contained no valid chats.', 'error');
+                }
+                return;
+            }
+            if (imported && imported.name && Array.isArray(imported.messages)) {
                 const newChatId = String(Date.now());
                 const newChatData = {
                     id: newChatId,
-                    name: importedChat.name || "Imported Chat",
-                    model: importedChat.model || Object.keys(MODEL_CONFIG)[0],
-                    systemPrompt: resolveSystemPrompt(importedChat.systemPrompt),
-                    messages: importedChat.messages
+                    name: imported.name || "Imported Chat",
+                    model: imported.model || Object.keys(MODEL_CONFIG)[0],
+                    systemPrompt: resolveSystemPrompt(imported.systemPrompt),
+                    messages: imported.messages,
+                    pinned: !!imported.pinned,
                 };
 
                 await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(newChatId).set(newChatData);
@@ -305,7 +450,7 @@ export const importChat = (file) => {
             }
         } catch (err) {
             console.error("Import error:", err);
-            showToast('Could not read or parse chat file.', 'error');
+            showToast('Could not decrypt or parse chat file.', 'error');
         }
     };
     reader.readAsText(file);
@@ -350,18 +495,85 @@ export const deleteChat = (chatId) => {
 const renderedChatIds = new Set();
 let chatListPainted = false;
 
+const DRAFTS_KEY = 'abot-drafts-v1';
+const readDraftMap = () => {
+    try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}') || {}; } catch { return {}; }
+};
+export const saveChatDraft = (chatId, text) => {
+    if (!chatId) return;
+    try {
+        const map = readDraftMap();
+        if (text && text.trim()) map[String(chatId)] = text;
+        else delete map[String(chatId)];
+        localStorage.setItem(DRAFTS_KEY, JSON.stringify(map));
+    } catch { }
+};
+export const loadChatDraft = (chatId) => {
+    if (!chatId) return '';
+    const map = readDraftMap();
+    return typeof map[String(chatId)] === 'string' ? map[String(chatId)] : '';
+};
+
+export const togglePinChat = async (chatId) => {
+    const chat = state.chats[chatId];
+    const currentUser = state.auth.currentUser;
+    if (!chat || !currentUser) return;
+    const nextPinned = !chat.pinned;
+    chat.pinned = nextPinned;
+    renderChatList(dom.searchChats?.value || '');
+    try {
+        await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(String(chatId)).update({ pinned: nextPinned });
+        showToast(nextPinned ? 'Chat pinned' : 'Chat unpinned', 'info');
+    } catch (err) {
+        console.error('Failed to update pin state:', err);
+        chat.pinned = !nextPinned;
+        renderChatList(dom.searchChats?.value || '');
+        showToast('Could not update pin state.', 'error');
+    }
+};
+
+const getChatGroupLabel = (chat) => {
+    if (chat.pinned) return 'Pinned';
+    const ts = Number(chat.id);
+    if (!Number.isFinite(ts) || ts <= 0) return 'Older';
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startYesterday = startToday - 86400000;
+    const startWeek = startToday - 6 * 86400000;
+    if (ts >= startToday) return 'Today';
+    if (ts >= startYesterday) return 'Yesterday';
+    if (ts >= startWeek) return 'Last 7 days';
+    return 'Older';
+};
+
 export const renderChatList = (searchTerm = '') => {
     dom.chatList.innerHTML = '';
     const isFirstPaint = !chatListPainted;
     chatListPainted = true;
-    const filteredChats = Object.values(state.chats).filter(chat => chat.name.toLowerCase().includes(searchTerm.toLowerCase()));
-    filteredChats.sort((a, b) => b.id - a.id).forEach(chat => {
+    const trimmed = searchTerm.trim().toLowerCase();
+    const filteredChats = Object.values(state.chats)
+        .filter((chat) => (chat.name || '').toLowerCase().includes(trimmed))
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (Number(b.id) - Number(a.id)) || String(b.id).localeCompare(String(a.id)));
+
+    let lastGroup = null;
+    filteredChats.forEach(chat => {
+        if (!trimmed) {
+            const group = getChatGroupLabel(chat);
+            if (group !== lastGroup) {
+                const heading = document.createElement('div');
+                heading.className = 'sidebar-group-heading';
+                heading.textContent = group;
+                dom.chatList.appendChild(heading);
+                lastGroup = group;
+            }
+        }
         const chatKey = String(chat.id);
         const isNewRow = !isFirstPaint && !renderedChatIds.has(chatKey);
         renderedChatIds.add(chatKey);
+        const pinLabel = chat.pinned ? 'Unpin' : 'Pin';
         const chatItemContainer = document.createElement('div');
         chatItemContainer.className = `relative chat-list-item group ${String(chat.id) === String(state.activeChatId) ? 'active' : ''}${isNewRow ? ' chat-item-enter' : ''}`;
-        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}"><a href="#" class="flex-1 px-3 py-2.5 text-sm truncate" data-chat-id="${chat.id}"><span class="chat-name-span"></span></a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-40 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export JSON</button><button type="button" role="menuitem" class="export-md-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Markdown</button><button type="button" role="menuitem" class="export-vault-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Vault</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
+        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}"><a href="#" class="flex-1 flex items-center gap-1.5 px-3 py-2.5 text-sm truncate" data-chat-id="${chat.id}">${chat.pinned ? '<svg class="w-3 h-3 text-coral flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>' : ''}<span class="chat-name-span truncate"></span></a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-40 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="pin-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">${pinLabel}</button><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export JSON</button><button type="button" role="menuitem" class="export-md-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Markdown</button><button type="button" role="menuitem" class="export-vault-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Vault</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
         const nameSpan = chatItemContainer.querySelector('.chat-name-span');
         const renameInput = chatItemContainer.querySelector('.chat-rename-input');
         nameSpan.textContent = chat.name;
@@ -370,10 +582,6 @@ export const renderChatList = (searchTerm = '') => {
         renameInput.addEventListener('keydown', e => { if (e.key === 'Enter') { saveRename(); renameInput.blur(); } else if (e.key === 'Escape') { renameInput.blur(); } });
         renameInput.addEventListener('blur', () => { nameSpan.classList.remove('hidden'); renameInput.classList.add('hidden'); renderChatList(dom.searchChats.value); });
         chatItemContainer.querySelector('a').addEventListener('click', e => { e.preventDefault(); switchChat(chat.id); });
-        // 2.4.10 (owner report): the chat ⋮ menu is fully keyboard-navigable —
-        // ArrowDown/ArrowUp open it from the trigger and cycle focus inside
-        // (wrap-around); Enter/Space activate the focused item natively; Tab
-        // closes; Escape closes via the global handler in app.js.
         const optionsBtn = chatItemContainer.querySelector('.chat-options-btn');
         const optionsMenu = chatItemContainer.querySelector('.chat-options-menu');
         const optionsItems = [...optionsMenu.querySelectorAll('button')];
@@ -412,6 +620,7 @@ export const renderChatList = (searchTerm = '') => {
                 : (i - 1 + optionsItems.length) % optionsItems.length;
             optionsItems[next].focus();
         });
+        chatItemContainer.querySelector('.pin-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); setOptionsMenuOpen(false); togglePinChat(chat.id); });
         chatItemContainer.querySelector('.rename-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); nameSpan.classList.add('hidden'); renameInput.classList.remove('hidden'); renameInput.focus(); renameInput.select(); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.export-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChat(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.export-md-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatMarkdown(chat.id); setOptionsMenuOpen(false); });
@@ -543,19 +752,54 @@ export const switchChat = (chatId) => {
         closeSidebar();
         return;
     }
+    if (state.activeChatId && dom.messageInput) {
+        saveChatDraft(state.activeChatId, dom.messageInput.value);
+    }
     stopSpeaking();
     if (state.titleAnimationInterval) {
         clearInterval(state.titleAnimationInterval);
         state.titleAnimationInterval = null;
     }
-    // 3.0.2: keep any in-flight stream on the previous chat running in the
-    // background instead of aborting it; only update the composer controls for
-    // the newly selected chat.
     state.activeChatId = newChatId;
+    if (dom.messageInput) {
+        const draft = loadChatDraft(newChatId);
+        dom.messageInput.value = draft;
+        dom.messageInput.style.height = 'auto';
+        if (draft) dom.messageInput.style.height = `${dom.messageInput.scrollHeight}px`;
+        setUnsentDraft(draft.trim().length > 0);
+    }
     renderActiveChat();
     syncStreamControlsForActiveChat();
     renderChatList(dom.searchChats.value);
+    updateComposerMeta();
     closeSidebar();
+};
+
+export const branchChatFrom = async (msgIndex) => {
+    const currentUser = state.auth.currentUser;
+    const sourceChat = state.activeChatId ? state.chats[state.activeChatId] : null;
+    if (!currentUser || !sourceChat || !Array.isArray(sourceChat.messages)) return;
+    const slice = sourceChat.messages.slice(0, msgIndex + 1);
+    if (!slice.length) return;
+    const newChatId = String(Date.now());
+    const baseName = String(sourceChat.name || 'Chat').replace(/ \(fork\)$/, '');
+    const forkedChat = {
+        id: newChatId,
+        name: `${baseName} (fork)`,
+        model: sourceChat.model,
+        systemPrompt: resolveSystemPrompt(sourceChat.systemPrompt),
+        messages: slice.map((m) => ({ ...m })),
+        pinned: false,
+    };
+    try {
+        await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(newChatId).set(forkedChat);
+        state.chats[newChatId] = forkedChat;
+        switchChat(newChatId);
+        showToast('Branched into a new chat!');
+    } catch (err) {
+        console.error('Failed to branch chat:', err);
+        showToast('Could not branch chat.', 'error');
+    }
 };
 
 // 2.3.7 (owner request): a chat counts as "untouched" while it has no messages —
@@ -639,6 +883,8 @@ const SPEAK_BTN_HTML = `<button class="speak-btn p-1.5 rounded-md transition-col
 // already-persisted history).
 // 2.5.10 (owner request): tooltips stay centered — the clip is fixed with side
 // padding on the message area instead of moving the bubble.
+const BRANCH_BTN_HTML = `<button type="button" class="branch-msg-btn p-1.5 rounded-md transition-colors hover:text-coral text-muted" aria-label="Fork chat from here" data-tooltip="Fork chat"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3v12m0 0a3 3 0 103 3m-3-3a3 3 0 10-3 3m15-15a3 3 0 11-6 0 3 3 0 016 0zm-3 3v3a3 3 0 01-3 3H9" /></svg></button>`;
+
 const END_ACTIONS_HTML = `<div class="msg-actions-end flex items-center gap-0.5 mt-2">${COPY_BTN_HTML}${SPEAK_BTN_HTML}</div>`;
 
 // 2.6.0 (owner request): a short reply keeps copy · read-aloud only on its
@@ -660,17 +906,19 @@ document.addEventListener('click', (e) => {
     document.querySelectorAll('.message-container.actions-open').forEach((m) => m.classList.remove('actions-open'));
 });
 
+let activeSpeakMsgIndex = null;
+const clearAllSpeakPressed = () => {
+    document.querySelectorAll('.speak-btn[aria-pressed="true"]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+};
+
 const wireMessageActions = (container, msgIndex) => {
     const hasIndex = typeof msgIndex === 'number';
     container.querySelectorAll('.copy-message-btn').forEach((btn) => {
         if (btn.dataset.wired) return;
         btn.dataset.wired = '1';
         btn.addEventListener('click', () => {
-            const proseContent = container.querySelector('.prose');
-            // 2.2.8: textContent of the template HTML carried indentation and
-            // blank-line padding — copies had leading/trailing whitespace.
-            // Strip trailing per-line spaces and squeeze 3+ blank lines to one.
-            const raw = proseContent ? proseContent.textContent : '';
+            const answerEl = container.querySelector('.content-span') || container.querySelector('.prose');
+            const raw = answerEl ? answerEl.textContent : '';
             const textToCopy = raw.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
             navigator.clipboard.writeText(textToCopy).then(() => { showToast("Copied!"); flashCopiedState(btn); }).catch(() => showToast("Failed to copy", "error"));
         });
@@ -685,23 +933,24 @@ const wireMessageActions = (container, msgIndex) => {
             const msg = state.chats[state.activeChatId]?.messages[msgIndex];
             if (!msg) return;
             if (typeof speechSynthesis === 'undefined') {
-                // 2.4.12: never pretend to play on devices without Web Speech.
                 showToast('Read aloud is not supported on this device.', 'info');
                 return;
             }
-            if (isSpeaking()) {
-                stopSpeaking();
-                speakBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-            } else {
-                // 2.4.12 (owner report: "no voice + can't stop"): the pressed
-                // state now turns on only when speech ACTUALLY starts (onstart),
-                // so a silent failure can never leave the icon stuck "on"; and
-                // isSpeaking() consults the engine state, so the next tap always
-                // stops whatever is really playing.
-                const markOff = () => speakBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-                const markOn = () => speakBtns.forEach((b) => b.setAttribute('aria-pressed', 'true'));
-                speakText(msg.content, { onstart: markOn, onend: markOff });
+            const wasSameMessage = isSpeaking() && activeSpeakMsgIndex === msgIndex;
+            stopSpeaking();
+            clearAllSpeakPressed();
+            if (wasSameMessage) {
+                activeSpeakMsgIndex = null;
+                return;
             }
+            activeSpeakMsgIndex = msgIndex;
+            const markOff = () => {
+                if (activeSpeakMsgIndex === msgIndex) activeSpeakMsgIndex = null;
+                speakBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+            };
+            const markOn = () => speakBtns.forEach((b) => b.setAttribute('aria-pressed', 'true'));
+            const speakable = msg.role === 'assistant' ? splitInlineThinkTags(msg.content).cleanContent : msg.content;
+            speakText(speakable, { onstart: markOn, onend: markOff });
         });
     });
     container.querySelectorAll('.edit-msg-btn').forEach((btn) => {
@@ -714,6 +963,11 @@ const wireMessageActions = (container, msgIndex) => {
         btn.dataset.wired = '1';
         btn.addEventListener('click', (e) => { e.stopPropagation(); regenerateLastResponse(); });
     });
+    container.querySelectorAll('.branch-msg-btn').forEach((btn) => {
+        if (btn.dataset.wired) return;
+        btn.dataset.wired = '1';
+        btn.addEventListener('click', (e) => { e.stopPropagation(); branchChatFrom(msgIndex); });
+    });
 };
 
 // 2.4.9: append the static end-of-reply row under a reply that just finished
@@ -722,14 +976,12 @@ const wireMessageActions = (container, msgIndex) => {
 const attachEndActionRow = (spanEl, msgIndex) => {
     const container = spanEl?.closest('.message-container');
     if (!container || container.querySelector('.msg-actions-end')) return;
-    const prose = container.querySelector('.prose');
-    if (!prose || !replyNeedsEndActions(prose.textContent)) return;
+    const answerEl = container.querySelector('.content-span') || container.querySelector('.prose');
+    if (!answerEl || !replyNeedsEndActions(answerEl.textContent)) return;
     const holder = document.createElement('div');
     holder.innerHTML = END_ACTIONS_HTML;
     const row = holder.firstElementChild;
-    const proseWrap = container.querySelector('.w-full.overflow-hidden');
-    if (proseWrap) proseWrap.insertAdjacentElement('afterend', row);
-    else container.appendChild(row);
+    container.appendChild(row);
     wireMessageActions(container, msgIndex);
 };
 
@@ -919,23 +1171,50 @@ const TYPING_INDICATOR_HTML = '<div class="typing-indicator" role="status" aria-
     + '<circle cx="6" cy="0" r="2.3" style="animation-delay:140ms"/><circle cx="12" cy="0" r="2.3" style="animation-delay:148ms"/><circle cx="18" cy="0" r="2.3" style="animation-delay:156ms"/>'
     + '</svg></div>';
 
-const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, open = false } = {}) => {
+const getModelMonogram = (name, modelId = '') => {
+    const id = String(modelId || '').toLowerCase();
+    const map = [
+        ['gpt-oss-120b', 'G1'], ['gpt-oss-20b', 'G2'],
+        ['qwen3.8', 'Q3'], ['qwen4', 'Q4'],
+        ['gemini-3.8', '38'], ['gemini-3.6', '36'], ['gemini-4-hydrogen', '4H'],
+        ['gemini-2.5', '25'], ['gemini-3.5-flash-lite', 'FL'],
+        ['super-vl', 'SV'], ['nemotron-3-ultra', 'NU'], ['lightning', 'NL'],
+        ['bolt', 'NB'], ['nano-omni', 'NO'],
+        ['kimi', 'K3'], ['glm-5.3-flash', 'GF'], ['glm-5.3', 'GL'],
+        ['inkling-2', 'I2'], ['step-5', 'S5'], ['minimax', 'MM'],
+        ['laguna', 'LX'], ['gemma-3', 'G3'], ['gemma-4-31b', '4A'], ['gemma-4-26b', '4B'],
+        ['openrouter/free', 'OR'], ['lfm-3', 'LF'], ['flint-v1.1', 'F1'],
+    ];
+    for (const [needle, code] of map) {
+        if (id.includes(needle)) return code;
+    }
+    return String(name || 'AI').replace(/[^a-zA-Z0-9]/g, '').substring(0, 2).toUpperCase() || 'AI';
+};
+
+const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, elapsedSec = null, open = false } = {}) => {
     if (!thinkingText && !live) return '';
+    const liveSuffix = Number.isFinite(elapsedSec) && elapsedSec > 0 ? ` (${elapsedSec}s)` : '';
     const label = live
-        ? 'Thinking…'
+        ? `Thinking…${liveSuffix}`
         : (Number.isFinite(durationSec) && durationSec > 0 ? `Thought for ${durationSec}s` : 'Thought process');
     const pulse = live ? '<span class="thinking-pulse" aria-hidden="true"></span>' : '';
     const bodyHtml = thinkingText ? renderMarkdownDual(thinkingText) : '';
     return `<details class="thinking-block"${open ? ' open' : ''}><summary class="thinking-summary">${CHEVRON_SVG}${pulse}<span class="thinking-label">${escapeHtmlStr(label)}</span></summary><div class="thinking-body">${bodyHtml}</div></details>`;
 };
 
-const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrls = false, queries = [], durationSec = null, open = false } = {}) => {
+const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrls = false, queries = [], durationSec = null, elapsedSec = null, open = false } = {}) => {
     const cleanQueries = Array.isArray(queries) ? queries.map((q) => String(q || '').trim()).filter(Boolean) : [];
+    const safeHosts = [];
+    const seenHosts = new Set();
     const pills = Array.isArray(sources)
         ? sources.map((s) => {
             const u = safeSourceUrl(s.url);
             if (!u) return '';
             const host = u.hostname.replace(/^www\./, '');
+            if (!seenHosts.has(host) && safeHosts.length < 3) {
+                seenHosts.add(host);
+                safeHosts.push(host);
+            }
             return `<a class="source-pill" href="${escapeHtmlStr(u.href)}" target="_blank" rel="noopener noreferrer"><span class="source-pill-title">${escapeHtmlStr(s.title || host)}</span><span class="source-pill-host">${escapeHtmlStr(host)}</span></a>`;
         }).filter(Boolean).join('')
         : '';
@@ -943,13 +1222,17 @@ const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrl
     if (!live && !searched && !pills && !cleanQueries.length) return '';
 
     const sourceCount = pills ? sources.filter((s) => !!safeSourceUrl(s.url)).length : 0;
+    const liveSuffix = Number.isFinite(elapsedSec) && elapsedSec > 0 ? ` (${elapsedSec}s)` : '';
     const durSuffix = Number.isFinite(durationSec) && durationSec > 0 ? ` · ${durationSec}s` : '';
     const label = live
-        ? (hasUrls ? 'Browsing link & web…' : 'Searching the web…')
+        ? `${hasUrls ? 'Browsing link & web…' : 'Searching the web…'}${liveSuffix}`
         : (sourceCount > 0
             ? `Searched · ${sourceCount} source${sourceCount === 1 ? '' : 's'}${durSuffix}`
             : `Searched web${durSuffix} · 0 results`);
     const pulse = live ? '<span class="thinking-pulse" aria-hidden="true"></span>' : '';
+    const domainStack = !live && safeHosts.length
+        ? `<span class="source-domain-stack" aria-hidden="true">${safeHosts.map((h) => `<span class="source-domain-badge">${escapeHtmlStr(h)}</span>`).join('')}</span>`
+        : '';
     const queriesHtml = cleanQueries.length
         ? `<div class="search-query-row"><span>Query:</span>${cleanQueries.map((q) => `<span class="search-query-pill">${escapeHtmlStr(q)}</span>`).join('')}</div>`
         : '';
@@ -957,8 +1240,10 @@ const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrl
         ? `<div class="search-query-row"><span>${live ? 'Fetching live web results…' : 'No external web snippets returned for this prompt.'}</span></div>`
         : '';
     const listHtml = pills ? `<div class="sources-list">${pills}</div>` : '';
-    return `<details class="sources-block"${open ? ' open' : ''}><summary class="sources-summary">${SOURCES_CHEVRON_SVG}${pulse}<span class="sources-label">${escapeHtmlStr(label)}</span></summary><div class="sources-body">${queriesHtml}${listHtml}${emptyBodyHtml}</div></details>`;
+    return `<details class="sources-block"${open ? ' open' : ''}><summary class="sources-summary">${SOURCES_CHEVRON_SVG}${pulse}<span class="sources-label">${escapeHtmlStr(label)}</span>${domainStack}</summary><div class="sources-body">${queriesHtml}${listHtml}${emptyBodyHtml}</div></details>`;
 };
+
+let botMsgSeq = 0;
 
 export const appendMessage = (message, isHistory = false, options = {}) => {
     const { role, content: text, model: messageModel } = message;
@@ -983,7 +1268,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     } else if (isUser) {
         messageContent = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
     } else {
-                        const uniqueId = `bot-msg-${Date.now()}`;
+                        const uniqueId = `bot-msg-${Date.now()}-${++botMsgSeq}`;
         if (isHistory) {
                             const { inlineThinking, cleanContent } = splitInlineThinkTags(text);
                             const combinedThinking = [message.thinking, inlineThinking].filter(Boolean).join('\n\n');
@@ -996,7 +1281,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                             });
                             messageContent = message.isError
                                 ? `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
-                                : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}">${renderMarkdownDual(cleanContent)}</span>`;
+                                : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}" class="content-span">${renderMarkdownDual(cleanContent)}</span>`;
         } else {
             messageContent = `<span id="${uniqueId}">${TYPING_INDICATOR_HTML}</span>`;
         }
@@ -1013,7 +1298,9 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
 
     // 2.4.15 (owner report): error cards are no-copy text — the Retry
     // affordance is all they get; copy · read aloud apply to real replies only.
-    const aiActionsHtml = (!isUser && !message.isError) ? COPY_BTN_HTML + SPEAK_BTN_HTML : '';
+    const aiActionsHtml = (!isUser && !message.isError)
+        ? COPY_BTN_HTML + SPEAK_BTN_HTML + (typeof options.index === 'number' ? BRANCH_BTN_HTML : '')
+        : '';
     // Only finished AI replies (history, or a message with a known index) get
     // the static end row — the streaming placeholder must not show it yet,
     // error cards keep Retry alone, and short replies keep their single header
@@ -1054,7 +1341,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                             <div class="message-container w-full flex flex-col mb-8 group">
                                 <div class="flex items-center gap-2.5 mb-1.5 select-none">
                                     <div class="w-5 h-5 rounded-md ${providerColor.dot} flex items-center justify-center flex-shrink-0">
-                                         <span class="text-white text-[8px] font-semibold">${modelConf.name.substring(0, 2).toUpperCase()}</span>
+                                         <span class="text-white text-[9.5px] font-semibold leading-none">${getModelMonogram(modelConf.name, messageModel || currentChat.model)}</span>
                                     </div>
                                     <span class="text-xs font-semibold ${providerColor.text}">${modelConf.name}</span>
                                     ${showTs ? `<span class="text-[11px] text-muted msg-timestamp">${formatRelativeTime(message.ts)}</span>` : ''}
@@ -1153,11 +1440,22 @@ export const renderSearchResults = (term) => {
         return;
     }
     const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const highlightText = (snippet, query) => {
+        const raw = String(snippet || '');
+        const needle = String(query || '').trim();
+        if (!needle) return esc(raw);
+        const idx = raw.toLowerCase().indexOf(needle.toLowerCase());
+        if (idx === -1) return esc(raw);
+        return `${esc(raw.slice(0, idx))}<mark class="search-match">${esc(raw.slice(idx, idx + needle.length))}</mark>${esc(raw.slice(idx + needle.length))}`;
+    };
     dom.searchResults.innerHTML = results.map((r) => `
-        <button class="search-result w-full text-left px-3 py-2 rounded-btn bg-canvas dark:bg-card border border-hairline hover:border-coral transition-colors"
+        <button type="button" class="search-result w-full text-left px-3 py-2 rounded-btn bg-canvas dark:bg-card border border-hairline hover:border-coral transition-colors"
             data-chat-id="${esc(r.chatId)}" data-msg-index="${r.index}">
-            <span class="block text-xs font-medium text-coral">${esc(r.chatName)}</span>
-            <span class="block text-sm text-body truncate">${esc(r.snippet)}</span>
+            <span class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium text-coral truncate">${esc(r.chatName)}</span>
+                ${r.matchField && r.matchField !== 'message' ? `<span class="text-[10px] uppercase tracking-wider text-muted">${esc(r.matchField)}</span>` : ''}
+            </span>
+            <span class="block text-sm text-body truncate">${highlightText(r.snippet, term)}</span>
         </button>`).join('');
     dom.searchResults.querySelectorAll('.search-result').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1318,7 +1616,9 @@ export const sendMessage = async () => {
 
     dom.messageInput.value = '';
     dom.messageInput.style.height = 'auto';
+    saveChatDraft(targetChatId, '');
     setUnsentDraft(false); // draft shipped — clear leave-guard
+    updateComposerMeta();
     // 2.1.3 (B-48): desktop keeps focus for rapid follow-up typing; on mobile
     // the keyboard must DISMISS after send — it stayed open over the reply,
     // squished the viewport behind the composer, and caused mistyped
@@ -1355,7 +1655,7 @@ export const sendMessage = async () => {
 
     const messagesToSend = [
         { role: 'system', content: resolveSystemPrompt(currentChat.systemPrompt) },
-        ...currentChat.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-10)
+        ...currentChat.messages.filter(m => m.role === 'user' || m.role === 'assistant').slice(-CONTEXT_WINDOW_MESSAGES)
     ];
 
     const currentUser = state.auth.currentUser;
@@ -1366,6 +1666,22 @@ export const sendMessage = async () => {
         if (span) span.innerHTML = "<strong>Authentication Error:</strong> You are not signed in.";
         return;
     }
+
+    const liveTicker = setInterval(() => {
+        if (streamDone || streamFailed || streamAborted) return;
+        const span = getLiveBotSpan();
+        if (!span) return;
+        if (isSearchingLive && searchStartedAt !== null) {
+            const elapsed = Math.max(1, Math.round((Date.now() - searchStartedAt) / 1000));
+            const sLabel = span.querySelector('.sources-label');
+            if (sLabel) sLabel.textContent = `${hasSearchUrls ? 'Browsing link & web…' : 'Searching the web…'} (${elapsed}s)`;
+        }
+        if (fullThinking && !fullReply && thinkingStartedAt !== null) {
+            const elapsed = Math.max(1, Math.round((Date.now() - thinkingStartedAt) / 1000));
+            const tLabel = span.querySelector('.thinking-label');
+            if (tLabel) tLabel.textContent = `Thinking… (${elapsed}s)`;
+        }
+    }, 1000);
 
     try {
         const cleanedMessages = messagesToSend.map(({ role, content }) => ({ role, content }));
@@ -1393,7 +1709,7 @@ export const sendMessage = async () => {
             const slot = span.querySelector('.sources-slot');
             if (!slot) return;
             const prevDetails = slot.querySelector('.sources-block');
-            const isOpen = prevDetails ? prevDetails.open : false;
+            const isOpen = userToggledSources ? !!prevDetails?.open : false;
             slot.innerHTML = buildSourcesHtml(collectedSources, {
                 live,
                 searched: didWebSearch,
@@ -1402,10 +1718,14 @@ export const sendMessage = async () => {
                 durationSec: searchDurationSec,
                 open: isOpen,
             });
-            slot.querySelector('.sources-block')?.addEventListener('toggle', () => {
-                userToggledSources = true;
-                streamState.userToggledSources = true;
-            });
+            const detailsEl = slot.querySelector('.sources-block');
+            if (detailsEl) {
+                detailsEl.addEventListener('toggle', () => {
+                    if (detailsEl.dataset.syncing === '1') return;
+                    userToggledSources = true;
+                    streamState.userToggledSources = true;
+                });
+            }
         };
 
         if (effectiveWebSearch) {
@@ -1818,12 +2138,14 @@ export const sendMessage = async () => {
         }
     }
     finally {
+        clearInterval(liveTicker);
         // --- 2.4.15 / 3.0.2: clear this chat's stream slot FIRST and sync the
         // composer controls if the user is still viewing targetChatId.
         delete state.activeStreams[targetChatId];
         if (isCurrentActive()) {
             syncStreamControlsForActiveChat();
             syncComposerChips();
+            updateComposerMeta();
             window.__abotUnlockScroll?.();
             window.__abotSyncScrollPadding?.();
             window.__abotFollowBottom?.();
@@ -1855,7 +2177,7 @@ export const sendMessage = async () => {
         // "New Chat" (the retry via regenerate will title it on success).
         if (isFirstUserMessage && !streamFailed && !streamAborted) {
             try {
-                const conversationForTitle = currentChat.messages.slice(1, 3).map(m => `${m.role}: ${m.content}`).join('\n');
+                const conversationForTitle = currentChat.messages.slice(0, 2).map(m => `${m.role}: ${m.content}`).join('\n');
                 const titlePrompt = `Based on this conversation, create a concise, 5-word-or-less title. Do not use quotation marks.\n\n---\n${conversationForTitle}`;
                 const idToken = await activeUser.getIdToken(true);
                 const response = await fetch('/api/chat', {
@@ -1863,28 +2185,39 @@ export const sendMessage = async () => {
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
                     body: JSON.stringify({ model: 'google/gemini-3.5-flash-lite', messages: [{ role: 'user', content: titlePrompt }] }) // 2.2.4 (audit): registry id refreshed (was gemini-2.5-flash, retired)
                 });
-
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let title = "";
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    const chunk = decoder.decode(value);
-                    const lines = chunk.split('\n');
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            const jsonStr = line.substring(6);
-                            if (jsonStr.trim() === "[DONE]") continue;
-                            try {
-                                const parsed = JSON.parse(jsonStr);
-                                title += (parsed.candidates?.[0]?.content?.parts?.[0]?.text) || (parsed.choices?.[0]?.delta?.content) || '';
-                            } catch { }
-                        }
+                if (!response.ok || !response.body) {
+                    console.error('Could not generate title: HTTP', response.status);
+                    await renameChat(targetChatId, message.substring(0, 30)); // Fallback
+                } else {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let title = "";
+                    let titleBuf = "";
+                    const readTitleLine = (line) => {
+                        const trimmed = line.trim();
+                        if (!trimmed.startsWith('data:')) return;
+                        const jsonStr = trimmed.slice(5).trim();
+                        if (!jsonStr || jsonStr === '[DONE]') return;
+                        try {
+                            const parsed = JSON.parse(jsonStr);
+                            title += (parsed.candidates?.[0]?.content?.parts?.[0]?.text) || (parsed.choices?.[0]?.delta?.content) || '';
+                        } catch { }
+                    };
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        titleBuf += decoder.decode(value, { stream: true });
+                        const lines = titleBuf.split('\n');
+                        titleBuf = lines.pop() || '';
+                        for (const line of lines) readTitleLine(line);
                     }
-                }
-                if (title) {
-                    await renameChat(targetChatId, title.trim().replace(/"/g, ''));
+                    titleBuf += decoder.decode();
+                    if (titleBuf.trim()) {
+                        for (const line of titleBuf.split('\n')) readTitleLine(line);
+                    }
+                    if (title.trim()) {
+                        await renameChat(targetChatId, title.trim().replace(/^["']|["']$/g, ''));
+                    }
                 }
             } catch (titleError) {
                 console.error("Could not generate title:", titleError);
@@ -2044,6 +2377,7 @@ export const renderActiveChat = () => {
     applyModelColorTheme(chat.model);
     syncComposerChips();
     syncStreamControlsForActiveChat();
+    updateComposerMeta();
     // v2.0.18: re-renders (chat switch, model switch, timestamp toggle) land
     // the view wherever the old scroll was — pin to the newest content when
     // the user is in follow mode so replies never sit behind the composer.

@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v97'; // 3.0.8: z-index stacking, dark modal-scrim, FedCM dismiss no-popup, auth card/preview polish
+const CACHE_NAME = 'abot-cache-v98'; // 3.0.10: bugfixes, light code theme, wrap/preview, model search/favs, grouped sidebar, vault/shortcuts/diag modals, offline fonts
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -11,8 +11,8 @@ const STATIC_ASSETS = [
     '/favicon-32-light.png',
     '/favicon-32-dark.png',
     '/logo.png',
-    '/dist/output.css?v=p68',
-    '/js/app.js?v=p64',
+    '/dist/output.css?v=p69',
+    '/js/app.js?v=p65',
     '/js/config.js',
     '/js/dom.js',
     '/js/palette.js',
@@ -34,7 +34,11 @@ const STATIC_ASSETS = [
     '/manifest.json',
     '/dist/fonts/plus-jakarta-sans-latin-wght-normal.woff2',
     '/dist/fonts/cabinet-grotesk-latin-700-normal.woff2',
-    '/dist/fonts/source-serif-4-latin-400-normal.woff2'
+    '/dist/fonts/source-serif-4-latin-400-normal.woff2',
+    '/dist/fonts/source-serif-4-latin-600-normal.woff2',
+    '/dist/fonts/jetbrains-mono-latin-400-normal.woff2',
+    '/dist/fonts/jetbrains-mono-latin-500-normal.woff2',
+    '/dist/fonts/jetbrains-mono-latin-600-normal.woff2'
 ];
 
 // Install event - cache static assets

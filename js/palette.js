@@ -7,8 +7,8 @@
 
 import { dom } from './dom.js';
 import { state } from './state.js';
-import { createNewChat, exportChat, exportChatMarkdown, exportChatVault, switchChat } from './chat.js';
-import { openPromptModal } from './ui.js';
+import { createNewChat, exportAllChatsVault, exportChat, exportChatMarkdown, exportChatVault, switchChat } from './chat.js';
+import { openPromptModal, openShortcutsModal } from './ui.js';
 import { showToast } from './utils.js';
 
 let isOpen = false;
@@ -18,12 +18,11 @@ let activeIndex = 0;
 
 const buildCommands = () => {
     const chatCommands = Object.values(state.chats)
-        .sort((a, b) => String(b.id).localeCompare(String(a.id)))
-        .slice(0, 12)
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (Number(b.id) - Number(a.id)) || String(b.id).localeCompare(String(a.id)))
         .map((chat) => ({
             label: chat.name || 'Untitled chat',
-            hint: 'Chat',
-            keywords: 'chat open go',
+            hint: chat.pinned ? 'Pinned' : 'Chat',
+            keywords: `chat open go ${chat.pinned ? 'pinned' : ''}`,
             run: () => switchChat(chat.id),
         }));
 
@@ -60,6 +59,9 @@ const buildCommands = () => {
         { label: 'Toggle web search', hint: 'Action', keywords: 'web search internet online chip', run: () => dom.webSearchChip?.click() },
         { label: 'Toggle thinking', hint: 'Action', keywords: 'think reasoning extended thinking chip', run: () => dom.thinkingChip?.click() },
         { label: 'Jump to latest message', hint: 'Action', keywords: 'jump latest bottom scroll down', run: () => { if (dom.jumpToLatest && !dom.jumpToLatest.classList.contains('hidden')) dom.jumpToLatest.click(); } },
+        { label: 'Backup all chats (Encrypted Vault)', hint: 'Export', keywords: 'backup all vault encrypt chacha export', run: () => exportAllChatsVault() },
+        { label: 'Keyboard shortcuts', hint: 'Help', keywords: 'shortcuts keys help hotkeys', run: () => openShortcutsModal() },
+        { label: 'Diagnostics & about', hint: 'Help', keywords: 'diagnostics wasm cache version about reset', run: () => dom.diagnosticsBtn?.click() },
         ...exportActive,
     ];
 };

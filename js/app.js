@@ -6,13 +6,13 @@
 
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
-import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor } from './config.js';
-import { closeGuestLimitModal } from './ui.js';
+import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
+import { closeDiagModal, closeGuestLimitModal, closeShortcutsModal, closeVaultModal, initVaultModal, openDiagModal, openShortcutsModal, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
 import { isSidebarOpen, setSidebar, toggleSidebar } from './ui.js';
-import { createNewChat } from './chat.js';
+import { createNewChat, exportAllChatsVault, saveChatDraft } from './chat.js';
 import { dom } from './dom.js';
 import { importChat } from './chat.js';
 import { initDomExtras } from './dom.js';
@@ -34,7 +34,7 @@ import { showToast, stopSpeaking, installDraftLeaveGuard, setUnsentDraft } from 
 import { signOutUser } from './auth.js';
 import { state } from './state.js';
 import { switchChat } from './chat.js';
-import { initWasmEngine } from './wasm-engine.js';
+import { getWasmEngineStatus, initWasmEngine } from './wasm-engine.js';
 
 function registerServiceWorker() {
 // Register Service Worker
@@ -100,7 +100,7 @@ function initApp() {
         // 2.4.6: keep the browser-chrome tint in step with the actual theme
         // (the meta used to hardcode the dark canvas).
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = dark ? '#131619' : '#f8f7f3';
+        if (meta) meta.content = dark ? '#141210' : '#f7f6f3';
     };
     syncThemeIcons();
     // One owner of "set the theme", taking an explicit value so every entry
@@ -233,12 +233,54 @@ function initApp() {
     // opacity/transform and hid the panel 200ms later from five separate call
     // sites — those timers raced each other, so open → close → open could
     // leave the panel stuck invisible.
+    const FAV_MODELS_KEY = 'abot-fav-models-v1';
+    const readFavModels = () => {
+        try {
+            const raw = JSON.parse(localStorage.getItem(FAV_MODELS_KEY) || '[]');
+            return new Set(Array.isArray(raw) ? raw.filter((k) => typeof k === 'string') : []);
+        } catch {
+            return new Set();
+        }
+    };
+    const toggleFavModel = (key) => {
+        const favs = readFavModels();
+        if (favs.has(key)) favs.delete(key);
+        else favs.add(key);
+        try { localStorage.setItem(FAV_MODELS_KEY, JSON.stringify([...favs])); } catch { }
+        return favs;
+    };
+
+    const getModelPanelFilter = () => {
+        const input = dom.modelSelectorPanel.querySelector('.model-search-input');
+        return input ? input.value.trim().toLowerCase() : '';
+    };
+
+    const ensureModelPanelSearch = () => {
+        let wrap = dom.modelSelectorPanel.querySelector('.model-panel-search');
+        if (wrap) return wrap;
+        wrap = document.createElement('div');
+        wrap.className = 'model-panel-search';
+        const input = document.createElement('input');
+        input.type = 'search';
+        input.placeholder = 'Filter models…';
+        input.setAttribute('aria-label', 'Filter models');
+        input.className = 'model-search-input w-full px-2.5 py-1.5 text-xs rounded-lg bg-surface dark:bg-canvas/50 border border-hairline text-ink placeholder:text-muted focus:outline-none focus:border-coral focus:ring-1 focus:ring-coral/35';
+        input.addEventListener('input', () => {
+            renderModelSelectorOptions({ preserveSearch: true });
+            positionModelPanel();
+        });
+        input.addEventListener('click', (e) => e.stopPropagation());
+        wrap.appendChild(input);
+        dom.modelSelectorPanel.appendChild(wrap);
+        return wrap;
+    };
+
     const openModelPanel = () => {
-        renderModelSelectorOptions(); // re-render options every time it's opened
+        renderModelSelectorOptions({ preserveSearch: false }); // reset filter + re-render on open
         dom.modelSelectorPanel.classList.remove('hidden');
         positionModelPanel(); // must run after unhiding (display:none can't measure)
-        const activeOrFirst = dom.modelSelectorPanel.querySelector('button[class*="bg-coral-soft"]')
-            || dom.modelSelectorPanel.querySelector('button');
+        const activeOrFirst = dom.modelSelectorPanel.querySelector('button[data-model-key][class*="bg-coral-soft"]')
+            || dom.modelSelectorPanel.querySelector('button[data-model-key]');
         if (activeOrFirst) activeOrFirst.focus(); // focuses + scrolls the active row into view
     };
     const closeModelPanel = ({ restoreFocus = false } = {}) => {
@@ -251,10 +293,9 @@ function initApp() {
     const handleModelSelectorNavigation = (e) => {
         if (dom.modelSelectorPanel.classList.contains('hidden')) return;
 
-        const buttons = Array.from(dom.modelSelectorPanel.querySelectorAll('button'));
-        if (buttons.length === 0) return;
-
-        const currentIndex = buttons.findIndex(btn => btn === document.activeElement);
+        const searchInput = dom.modelSelectorPanel.querySelector('.model-search-input');
+        const buttons = Array.from(dom.modelSelectorPanel.querySelectorAll('button[data-model-key]'));
+        const tabStops = Array.from(dom.modelSelectorPanel.querySelectorAll('input, button')).filter((el) => !el.disabled);
 
         if (e.key === 'Escape') {
             e.preventDefault();
@@ -263,8 +304,9 @@ function initApp() {
         }
 
         if (e.key === 'Tab') {
-            const firstElement = buttons[0];
-            const lastElement = buttons[buttons.length - 1];
+            if (!tabStops.length) return;
+            const firstElement = tabStops[0];
+            const lastElement = tabStops[tabStops.length - 1];
             if (e.shiftKey && document.activeElement === firstElement) {
                 e.preventDefault();
                 lastElement.focus();
@@ -272,8 +314,20 @@ function initApp() {
                 e.preventDefault();
                 firstElement.focus();
             }
-            return; // Allow default tab behavior otherwise
+            return;
         }
+
+        if (document.activeElement === searchInput) {
+            if (e.key === 'ArrowDown' && buttons.length > 0) {
+                e.preventDefault();
+                buttons[0].focus();
+            }
+            return;
+        }
+
+        if (buttons.length === 0) return;
+
+        const currentIndex = buttons.findIndex(btn => btn === document.activeElement);
 
         // Handle arrow keys
         const arrowKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -281,24 +335,24 @@ function initApp() {
 
         e.preventDefault(); // Prevent page scrolling
 
-        let nextIndex = currentIndex;
+        let nextIndex = currentIndex === -1 ? 0 : currentIndex;
         const numColumns = window.getComputedStyle(dom.modelSelectorPanel).gridTemplateColumns.split(' ').length;
 
         switch (e.key) {
             case 'ArrowRight':
-                nextIndex = (currentIndex + 1) % buttons.length;
+                nextIndex = (nextIndex + 1) % buttons.length;
                 break;
             case 'ArrowLeft':
-                nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
+                nextIndex = (nextIndex - 1 + buttons.length) % buttons.length;
                 break;
             case 'ArrowDown':
-                if (currentIndex + numColumns < buttons.length) {
-                    nextIndex = currentIndex + numColumns;
+                if (nextIndex + numColumns < buttons.length) {
+                    nextIndex = nextIndex + numColumns;
                 }
                 break;
             case 'ArrowUp':
-                if (currentIndex - numColumns >= 0) {
-                    nextIndex = currentIndex - numColumns;
+                if (nextIndex - numColumns >= 0) {
+                    nextIndex = nextIndex - numColumns;
                 }
                 break;
         }
@@ -306,57 +360,82 @@ function initApp() {
         buttons[nextIndex].focus();
     };
 
-    const renderModelSelectorOptions = () => {
-        dom.modelSelectorPanel.innerHTML = ''; // Clear previous options
-        const currentChatModel = state.activeChatId ? state.chats[state.activeChatId].model : null;
+    const renderModelSelectorOptions = ({ preserveSearch = false } = {}) => {
+        const searchWrap = ensureModelPanelSearch();
+        const searchInput = searchWrap.querySelector('.model-search-input');
+        if (!preserveSearch && searchInput) searchInput.value = '';
+        const query = getModelPanelFilter();
 
-        // Provider-grouped menu (single column on phones, two-column grid from
-        // md up — 2.2.8 owner request). 2.3.9: grid replaced CSS columns, which
-        // overflowed HORIZONTALLY (off-screen models + a bottom scrollbar) once
-        // the list outgrew max-h; grid also keeps the ArrowUp/Down maths in
-        // handleModelSelectorNavigation honest (it reads gridTemplateColumns).
+        // Remove only the rendered groups/empty notice so the sticky search input keeps focus/caret.
+        Array.from(dom.modelSelectorPanel.children).forEach((child) => {
+            if (child !== searchWrap) child.remove();
+        });
+
+        const currentChatModel = state.activeChatId ? state.chats[state.activeChatId].model : null;
+        const favs = readFavModels();
+
         const groups = new Map();
+        const favKeys = [];
         Object.keys(MODEL_CONFIG).forEach(key => {
+            const model = MODEL_CONFIG[key];
             const provider = getProviderColor(key).label;
+            if (query) {
+                const hay = `${model.name} ${provider} ${key}`.toLowerCase();
+                if (!hay.includes(query)) return;
+            }
+            if (favs.has(key)) favKeys.push(key);
             if (!groups.has(provider)) groups.set(provider, []);
             groups.get(provider).push(key);
         });
 
-        groups.forEach((keys, providerLabel) => {
-            // Each provider is one grid item, so a heading can never be
-            // separated from its options.
+        const appendGroup = (label, keys) => {
             const groupEl = document.createElement('div');
             groupEl.className = 'break-inside-avoid';
 
             const heading = document.createElement('div');
             heading.className = 'px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted';
-            heading.textContent = providerLabel;
+            heading.textContent = label;
             groupEl.appendChild(heading);
 
             keys.forEach(key => {
                 const model = MODEL_CONFIG[key];
                 const isActive = key === currentChatModel;
+                const isFav = favs.has(key);
                 const providerColor = getProviderColor(key);
+                const caps = modelCapabilities(key);
+
+                const rowEl = document.createElement('div');
+                rowEl.className = `flex items-center gap-0.5 rounded-lg pr-1 transition-[background-color,transform] duration-150 ${isActive ? 'bg-coral-soft' : 'hover:bg-ink/[0.06] dark:hover:bg-ink/[0.08]'}`;
 
                 const optionEl = document.createElement('button');
-                // 2.4.4 (owner request): on the frosted panel an opaque hover
-                // fill looks like a slab — the hover "selection box" is a
-                // translucent ink wash instead.
-                optionEl.className = `w-full flex items-center justify-between text-left px-3 py-2.5 rounded-lg text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] ${isActive ? 'bg-coral-soft font-semibold text-ink' : 'hover:bg-ink/[0.06] dark:hover:bg-ink/[0.08]'}`;
+                optionEl.type = 'button';
+                optionEl.className = `flex-1 min-w-0 flex items-center justify-between gap-1.5 text-left pl-3 pr-1.5 py-2.5 rounded-lg text-sm active:scale-[0.98] ${isActive ? 'bg-coral-soft font-semibold text-ink' : ''}`;
                 optionEl.dataset.modelKey = key;
 
-                let checkmarkSvg = '';
-                if (isActive) {
-                    checkmarkSvg = `<svg class="w-4 h-4 text-coral" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.052-.143z" clip-rule="evenodd" /></svg>`;
-                }
+                const left = document.createElement('span');
+                left.className = 'flex items-center gap-2 min-w-0';
+                const dot = document.createElement('span');
+                dot.className = `w-2 h-2 rounded-full ${providerColor.dot} flex-shrink-0`;
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'font-medium text-ink truncate';
+                nameSpan.textContent = model.name;
+                left.append(dot, nameSpan);
 
-                optionEl.innerHTML = `
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-2 h-2 rounded-full ${providerColor.dot} flex-shrink-0"></span>
-                        <span class="font-medium text-ink truncate">${model.name}</span>
-                    </span>
-                    ${checkmarkSvg}
-                `;
+                const right = document.createElement('span');
+                right.className = 'flex items-center gap-1 flex-shrink-0';
+                if (caps.alwaysThinks || caps.thinking) {
+                    const badge = document.createElement('span');
+                    badge.className = 'model-cap-badge';
+                    badge.textContent = caps.alwaysThinks ? 'Always' : 'Think';
+                    badge.title = caps.alwaysThinks ? 'Always uses extended thinking' : 'Supports extended thinking';
+                    right.appendChild(badge);
+                }
+                if (isActive) {
+                    const checkWrap = document.createElement('span');
+                    checkWrap.innerHTML = `<svg class="w-4 h-4 text-coral" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.052-.143z" clip-rule="evenodd" /></svg>`;
+                    right.appendChild(checkWrap.firstElementChild);
+                }
+                optionEl.append(left, right);
 
                 optionEl.addEventListener('click', async (e) => {
                     e.preventDefault();
@@ -371,11 +450,40 @@ function initApp() {
                         closeModelPanel();
                     }
                 });
-                groupEl.appendChild(optionEl);
+
+                const favBtn = document.createElement('button');
+                favBtn.type = 'button';
+                favBtn.className = 'model-fav-btn';
+                favBtn.setAttribute('aria-pressed', String(isFav));
+                favBtn.setAttribute('aria-label', `${isFav ? 'Unpin' : 'Pin'} ${model.name} to Favorites`);
+                favBtn.dataset.favModelKey = key;
+                favBtn.innerHTML = isFav
+                    ? '<svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>'
+                    : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>';
+                favBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleFavModel(key);
+                    renderModelSelectorOptions({ preserveSearch: true });
+                    positionModelPanel();
+                });
+
+                rowEl.append(optionEl, favBtn);
+                groupEl.appendChild(rowEl);
             });
 
             dom.modelSelectorPanel.appendChild(groupEl);
-        });
+        };
+
+        if (favKeys.length > 0) appendGroup('Favorites', favKeys);
+        groups.forEach((keys, providerLabel) => appendGroup(providerLabel, keys));
+
+        if (groups.size === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'col-span-full px-3 py-6 text-center text-xs text-muted';
+            empty.textContent = 'No models match your filter.';
+            dom.modelSelectorPanel.appendChild(empty);
+        }
     };
 
 
@@ -385,13 +493,14 @@ function initApp() {
     let typeaheadBuf = '';
     let typeaheadTimer = null;
     dom.modelSelectorPanel.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key.length !== 1 || !/\S/.test(e.key)) return;
         e.preventDefault();
         typeaheadBuf = (typeaheadBuf + e.key).toLowerCase();
         clearTimeout(typeaheadTimer);
         typeaheadTimer = setTimeout(() => { typeaheadBuf = ''; }, 600);
-        const match = Array.from(dom.modelSelectorPanel.querySelectorAll('button'))
+        const match = Array.from(dom.modelSelectorPanel.querySelectorAll('button[data-model-key]'))
             .find((btn) => (btn.textContent || '').trim().toLowerCase().startsWith(typeaheadBuf));
         if (match) match.focus();
     });
@@ -485,11 +594,9 @@ function initApp() {
     //     newest message can never sit behind the composer.
     const syncScrollPadding = () => {
         if (!dom.composerDock || !dom.chatHistoryContainer) return;
-        // v2.0.26: rect-measure (survives transforms/keyboard lift) + include
-        // the keyboard offset so the padded zone covers dock + keypad state.
         const rect = dom.composerDock.getBoundingClientRect();
-        const kb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb-h')) || 0;
-        const h = window.innerWidth < 768 ? Math.max(rect.height + kb, 170) : 24;
+        const occupiedBottom = rect.top > 0 ? Math.max(rect.height, window.innerHeight - rect.top) : rect.height;
+        const h = window.innerWidth < 768 ? Math.max(occupiedBottom, 170) : 24;
         dom.chatHistoryContainer.style.paddingBottom = h + 'px';
     };
     syncScrollPadding();
@@ -535,24 +642,25 @@ function initApp() {
             window.__abotAutoFollow = true;
         }
     }, { passive: true });
+    let followSettleTimer = null;
     window.__abotFollowBottom = () => {
         if (!window.__abotAutoFollow) return;
         const el = followContainer;
-        // Force instant positioning (never smooth), settled across paints:
         const prev = el.style.scrollBehavior;
         el.style.scrollBehavior = 'auto';
         el.scrollTop = el.scrollHeight;
-        requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
-        setTimeout(() => { el.scrollTop = el.scrollHeight; el.style.scrollBehavior = prev; }, 250);
+        requestAnimationFrame(() => { if (window.__abotAutoFollow) el.scrollTop = el.scrollHeight; });
+        clearTimeout(followSettleTimer);
+        followSettleTimer = setTimeout(() => {
+            if (window.__abotAutoFollow) el.scrollTop = el.scrollHeight;
+            el.style.scrollBehavior = prev;
+        }, 250);
     };
-    // v2.0.21: unlock helper — if any code path left body scroll locked
-    // (modal overflow-lock without a matching close), the page became
-    // unscrollable until refresh (owner report). Releases only when NO
-    // dialog is actually open.
     window.__abotUnlockScroll = () => {
-        const anyOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal]
+        const anyModalOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.commandPalette, dom.vaultModal, dom.shortcutsModal, dom.diagModal]
             .some((m) => m && !m.classList.contains('hidden'));
-        if (!anyOpen) document.body.style.overflow = '';
+        const mobileSidebarOpen = window.innerWidth < 768 && dom.sidebar && !dom.sidebar.classList.contains('-translate-x-full');
+        if (!anyModalOpen && !mobileSidebarOpen) document.body.style.overflow = '';
     };
 
     // --- Phase 3: search + settings wiring ---
@@ -649,20 +757,12 @@ function initApp() {
     // header now carries exactly two controls: sidebar toggle + new chat.
 
     dom.modelSelectorPanel.addEventListener('keydown', handleModelSelectorNavigation);
-    // Tab must not escape the open model panel (a11y: keep focus in the menu)
-    dom.modelSelectorPanel.addEventListener('keydown', (e) => {
-        if (e.key !== 'Tab') return;
-        const items = [...dom.modelSelectorPanel.querySelectorAll('button')].filter(b => !b.disabled);
-        if (!items.length) return;
-        const first = items[0];
-        const last = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    });
     dom.messageInput.addEventListener('input', function () {
         this.style.height = 'auto';
         this.style.height = (this.scrollHeight) + 'px';
         setUnsentDraft(this.value.trim().length > 0);
+        saveChatDraft(state.activeChatId, this.value);
+        updateComposerMeta();
     });
     installDraftLeaveGuard(); // warn before leaving with an unsent draft or mid-stream
     initPalette(); // Ctrl+K command palette (roadmap #8)
@@ -765,7 +865,7 @@ function initApp() {
     // 2.4.6 (motion): once a tooltip has actually appeared, the next tooltip
     // within 1s opens instantly — repeat looks skip the rest; the first look
     // keeps the full delay.
-    const TOOLTIP_DELAY_MS = 2500; // mirrors the CSS transition-delay
+    const TOOLTIP_DELAY_MS = 500; // mirrors the CSS transition-delay (500ms) in src/input.css
     let tooltipWarmUntil = 0;
     let tooltipShownFor = null;
     let tooltipShowTimer = null;
@@ -869,8 +969,31 @@ function initApp() {
             return;
         }
 
+        // ?: Open keyboard shortcuts modal when outside editable fields
+        if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const ae = document.activeElement;
+            const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
+            if (!typing) {
+                e.preventDefault();
+                openShortcutsModal();
+                return;
+            }
+        }
+
         // Esc: Close Modals
         if (e.key === 'Escape') {
+            if (dom.vaultModal && !dom.vaultModal.classList.contains('hidden')) {
+                closeVaultModal(null);
+                return;
+            }
+            if (dom.shortcutsModal && !dom.shortcutsModal.classList.contains('hidden')) {
+                closeShortcutsModal();
+                return;
+            }
+            if (dom.diagModal && !dom.diagModal.classList.contains('hidden')) {
+                closeDiagModal();
+                return;
+            }
             if (!dom.guestLimitModal.classList.contains('hidden')) {
                 document.getElementById('guestLimitCancelBtn').click();
                 return;
@@ -950,7 +1073,7 @@ function initApp() {
                 }
                 document.body.style.overflow = 'hidden';
             } else {
-                document.body.style.overflow = '';
+                window.__abotUnlockScroll?.();
                 const opener = rememberOpener.get(modalEl);
                 if (opener && document.contains(opener)) {
                     try { opener.focus({ preventScroll: true }); } catch { opener.focus(); }
@@ -958,9 +1081,60 @@ function initApp() {
             }
         }).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
     };
+    initVaultModal();
+    dom.exportAllVaultBtn?.addEventListener('click', () => exportAllChatsVault());
+    dom.shortcutsBtn?.addEventListener('click', () => openShortcutsModal());
+    dom.shortcutsOverlay?.addEventListener('click', closeShortcutsModal);
+    dom.shortcutsCloseBtn?.addEventListener('click', closeShortcutsModal);
+    const openDiagnosticsModal = async () => {
+        const chats = Object.values(state.chats || {});
+        const totalMsgs = chats.reduce((sum, c) => sum + (Array.isArray(c.messages) ? c.messages.length : 0), 0);
+        let cacheNames = 'unavailable';
+        if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+            try {
+                const keys = await caches.keys();
+                cacheNames = keys.length ? keys.join(', ') : 'none';
+            } catch {
+                cacheNames = 'error';
+            }
+        }
+        const wasm = getWasmEngineStatus();
+        openDiagModal([
+            ['App version', APP_VERSION],
+            ['Models configured', Object.keys(MODEL_CONFIG).length],
+            ['Chats / messages', `${chats.length} / ${totalMsgs}`],
+            ['Search/MD engine', wasm.version],
+            ['Offline cache', cacheNames],
+            ['Theme', document.documentElement.classList.contains('dark') ? 'Dark' : 'Light'],
+            ['Viewport', `${window.innerWidth}×${window.innerHeight}`],
+        ]);
+    };
+    dom.diagnosticsBtn?.addEventListener('click', openDiagnosticsModal);
+    dom.diagOverlay?.addEventListener('click', closeDiagModal);
+    dom.diagCloseBtn?.addEventListener('click', closeDiagModal);
+    dom.diagDoneBtn?.addEventListener('click', closeDiagModal);
+    dom.diagResetCacheBtn?.addEventListener('click', async () => {
+        try {
+            const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+            await Promise.all(regs.map((r) => r.unregister()));
+            if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+                const keys = await caches.keys();
+                await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+            showToast('Offline cache cleared — reloading…', 'info');
+            setTimeout(() => location.reload(), 300);
+        } catch (err) {
+            console.error('Cache reset failed:', err);
+            showToast('Could not clear offline cache.', 'error');
+        }
+    });
+
     observeModal(dom.deleteModal);
     observeModal(dom.guestLimitModal);
     observeModal(dom.promptModal);
+    observeModal(dom.vaultModal);
+    observeModal(dom.shortcutsModal);
+    observeModal(dom.diagModal);
 
     // Focus-trap for every dialog (v2.0.9): Tab cycles ALL focusable
     // descendants — no more hardcoded two-button traps.
@@ -987,6 +1161,9 @@ function initApp() {
     trapFocus(dom.deleteModal);
     trapFocus(dom.guestLimitModal);
     trapFocus(dom.promptModal);
+    trapFocus(dom.vaultModal);
+    trapFocus(dom.shortcutsModal);
+    trapFocus(dom.diagModal);
 
     // --- Delete Modal Listeners ---
     const closeDeleteModal = () => {
@@ -1066,7 +1243,11 @@ function initApp() {
             const remainingChatIds = Object.keys(state.chats);
             if (String(chatId) === String(state.activeChatId)) {
                 if (remainingChatIds.length > 0) {
-                    switchChat(String(Math.max(...remainingChatIds.map(Number))));
+                    const numericIds = remainingChatIds.map(Number).filter(Number.isFinite);
+                    const nextId = numericIds.length > 0
+                        ? String(Math.max(...numericIds))
+                        : [...remainingChatIds].sort().pop();
+                    switchChat(nextId);
                 } else {
                     await createNewChat();
                 }
@@ -1260,7 +1441,7 @@ async function runDiagnostics() {
         click(dom.modelSelectorBtn);
         await sleep(350);
         const open = dom.modelSelectorPanel && !dom.modelSelectorPanel.classList.contains('hidden');
-        const options = dom.modelSelectorPanel ? dom.modelSelectorPanel.querySelectorAll('button').length : 0;
+        const options = dom.modelSelectorPanel ? dom.modelSelectorPanel.querySelectorAll('button[data-model-key]').length : 0;
         add('model selector opens', !!open, options + ' options');
         if (open) click(document.body);
         await sleep(250);

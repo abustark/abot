@@ -125,27 +125,38 @@ export function searchChatsDual(chatsMap, query, maxResults = 30) {
         }
     }
 
-    // JS Fallback implementation (100% parity with performMessageSearch)
+    // JS Fallback implementation (indexes content, thinking traces, and source titles/URLs)
     const needle = query.toLowerCase();
     const results = [];
     for (const chatId of Object.keys(chatsMap || {})) {
         const chat = chatsMap[chatId];
         (chat.messages || []).forEach((msg, index) => {
-            const content = (msg.content || '').toLowerCase();
-            const pos = content.indexOf(needle);
-            if (pos !== -1) {
+            const sourcesText = Array.isArray(msg.sources)
+                ? msg.sources.map((s) => `${s?.title || ''} ${s?.url || ''}`).join(' ')
+                : '';
+            const fields = [
+                { text: String(msg.content || ''), field: 'message' },
+                { text: String(msg.thinking || ''), field: 'thinking' },
+                { text: sourcesText, field: 'sources' },
+            ];
+            for (const { text, field } of fields) {
+                if (!text) continue;
+                const pos = text.toLowerCase().indexOf(needle);
+                if (pos === -1) continue;
                 const start = Math.max(0, pos - 40);
-                const end = Math.min(msg.content.length, pos + query.length + 40);
-                const snippet = (start > 0 ? '…' : '') + msg.content.slice(start, end) + (end < msg.content.length ? '…' : '');
+                const end = Math.min(text.length, pos + query.length + 40);
+                const snippet = (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
                 results.push({
                     chatId,
                     chatName: chat.name || 'Chat',
                     index,
                     snippet,
+                    matchField: field,
                     role: msg.role,
-                    score: 100,
+                    score: field === 'message' ? 100 : (field === 'sources' ? 85 : 70),
                     engine: 'JS Deterministic (Fallback)',
                 });
+                break;
             }
         });
     }

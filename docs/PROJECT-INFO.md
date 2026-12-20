@@ -101,8 +101,8 @@
 | WebAssembly | wasm-bindgen + wasm-pack (`crates/abot_wasm`) | ^0.2.92 / ^0.13.1 | Compiled `wasm32-unknown-unknown` binary (`vendor/wasm/abot_wasm_bg.wasm`, 228 KB) + JS glue (`13 KB`) |
 | Cryptography | chacha20poly1305 + pbkdf2 + sha2 | ^0.10 / ^0.12 (hmac) / ^0.10 | Zero-knowledge client-side chat vault encryption (60k iterations PBKDF2-HMAC-SHA256, 256-bit ChaCha20-Poly1305 AEAD) |
 | Compression | flate2 | ^1.0 | Deflate streaming compression for compact `.abot-vault` chat backups |
-| Fonts | Self-hosted woff2 | 7 files in `dist/fonts/` (3 precached) | Plus Jakarta Sans / Cabinet Grotesk / JetBrains Mono / Source Serif 4 |
-| PWA | Hand-written service worker + manifest | `abot-cache-v91`, 28 precached assets | Installable, offline shell + Wasm cache |
+| Fonts | Self-hosted woff2 | 7 files in `dist/fonts/` (all 7 precached) | Plus Jakarta Sans / Cabinet Grotesk / JetBrains Mono / Source Serif 4 |
+| PWA | Hand-written service worker + manifest | `abot-cache-v98`, 32 precached assets | Installable, offline shell + Wasm + fonts cache |
 | Screenshots | 5 PNG product captures + 3 WebP auth captures in `docs/screenshots/` (1.1 MB total) | README hero section |
 | Versioning | `tools/sync-version.js` + `.githooks/` | one version per request batch, `.10` rollover | Writes `APP_VERSION` + `package.json` version, verifies the commit subject |
 | Testing | jsdom + Cargo | `^30.0.1` / Rust std | interaction / cycle / smoke / security JS suites + Cargo Rust unit tests |
@@ -136,17 +136,17 @@
 1. **31 configured live models** (`js/config.js MODEL_CONFIG`): 5 Gemini direct (3.8 Flash, 3.6 Flash, 4 Hydrogen, 2.5 Flash, 3.5 Flash Lite), 3 Groq (GPT-OSS 120B — default, GPT-OSS 20B, Qwen 3.8 27B), 13 NVIDIA NIM (`nemotron-3.5-super-vl`, `nemotron-3-ultra-550b`, `nemotron-3.5-lightning`, `nemotron-3.5-bolt`, `nemotron-3-nano-omni`, `kimi-k3.1-pro`, `glm-5.3-flash`, `qwen4-35b-a3b`, `inkling-2-small`, `step-5-preview`, `minimax-m3.1-flash`, `laguna-xs-2.1`, `gemma-3-12b`), and 9 OpenRouter `:free` models + `openrouter/free` auto-failover router (`glm-5.3:free`, `flint-v1.1:free`, `gemma-4-*`, `nemotron-*`, `lfm-3-1.7b`).
 2. **SSE streaming + Thinking accordions** — unified multi-provider streaming across all 4 providers (including streamed Gemini SSE), 100 ms throttled rendering, collapsible `<details class="thinking-block">` reasoning trace viewer (`"Thinking…"` → `"Thought for Xs"`), stop-generation via `AbortController`, clean stream abort on chat switch, live follow-scroll + jump-to-latest pill, error cards with one-click retry.
 3. **Web Search grounding + Sources** — Gemini native `google_search`, paid OpenRouter `:online` citations, and free server-side search grounding (`TAVILY_API_KEY` or DuckDuckGo Instant + Wikipedia JSON) surfaced in collapsible `<details class="sources-block">` citations.
-4. **Markdown + code** — Rust Wasm markdown/sanitizer (`renderMarkdownDual`) with vendored `marked` fallback + lazy `highlight.js` (`atom-one-dark`).
-5. **Chat management** — new / inline-rename / delete-with-confirm, sidebar + header search with jump-and-highlight, draft leave-guard.
-6. **Timestamps + message search** — per-message timestamp toggle, per-chat search with jump-and-highlight.
-7. **Export/import & Encrypted Vault** — JSON, Markdown, and zero-knowledge ChaCha20 `.abot-vault` encrypted export from chat `⋮` menu and `Ctrl+K` palette; smart import auto-detects and decrypts `.abot-vault-v1` payloads.
-8. **TTS** — per-message speak/stop + auto-read toggle (`abot-auto-tts`), `stripForSpeech` cleanup.
-9. **Prompt library** — 13 presets in two groups per chat. **Assistant (11):** Standard, Code Helper, Creative Writer, Email Assistant, Technical Writer, ELI5, Brainstorm Partner, Code Reviewer, Debugger, SQL Helper, Explain Code. **Fun (2):** Sarcastic Pirate, Game Master.
+4. **Markdown + code** — Rust Wasm markdown/sanitizer (`renderMarkdownDual`) with vendored `marked` fallback, lazy `highlight.js` (theme-aware light warm plate + dark `atom-one-dark`), line-wrap toggle, and sandboxed static HTML/SVG preview (`<iframe sandbox="">`).
+5. **Chat management** — new / pin / date-grouped sidebar (`Pinned`, `Today`, `Yesterday`, `Last 7 days`, `Older`), inline rename, fork/branch from any AI reply, delete-with-confirm, per-chat draft persistence, message search across body/thinking/sources with safe match highlighting and field badges, draft leave-guard.
+6. **Timestamps + composer meta** — per-message timestamp toggle, context-window and character-cap indicator below the composer, clean `@media print` layout.
+7. **Export/import & Encrypted Vault** — JSON, Markdown (with collapsible thought process and numbered sources), and zero-knowledge ChaCha20 `.abot-vault` single-chat or all-chats bundle export via an in-app passphrase modal (confirm + strength hint) from the chat `⋮` menu, account menu, and `Ctrl+K` palette; smart import auto-detects and decrypts single-chat and bundle vault payloads.
+8. **TTS** — per-message speak/stop (strips inline thought tags) + auto-read toggle (`abot-auto-tts`), `stripForSpeech` cleanup.
+9. **Prompt library** — 15 presets in three groups per chat. **Core (4):** ABot Default, Concise Direct, Deep Analyst, ELI5 Explainer. **Build & Work (6):** Code Architect, Code Reviewer, Debugger, SQL & Data, Technical Writer, Email Polisher. **Creative (5):** Creative Writer, Brainstorm Partner, Socratic Tutor, Sarcastic Pirate, Game Master.
 10. **Auth trio** — email/password (signup, login, forgot-password, verification gate blocking unverified password accounts with 403), Google sign-in, anonymous guest (5-message limit + upgrade modal, IP-scoped server rate limiting, `linkGuestToGoogle` merge path).
-11. **Command palette + shortcuts** — `Ctrl+K` palette, `Alt+N` new chat, `Alt+/` search focus, Enter/Shift+Enter send, Esc handling, model-panel typeahead.
+11. **Command palette, model picker & shortcuts** — `Ctrl+K` palette (all chats, pinned first, vault backup, shortcuts, diagnostics), searchable model picker with pinned Favorites and capability badges, `Alt+N` new chat, `Alt+/` search focus, `?` shortcuts cheatsheet modal, Enter/Shift+Enter send, Esc handling, model-panel typeahead.
 12. **Design system — oxblood & bone**: light canvas `#f7f6f3`, ink `#16130f`, oxblood accent `#7d1f3d` (9.1:1), danger orange-red `#c2410c`; dark canvas `#141210`, rose accent `#e08a9e` (7.4:1). Serif display + sans body, provider identity colours, and a four-hue "provider seam" on the auth page.
 13. **Auth page as a product demo** — three-model rotating reply thread over four real developer prompts with responsive mobile layout.
-14. **PWA** — `manifest` (standalone, `#141210`), service worker `abot-cache-v91` precaching 28 assets (same-origin GET only, skips `/api/`), safe-area insets, mobile keyboard dock.
+14. **PWA** — `manifest` (standalone, `#141210`), service worker `abot-cache-v98` precaching 32 assets including all 7 self-hosted fonts (same-origin GET only, skips `/api/`), safe-area insets, mobile keyboard dock, diagnostics & offline cache reset modal.
 15. **Chrome details** — toast stack with swipe-dismiss, skeleton shimmer, tooltips, dark/light pre-paint theme guard + View-Transition crossfade, optional 10 ms mobile haptic tick.
 16. **Security & Paid-Key Mode** — strict CSP, security headers, Firebase JWT + email gate, `MAX_OUTPUT_TOKENS` ceiling, optional `PAID_MODE=true` strict `ALLOWED_MODEL_IDS` allowlist + guest caps, optional Upstash Redis distributed rate limiting.
 
@@ -171,8 +171,8 @@
 - **293** git-tracked files (0 in `node_modules`).
 - **2 Rust crates** (`crates/abot_core`, `crates/abot_wasm`) compiled to `vendor/wasm/abot_wasm_bg.wasm` (228 KB) + `abot_wasm.js` (13 KB) with 10 passing Cargo unit tests.
 - **14** `js/` ES modules (`app.js`, `auth-preview.js`, `auth.js`, `chat.js`, `config.js`, `dom.js`, `dotloader.js`, `haptics.js`, `palette.js`, `sparkles.js`, `state.js`, `ui.js`, `utils.js`, `wasm-engine.js`) + `server.js`, `api/chat.js`, `lib/chat-security.js`, `lib/chat-providers.js`.
-- **31 configured models** across **4 provider APIs**; **13** prompt presets (11 assistant + 2 fun); **49** bug-registry ids.
-- **4 test suites** in `bun run test` + **10** Cargo unit tests (`bun run test:rust`); **28** service-worker precached assets; **7** self-hosted font files; **8** committed screenshots.
+- **31 configured models** across **4 provider APIs**; **15** prompt presets (4 core + 6 build & work + 5 creative); **49** bug-registry ids.
+- **4 test suites** in `bun run test` + **10** Cargo unit tests (`bun run test:rust`); **32** service-worker precached assets; **7** self-hosted font files (all precached); **8** committed screenshots.
 - **60 s** serverless max duration with **55 s** upstream abort; **30 req/15 min** per-identity chat limit + **100 req/15 min** per-IP general limit.
 - **10 security issues (S1–S10)** remediated in Phase 1 (2026-08-27); favicon 380 KB → 1.2 KB in Phase 4.
 
@@ -223,7 +223,7 @@ ABot implements a **high-performance client-side Rust and WebAssembly dual-engin
 - Built a multi-model AI chat hub (vanilla ES modules, Tailwind, no framework) routing **31 models** across Google Gemini, Groq, NVIDIA NIM and OpenRouter free tier with SSE streaming and 100 ms throttled rendering.
 - Engineered a client-side **Rust WebAssembly (WASM)** dual-engine subsystem (`crates/abot_core`, `crates/abot_wasm`) compiling to `wasm32-unknown-unknown` via `wasm-bindgen`, delivering microsecond streaming markdown parsing, offline BM25/fuzzy chat search, and zero-knowledge client-side vault encryption (ChaCha20-Poly1305 + PBKDF2) with 100% fallback parity.
 - Designed a hardened proxy (`api/chat.js` + `server.js` sharing `lib/chat-security.js`) with Firebase JWT verification, an email-verified gate, per-uid/hashed-IP rate limits, 40/8k/200k caps, a 55 s abort and generic error envelopes — provider keys never reach the browser.
-- Implemented chat depth (Firestore per-user CRUD, search, TTS, JSON/Markdown/Encrypted Vault export/import, 13-preset prompt library, `Ctrl+K` palette, 5-message guest mode, collapsible Thinking & Web Search drawers) inside an installable dark/light PWA.
+- Implemented chat depth (Firestore per-user CRUD, pin + date-grouped sidebar, reply branching, per-chat drafts, search across body/thinking/sources, TTS, JSON/Markdown/Encrypted Vault single & bundle export/import, 15-preset prompt library, `Ctrl+K` palette, 5-message guest mode, collapsible Thinking & Web Search drawers) inside an installable dark/light PWA.
 - Built a warm oxblood-and-bone design system (tokenised light/dark palettes, serif-display pairing, provider identity colours) and a self-demoing auth page whose three-model reply thread rotates through real developer questions.
 - Closed 10 security findings (open static root, missing limiter, CORS combo, query-token auth, URL key, token-burn caps, error leakage, client-only guest cap, hung lambdas, inline CSP) with an allowlist static server, header-only auth and a strict CSP.
 - Verified with 4 Node suites (security contract, jsdom smoke, full-shell interaction, cycle regressions) plus ESLint, acorn syntax checking, `tsc` check-only types, Playwright E2E and browser UI audits; `index.html` was de-monolithised from 2,555 inline lines into 13 ES modules, verified at 56/57 token parity.

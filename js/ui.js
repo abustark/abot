@@ -206,6 +206,162 @@ const showGuestLimitModal = () => {
 };
 export { closeGuestLimitModal, showGuestLimitModal };
 
+export const CONTEXT_WINDOW_MESSAGES = 10;
+export const COMPOSER_MAX_CHARS = 8000;
+
+export const updateComposerMeta = () => {
+    if (!dom.composerMeta) return;
+    const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+    const totalMsgs = (chat?.messages || []).filter((m) => m.role === 'user' || m.role === 'assistant').length;
+    const len = (dom.messageInput?.value || '').length;
+    const showCtx = totalMsgs > CONTEXT_WINDOW_MESSAGES;
+    const showLen = len >= 1000;
+
+    if (dom.contextWindowHint) {
+        dom.contextWindowHint.textContent = showCtx
+            ? `Context: last ${CONTEXT_WINDOW_MESSAGES} of ${totalMsgs} messages`
+            : '';
+    }
+    if (dom.composerCharCount) {
+        dom.composerCharCount.textContent = showLen
+            ? `${len.toLocaleString()} / ${COMPOSER_MAX_CHARS.toLocaleString()}`
+            : '';
+        dom.composerCharCount.classList.toggle('composer-char-warn', len >= COMPOSER_MAX_CHARS - 400);
+    }
+    dom.composerMeta.classList.toggle('hidden', !showCtx && !showLen);
+};
+
+// --- In-app encrypted Vault passphrase dialog (never plaintext window.prompt) ---
+let vaultResolver = null;
+let vaultMode = 'export';
+
+const evaluatePassphraseStrength = (pw) => {
+    if (!pw) return '';
+    let score = 0;
+    if (pw.length >= 8) score += 1;
+    if (pw.length >= 12) score += 1;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 1;
+    if (/\d/.test(pw)) score += 1;
+    if (/[^a-zA-Z0-9]/.test(pw)) score += 1;
+    if (score <= 1) return 'Strength: weak (use 12+ characters with numbers or symbols)';
+    if (score <= 3) return 'Strength: fair';
+    return 'Strength: strong';
+};
+
+export const closeVaultModal = (result = null) => {
+    if (!dom.vaultModal) return;
+    dom.vaultModal.classList.add('hidden');
+    if (dom.vaultPassphraseInput) {
+        dom.vaultPassphraseInput.value = '';
+        dom.vaultPassphraseInput.type = 'password';
+    }
+    if (dom.vaultConfirmInput) dom.vaultConfirmInput.value = '';
+    if (dom.vaultErrorMsg) dom.vaultErrorMsg.textContent = '';
+    if (dom.vaultStrengthHint) dom.vaultStrengthHint.textContent = '';
+    if (vaultResolver) {
+        const resolve = vaultResolver;
+        vaultResolver = null;
+        resolve(result);
+    }
+};
+
+export const requestVaultPassphrase = ({
+    mode = 'export',
+    title = mode === 'decrypt' ? 'Decrypt Vault' : 'Encrypt Vault',
+    description = mode === 'decrypt'
+        ? 'Enter the passphrase used to lock this vault backup.'
+        : 'Choose a passphrase to encrypt this backup. It is never sent to any server.',
+    submitLabel = mode === 'decrypt' ? 'Decrypt & Import' : 'Encrypt & Download',
+} = {}) => {
+    if (!dom.vaultModal || !dom.vaultPassphraseInput) {
+        return Promise.resolve(null);
+    }
+    if (vaultResolver) closeVaultModal(null);
+    vaultMode = mode;
+    if (dom.vaultModalTitle) dom.vaultModalTitle.textContent = title;
+    if (dom.vaultModalDesc) dom.vaultModalDesc.textContent = description;
+    if (dom.vaultSubmitBtn) dom.vaultSubmitBtn.textContent = submitLabel;
+    if (dom.vaultConfirmWrap) dom.vaultConfirmWrap.classList.toggle('hidden', mode !== 'export');
+    if (dom.vaultErrorMsg) dom.vaultErrorMsg.textContent = '';
+    if (dom.vaultStrengthHint) dom.vaultStrengthHint.textContent = mode === 'export' ? 'Minimum 6 characters recommended.' : '';
+    dom.vaultPassphraseInput.value = '';
+    if (dom.vaultConfirmInput) dom.vaultConfirmInput.value = '';
+    dom.vaultModal.classList.remove('hidden');
+    setTimeout(() => dom.vaultPassphraseInput?.focus(), 10);
+    return new Promise((resolve) => {
+        vaultResolver = resolve;
+    });
+};
+
+export const initVaultModal = () => {
+    if (!dom.vaultModal || !dom.vaultForm) return;
+    dom.vaultPassphraseInput?.addEventListener('input', () => {
+        if (dom.vaultErrorMsg) dom.vaultErrorMsg.textContent = '';
+        if (dom.vaultStrengthHint && vaultMode === 'export') {
+            dom.vaultStrengthHint.textContent = evaluatePassphraseStrength(dom.vaultPassphraseInput.value);
+        }
+    });
+    dom.vaultConfirmInput?.addEventListener('input', () => {
+        if (dom.vaultErrorMsg) dom.vaultErrorMsg.textContent = '';
+    });
+    dom.vaultCancelBtn?.addEventListener('click', () => closeVaultModal(null));
+    dom.vaultOverlay?.addEventListener('click', () => closeVaultModal(null));
+    dom.vaultForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pw = dom.vaultPassphraseInput?.value || '';
+        if (!pw.trim()) {
+            if (dom.vaultErrorMsg) dom.vaultErrorMsg.textContent = 'Passphrase cannot be empty.';
+            dom.vaultPassphraseInput?.focus();
+            return;
+        }
+        if (vaultMode === 'export') {
+            if (pw.length < 6) {
+                if (dom.vaultErrorMsg) dom.vaultErrorMsg.textContent = 'Use at least 6 characters for encryption.';
+                dom.vaultPassphraseInput?.focus();
+                return;
+            }
+            const confirmPw = dom.vaultConfirmInput?.value || '';
+            if (pw !== confirmPw) {
+                if (dom.vaultErrorMsg) dom.vaultErrorMsg.textContent = 'Passphrases do not match.';
+                dom.vaultConfirmInput?.focus();
+                return;
+            }
+        }
+        closeVaultModal(pw);
+    });
+};
+
+export const openShortcutsModal = () => {
+    dom.shortcutsModal?.classList.remove('hidden');
+    setTimeout(() => dom.shortcutsCloseBtn?.focus(), 10);
+};
+export const closeShortcutsModal = () => {
+    dom.shortcutsModal?.classList.add('hidden');
+};
+
+export const openDiagModal = (rows = []) => {
+    if (dom.diagStats) {
+        dom.diagStats.innerHTML = '';
+        rows.forEach(([label, value]) => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-3 py-1 border-b border-hairline/40 last:border-b-0';
+            const dt = document.createElement('dt');
+            dt.className = 'text-muted';
+            dt.textContent = label;
+            const dd = document.createElement('dd');
+            dd.className = 'font-medium text-ink text-right tabular-nums truncate';
+            dd.textContent = String(value);
+            row.append(dt, dd);
+            dom.diagStats.appendChild(row);
+        });
+    }
+    dom.diagModal?.classList.remove('hidden');
+    setTimeout(() => dom.diagDoneBtn?.focus(), 10);
+};
+export const closeDiagModal = () => {
+    dom.diagModal?.classList.add('hidden');
+};
+
 // --- Auth screen backdrop -----------------------------------------------
 // v1.0.7: this used to lazy-load three.js + vanta.net from two CDNs and render
 // a `VANTA.NET` canvas behind the sign-in card. That meant every signed-out

@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.0.10`** (current head is `3.0.9`)
+> - **`main` → `3.1.0`** (current head is `3.0.10`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,22 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.0.10 - Bugfixes, UI upgrades, vault modal & header parity
+- **Date**: 2026-12-19
+- **Why**: ship the full non-API-cost frontend/UX upgrade list, fix GPT-OSS refusing to answer with attached web results, align backend security headers, and polish typography/contrast/drawer styling.
+- **Bug Fixes & Stability (`js/auth.js`, `js/app.js`, `js/chat.js`)**:
+  - Fixed `Math.max(...chatIds.map(Number))` `NaN` selection in `enterApp()` and `handleDeleteConfirm()`, removed duplicate model-panel `Tab` trap, synced `theme-color`/`scrollPadding`/`__abotFollowBottom`/`__abotUnlockScroll`/`TOOLTIP_DELAY_MS`, fixed `.copy-message-btn` & `attachEndActionRow()` to read `.content-span` only, fixed unique `bot-msg-*` IDs, `speak-btn` active state + inline thought-tag stripping, in-place `renameChat()`, code-block `Copy` `.catch()`, auto-title `slice(0, 2)` + HTTP/stream-buffered SSE decode, and `userToggledSources` unused-var warning.
+- **GPT-OSS Web Search Grounding (`lib/chat-providers.js`, `tests/chat-security.test.js`)**:
+  - Rewrote `injectWebContextIntoMessages()` to explicitly override "no internet / knowledge cutoff" refusals in `system` and place `<web_search_results>` once immediately before the cloned latest `user` message (zero extra tokens, zero history mutation), plus unit assertions.
+- **UI, Search, Modals & Code Blocks (`src/input.css`, `dist/output.css`, `index.html`, `js/dom.js`, `js/ui.js`, `js/app.js`, `js/chat.js`, `js/palette.js`, `js/wasm-engine.js`, `service-worker.js`)**:
+  - Added warm light-mode `.hljs*` syntax colors, dark-mode comment contrast bump (`#918a80`), `--font-mono` fix in `.thinking-body code`, `.sources-block` teal card styling, micro-label & monogram legibility bumps, `.code-action-btn` focus/hover + touch-target polish, Wrap toggle, and strictly sandboxed static HTML/SVG `<iframe sandbox="">` preview.
+  - Added `#composerMeta` (shared `CONTEXT_WINDOW_MESSAGES = 10` constant + 8,000-char counter), distinct model monograms, domain badges, live elapsed ticker, `#chatList` fade + pinned/date groups, per-chat drafts (`abot-drafts-v1`), reply fork/branch, Markdown export with thoughts & sources, searchable model picker with pinned favorites & capability badges, `Ctrl+K` upgrades, `@media print` layout, in-app Vault passphrase modal (single + all-chats bundle), `?` Shortcuts modal, Diagnostics & about modal, and precached all 7 self-hosted fonts (`abot-cache-v98`, 32 assets, `?v=p69`/`?v=p65`).
+  - Extended `searchChatsDual()` JS fallback to index `thinking` and `sources` with safe `<mark>` highlights and field labels.
+- **Security Header Parity (`server.js`, `vercel.json`)**:
+  - Aligned both backends to `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS `max-age=31536000; includeSubDomains`, CSP `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, and `/api` `Cache-Control: no-store`.
+- **Docs & Tests (`docs/PROJECT-INFO.md`, `tools/interaction-test.js`)**:
+  - Synced current facts (`abot-cache-v98`, 32 assets, 7 precached fonts, 15 presets) and updated/expanded `interaction-test.js` assertions for all new controls and regressions.
 
 ### 3.0.9 - Live web-search/URL browsing status drawer & telemetry
 - **Date**: 2026-12-18
