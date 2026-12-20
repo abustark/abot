@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.5`** (current head is `3.1.4`)
+> - **`main` → `3.1.6`** (current head is `3.1.5`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,16 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.5 - Sticky web search, collapsible search bar, below-reply favicon sources & mobile Settings fix
+- **Date**: 2026-12-20
+- **Why**: owner screenshot review — (a) `Keyboard shortcuts` still appeared on mobile inside `#settingsModal` because unlayered `.menu-row { display: flex }` beat Tailwind's `hidden`; (b) Web Search automatically turned itself off after each send instead of staying sticky like Think; (c) `.sources-summary` squeezed `Searched · 6 sources · 4s` vertically beside 3 domain pills; (d) sources should appear below the reply with real site logos (Gemini/ChatGPT/Grok style).
+- **Fixes (`js/chat.js`, `src/input.css`, `dist/output.css`, `server.js`, `vercel.json`, `tools/interaction-test.js`)**:
+  - Added `.menu-row.hidden { display: none; }` and `@media (min-width: 768px) { .menu-row.md\:flex { display: flex; } }` so `#shortcutsBtn` hides on mobile and `#hapticsToggle` hides on fine-pointer desktops.
+  - Removed the per-send `state.webSearchEnabled = false` reset so both Web Search and Think stay sticky until toggled off.
+  - Kept `<details class="sources-block">` strictly single-line (`flex`, `white-space: nowrap`, ellipsis) above the reply with query telemetry only, and added `<details class="sources-footer">` below the reply showing overlapping real site favicons (`google.com/s2/favicons` with CSP-safe `<img>` error fallback to initial letters) + `Sources · N` expanding to clickable source pills with icons.
+  - Allowed `https://www.google.com` in `img-src` CSP in both `server.js` and `vercel.json` so site logos load.
+  - Updated `tools/interaction-test.js` assertions for sticky Web Search and below-reply favicon sources.
 
 ### 3.1.4 - Bigger sidebar Prompts button & floating Settings card
 - **Date**: 2026-12-20

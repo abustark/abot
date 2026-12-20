@@ -1682,6 +1682,10 @@ mark {
     text-align: left;
     transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
+.menu-row.hidden { display: none; }
+@media (min-width: 768px) {
+    .menu-row.md\:flex { display: flex; }
+}
 @media (hover: hover) and (pointer: fine) {
     .menu-row:hover { background-color: rgb(var(--c-card)); color: rgb(var(--c-ink)); }
 }
@@ -2260,8 +2264,7 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
 .dark .thinking-block {
     background-color: rgb(var(--c-card) / 0.58);
 }
-.thinking-summary,
-.sources-summary {
+.thinking-summary {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
@@ -2272,6 +2275,28 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     font-weight: 500;
     color: rgb(var(--c-muted));
     transition: color 150ms var(--ease-out);
+}
+.sources-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    min-width: 0;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    font-size: 12px;
+    font-weight: 500;
+    color: rgb(var(--c-muted));
+    white-space: nowrap;
+    overflow: hidden;
+    transition: color 150ms var(--ease-out);
+}
+.sources-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 .thinking-summary::-webkit-details-marker,
 .sources-summary::-webkit-details-marker { display: none; }
@@ -2480,6 +2505,103 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     background-color: rgb(var(--c-card));
 }
 
+/* Below-reply Sources footer (Gemini / ChatGPT / Grok style with site favicons) */
+.sources-footer {
+    margin-top: 0.85rem;
+}
+.sources-footer-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.7rem 0.35rem 0.45rem;
+    border-radius: 9999px;
+    border: 1px solid rgb(var(--c-hairline));
+    background-color: rgb(var(--c-surface) / 0.72);
+    color: rgb(var(--c-body));
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.dark .sources-footer-summary {
+    background-color: rgb(var(--c-card) / 0.75);
+}
+.sources-footer-summary::-webkit-details-marker { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    .sources-footer-summary:hover {
+        border-color: rgb(var(--c-teal) / 0.55);
+        color: rgb(var(--c-ink));
+    }
+}
+.sources-footer[open] .sources-chevron {
+    transform: rotate(90deg);
+}
+.source-logo-stack {
+    display: inline-flex;
+    align-items: center;
+}
+.source-logo-circle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1.5px solid rgb(var(--c-canvas));
+    background-color: rgb(var(--c-raised));
+    color: rgb(var(--c-muted));
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+}
+.source-logo-stack .source-logo-circle + .source-logo-circle {
+    margin-left: -6px;
+}
+.source-logo-inline {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background-color: rgb(var(--c-raised));
+    border: 1px solid rgb(var(--c-hairline));
+    color: rgb(var(--c-muted));
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+}
+.source-favicon-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+}
+.source-favicon {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: rgb(var(--c-raised));
+}
+.sources-footer-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.55rem;
+}
+
 /* Soft edge fade on sidebar chat list so rows glide behind header/account row */
 #chatList {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgb(0 0 0) 14px, rgb(0 0 0) calc(100% - 14px), transparent 100%);
@@ -2584,5 +2706,6 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     .prose { max-width: 100% !important; color: #111 !important; }
     .user-bubble { background: #f2f2f2 !important; color: #111 !important; box-shadow: none !important; border: 1px solid #ddd !important; }
     details.thinking-block,
-    details.sources-block { border: 1px solid #ddd; border-radius: 8px; padding: 0.4rem 0.6rem; }
+    details.sources-block,
+    details.sources-footer { border: 1px solid #ddd; border-radius: 8px; padding: 0.4rem 0.6rem; }
 }

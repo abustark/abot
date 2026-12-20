@@ -961,11 +961,12 @@ function stubChain(label) {
             thinkEl.open = true;
             check('thinking block expands on toggle', thinkEl.open === true);
         }
-        check('collapsible sources block renders with link, summary, and query tag',
+        check('collapsible sources block renders with summary and query tag above, and logo source links below',
             !!srcEl
             && srcEl.querySelector('.sources-label')?.textContent.includes('Searched · 1 source')
             && srcEl.querySelector('.search-query-pill')?.textContent.includes('latest docs guide')
-            && srcEl.querySelector('.source-pill')?.getAttribute('href') === 'https://example.com/guide');
+            && streamed?.querySelector('.sources-footer .source-pill')?.getAttribute('href') === 'https://example.com/guide'
+            && streamed?.querySelector('.sources-footer .source-favicon')?.getAttribute('src')?.includes('example.com'));
 
         // Web Search toggle active on send shows live Searching status cleanly even if 0 sources return
         state.webSearchEnabled = true;
@@ -985,10 +986,11 @@ function stubChain(label) {
         await chatMod.sendMessage();
         await sleep(80);
         const zeroSrcMsg = aiContainers().pop();
-        check('web search with 0 results still surfaces searched status drawer and resets webSearch toggle',
-            !state.webSearchEnabled
+        check('web search with 0 results still surfaces searched status drawer and keeps webSearch toggle sticky ON',
+            state.webSearchEnabled === true
             && zeroSrcMsg?.querySelector('.sources-label')?.textContent.includes('0 results')
             && zeroSrcMsg?.querySelector('.search-query-pill')?.textContent.includes('live zero check'));
+        state.webSearchEnabled = false;
 
         // Unmatched </think> (prefilled Qwen template) must move prior text into thinking drawer
         const unmatchedFetch = async () => {

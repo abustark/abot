@@ -70,7 +70,7 @@ app.use(helmet({
                 "https://accounts.google.com"
             ],
             fontSrc: ["'self'"],
-            imgSrc: ["'self'", "data:", "https://i.pravatar.cc", "https://*.googleusercontent.com"],
+            imgSrc: ["'self'", "data:", "https://i.pravatar.cc", "https://*.googleusercontent.com", "https://www.google.com"],
             connectSrc: [
                 "'self'",
                 "https://generativelanguage.googleapis.com",

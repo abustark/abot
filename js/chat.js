@@ -1202,26 +1202,39 @@ const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, ela
     return `<details class="thinking-block"${open ? ' open' : ''}><summary class="thinking-summary">${CHEVRON_SVG}${pulse}<span class="thinking-label">${escapeHtmlStr(label)}</span></summary><div class="thinking-body">${bodyHtml}</div></details>`;
 };
 
+const faviconUrlForHost = (host) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
+
+const renderSourceLogo = (host, variant = 'circle') => {
+    const initial = escapeHtmlStr((host || '?').replace(/^www\./, '').charAt(0).toUpperCase() || '?');
+    const cls = variant === 'inline' ? 'source-logo-inline' : 'source-logo-circle';
+    return `<span class="${cls}" aria-hidden="true"><span class="source-favicon-fallback">${initial}</span><img class="source-favicon" src="${escapeHtmlStr(faviconUrlForHost(host))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+};
+
+const collectUniqueSources = (sources = []) => {
+    const clean = [];
+    const hosts = [];
+    const seenHosts = new Set();
+    if (!Array.isArray(sources)) return { clean, hosts };
+    for (const s of sources) {
+        const u = safeSourceUrl(s?.url);
+        if (!u) continue;
+        const host = u.hostname.replace(/^www\./, '');
+        clean.push({ title: s.title || host, url: u.href, host });
+        if (!seenHosts.has(host) && hosts.length < 4) {
+            seenHosts.add(host);
+            hosts.push(host);
+        }
+    }
+    return { clean, hosts };
+};
+
 const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrls = false, queries = [], durationSec = null, elapsedSec = null, open = false } = {}) => {
     const cleanQueries = Array.isArray(queries) ? queries.map((q) => String(q || '').trim()).filter(Boolean) : [];
-    const safeHosts = [];
-    const seenHosts = new Set();
-    const pills = Array.isArray(sources)
-        ? sources.map((s) => {
-            const u = safeSourceUrl(s.url);
-            if (!u) return '';
-            const host = u.hostname.replace(/^www\./, '');
-            if (!seenHosts.has(host) && safeHosts.length < 3) {
-                seenHosts.add(host);
-                safeHosts.push(host);
-            }
-            return `<a class="source-pill" href="${escapeHtmlStr(u.href)}" target="_blank" rel="noopener noreferrer"><span class="source-pill-title">${escapeHtmlStr(s.title || host)}</span><span class="source-pill-host">${escapeHtmlStr(host)}</span></a>`;
-        }).filter(Boolean).join('')
-        : '';
+    const { clean } = collectUniqueSources(sources);
 
-    if (!live && !searched && !pills && !cleanQueries.length) return '';
+    if (!live && !searched && !clean.length && !cleanQueries.length) return '';
 
-    const sourceCount = pills ? sources.filter((s) => !!safeSourceUrl(s.url)).length : 0;
+    const sourceCount = clean.length;
     const liveSuffix = Number.isFinite(elapsedSec) && elapsedSec > 0 ? ` (${elapsedSec}s)` : '';
     const durSuffix = Number.isFinite(durationSec) && durationSec > 0 ? ` · ${durationSec}s` : '';
     const label = live
@@ -1230,18 +1243,29 @@ const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrl
             ? `Searched · ${sourceCount} source${sourceCount === 1 ? '' : 's'}${durSuffix}`
             : `Searched web${durSuffix} · 0 results`);
     const pulse = live ? '<span class="thinking-pulse" aria-hidden="true"></span>' : '';
-    const domainStack = !live && safeHosts.length
-        ? `<span class="source-domain-stack" aria-hidden="true">${safeHosts.map((h) => `<span class="source-domain-badge">${escapeHtmlStr(h)}</span>`).join('')}</span>`
-        : '';
     const queriesHtml = cleanQueries.length
         ? `<div class="search-query-row"><span>Query:</span>${cleanQueries.map((q) => `<span class="search-query-pill">${escapeHtmlStr(q)}</span>`).join('')}</div>`
         : '';
-    const emptyBodyHtml = !pills && !cleanQueries.length
-        ? `<div class="search-query-row"><span>${live ? 'Fetching live web results…' : 'No external web snippets returned for this prompt.'}</span></div>`
+    const emptyBodyHtml = !cleanQueries.length
+        ? `<div class="search-query-row"><span>${live ? 'Fetching live web results…' : (sourceCount > 0 ? 'Sources listed below the reply.' : 'No external web snippets returned for this prompt.')}</span></div>`
         : '';
-    const listHtml = pills ? `<div class="sources-list">${pills}</div>` : '';
-    return `<details class="sources-block"${open ? ' open' : ''}><summary class="sources-summary">${SOURCES_CHEVRON_SVG}${pulse}<span class="sources-label">${escapeHtmlStr(label)}</span>${domainStack}</summary><div class="sources-body">${queriesHtml}${listHtml}${emptyBodyHtml}</div></details>`;
+    return `<details class="sources-block"${open ? ' open' : ''}><summary class="sources-summary">${SOURCES_CHEVRON_SVG}${pulse}<span class="sources-label">${escapeHtmlStr(label)}</span></summary><div class="sources-body">${queriesHtml}${emptyBodyHtml}</div></details>`;
 };
+
+const buildSourcesFooterHtml = (sources = [], { open = false } = {}) => {
+    const { clean, hosts } = collectUniqueSources(sources);
+    if (!clean.length) return '';
+    const logoStack = hosts.map((h) => renderSourceLogo(h, 'circle')).join('');
+    const pills = clean.map((s) => `<a class="source-pill" href="${escapeHtmlStr(s.url)}" target="_blank" rel="noopener noreferrer">${renderSourceLogo(s.host, 'inline')}<span class="source-pill-title">${escapeHtmlStr(s.title)}</span><span class="source-pill-host">${escapeHtmlStr(s.host)}</span></a>`).join('');
+    return `<details class="sources-footer"${open ? ' open' : ''}><summary class="sources-footer-summary"><span class="source-logo-stack">${logoStack}</span><span>Sources · ${clean.length}</span>${SOURCES_CHEVRON_SVG}</summary><div class="sources-footer-list">${pills}</div></details>`;
+};
+
+document.addEventListener('error', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && t.classList?.contains('source-favicon')) {
+        t.style.display = 'none';
+    }
+}, true);
 
 let botMsgSeq = 0;
 
@@ -1279,9 +1303,10 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                                 durationSec: message.searchDurationSec,
                                 open: false,
                             });
+                            const sourcesFooterHtml = buildSourcesFooterHtml(message.sources, { open: false });
                             messageContent = message.isError
                                 ? `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
-                                : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}" class="content-span">${renderMarkdownDual(cleanContent)}</span>`;
+                                : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}" class="content-span">${renderMarkdownDual(cleanContent)}</span>${sourcesFooterHtml}`;
         } else {
             messageContent = `<span id="${uniqueId}">${TYPING_INDICATOR_HTML}</span>`;
         }
@@ -1688,16 +1713,12 @@ export const sendMessage = async () => {
         const caps = modelCapabilities(currentChat.model);
         const effectiveWebSearch = caps.alwaysWebSearch || (caps.webSearch && state.webSearchEnabled);
         const effectiveThinking = caps.alwaysThinks || (caps.thinking && state.thinkingEnabled);
-        if (!caps.alwaysWebSearch && state.webSearchEnabled) {
-            state.webSearchEnabled = false;
-            syncComposerChips();
-        }
 
         let isFirstChunk = true;
         const ensureStreamShell = (span) => {
             if (!span) return;
             if (!span.querySelector('.content-span')) {
-                span.innerHTML = `<span class="thinking-slot"></span><span class="sources-slot"></span><span class="content-span">${TYPING_INDICATOR_HTML}</span><span class="blinking-cursor hidden"></span>`;
+                span.innerHTML = `<span class="thinking-slot"></span><span class="sources-slot"></span><span class="content-span">${TYPING_INDICATOR_HTML}</span><span class="blinking-cursor hidden"></span><span class="sources-footer-slot"></span>`;
             }
             isFirstChunk = false;
         };
@@ -2050,7 +2071,7 @@ export const sendMessage = async () => {
         const finalSpan = getLiveBotSpan();
         if (finalSpan) {
             if (!finalSpan.querySelector('.content-span') && (fullThinking || fullReply || didWebSearch || collectedSources.length)) {
-                finalSpan.innerHTML = '<span class="thinking-slot"></span><span class="sources-slot"></span><span class="content-span"></span>';
+                finalSpan.innerHTML = '<span class="thinking-slot"></span><span class="sources-slot"></span><span class="content-span"></span><span class="sources-footer-slot"></span>';
                 isFirstChunk = false;
             }
             const thinkingSlot = finalSpan.querySelector('.thinking-slot');
@@ -2071,6 +2092,10 @@ export const sendMessage = async () => {
                     durationSec: searchDurationSec,
                     open: false,
                 });
+            }
+            const sourcesFooterSlot = finalSpan.querySelector('.sources-footer-slot');
+            if (sourcesFooterSlot && collectedSources.length) {
+                sourcesFooterSlot.innerHTML = buildSourcesFooterHtml(collectedSources, { open: false });
             }
 
             finalSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
@@ -2125,7 +2150,8 @@ export const sendMessage = async () => {
                     durationSec: searchDurationSec,
                     open: false,
                 });
-                abortSpan.innerHTML = `${thHtml}${srcHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>`;
+                const sourcesFooterHtml = buildSourcesFooterHtml(collectedSources, { open: false });
+                abortSpan.innerHTML = `${thHtml}${srcHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>${sourcesFooterHtml}`;
                 abortSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
                     decorateCodeBlock(block);
                     highlightWhenReady(block);
@@ -2374,7 +2400,8 @@ export const renderActiveChat = () => {
                         durationSec: liveStream.searchDurationSec,
                         open: false,
                     });
-                    span.innerHTML = `<span class="thinking-slot">${thHtml}</span><span class="sources-slot">${srcHtml}</span><span class="content-span">${contentHtml}</span><span class="blinking-cursor${liveStream.fullReply ? '' : ' hidden'}"></span>`;
+                    const footerHtml = buildSourcesFooterHtml(liveStream.collectedSources, { open: false });
+                    span.innerHTML = `<span class="thinking-slot">${thHtml}</span><span class="sources-slot">${srcHtml}</span><span class="content-span">${contentHtml}</span><span class="blinking-cursor${liveStream.fullReply ? '' : ' hidden'}"></span><span class="sources-footer-slot">${footerHtml}</span>`;
                 }
             }
         }
