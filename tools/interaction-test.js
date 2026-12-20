@@ -1058,7 +1058,7 @@ function stubChain(label) {
 
         // Google One Tap / Chrome FedCM ID token handling & native FedCM active button in auth.js
         {
-            const { handleCredentialResponse, triggerGoogleFedcmActiveSignIn, buildFedcmCredentialOptions } = await import('file://' + path.join(esmDir, 'auth.js'));
+            const { handleAuthError, handleCredentialResponse, triggerGoogleFedcmActiveSignIn, buildFedcmCredentialOptions } = await import('file://' + path.join(esmDir, 'auth.js'));
             const googleBtn = $('google-signin-btn');
             check('custom Google sign-in button visible directly with no GIS slot wrapper',
                 !!googleBtn && !googleBtn.classList.contains('hidden')
@@ -1144,8 +1144,21 @@ function stubChain(label) {
             gotIdToken = null; gotAccessToken = null;
             await handleCredentialResponse({ credential: 'fedcm-jwt-token' });
             check('One Tap / FedCM credential passes idToken to Firebase', gotIdToken === 'fedcm-jwt-token' && gotAccessToken === null);
+            gotIdToken = null; gotAccessToken = null;
+            await handleCredentialResponse({ credential: JSON.stringify({ id_token: 'fedcm-json-jwt' }) });
+            check('JSON-wrapped FedCM token unwraps id_token before calling Firebase', gotIdToken === 'fedcm-json-jwt' && gotAccessToken === null);
             await handleCredentialResponse({ access_token: 'oauth-access-token' });
             check('OAuth popup passes accessToken to Firebase', gotIdToken === null && gotAccessToken === 'oauth-access-token');
+
+            // Google invalid-credential must never blame Email/Password or mark inputs red
+            const loginEmail = $('login-email');
+            if (loginEmail) loginEmail.classList.remove('input-error');
+            handleAuthError({ code: 'auth/invalid-credential', message: 'test' }, { source: 'google' });
+            const gErrText = $('error-message')?.textContent || '';
+            check('Google auth/invalid-credential shows Google message and leaves email input clean',
+                gErrText.includes('Google sign-in') && !gErrText.toLowerCase().includes('invalid email')
+                && (!loginEmail || !loginEmail.classList.contains('input-error')));
+            $('error-message').textContent = '';
             if (prevProvider === undefined) delete window.firebase.auth.GoogleAuthProvider;
             else window.firebase.auth.GoogleAuthProvider = prevProvider;
             state.auth.signInWithCredential = prevSignIn;

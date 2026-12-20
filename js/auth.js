@@ -91,12 +91,20 @@ export const showVerifyEmailView = (email = '') => {
     setAuthMessage();
 };
 
-export const handleAuthError = (error) => {
-    console.error("Authentication Error:", error?.code);
-    let message = "An unexpected error occurred. Please try again.";
-    switch (error.code) {
+export const handleAuthError = (error, { source = 'email' } = {}) => {
+    const code = error?.code || '';
+    console.error("Authentication Error:", code, error?.message || '');
+    const isGoogle = source === 'google';
+    let message = isGoogle
+        ? "Google sign-in failed. Please try again or use email."
+        : "An unexpected error occurred. Please try again.";
+    switch (code) {
         case 'auth/invalid-credential':
         case 'auth/invalid-login-credentials':
+            message = isGoogle
+                ? "Google sign-in could not verify your account. Please try again or use email."
+                : "Invalid email or password. Please check your credentials and try again.";
+            break;
         case 'auth/wrong-password':
         case 'auth/user-not-found':
             message = "Invalid email or password. Please check your credentials and try again.";
@@ -112,6 +120,7 @@ export const handleAuthError = (error) => {
             break;
     }
     setAuthMessage(message);
+    if (isGoogle) return;
     // v2.0.9 roadmap #3: mark the visible form's inputs invalid; any typing
     // clears the state (delegated listener below).
     const visibleView = ['login-view', 'signup-view', 'forgot-password-view']
@@ -170,7 +179,7 @@ export const linkGuestToGoogle = () => {
             if (error.code === 'auth/credential-already-in-use') {
                 showToast("This Google account is already linked to another user.", "error");
             } else {
-                handleAuthError(error); // Use our existing error handler
+                handleAuthError(error, { source: 'google' }); // Use our existing error handler
             }
         });
 };
@@ -182,19 +191,43 @@ export const linkGuestToGoogle = () => {
 // 1. Define the callback function that Firebase will use after a successful sign-in.
 // Supports both Google One Tap / Chrome FedCM (`response.credential` ID token JWT)
 // and the fallback OAuth Token Client button (`response.access_token`).
+export function extractGoogleIdToken(raw) {
+    if (!raw) return null;
+    if (typeof raw === 'object') {
+        const candidate = raw.id_token || raw.credential || raw.token || null;
+        return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : null;
+    }
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(trimmed);
+            const candidate = parsed?.id_token || parsed?.credential || parsed?.token || null;
+            return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : null;
+        } catch {
+            return null;
+        }
+    }
+    return trimmed;
+}
+
 export async function handleCredentialResponse(response) {
     try {
-        const idToken = response && response.credential ? response.credential : null;
-        const accessToken = response && response.access_token ? response.access_token : null;
+        const idToken = extractGoogleIdToken(response && response.credential);
+        const accessToken = response && typeof response.access_token === 'string' && response.access_token
+            ? response.access_token
+            : null;
         if (!idToken && !accessToken) {
-            console.error('Google credential sign-in received an empty response.');
+            console.error('Google credential sign-in received an empty or unparseable response.');
+            handleAuthError({ code: 'auth/invalid-credential', message: 'Empty or unparseable Google token payload.' }, { source: 'google' });
             return;
         }
         const credential = firebase.auth.GoogleAuthProvider.credential(idToken, accessToken);
         await state.auth.signInWithCredential(credential);
     } catch (error) {
-        console.error("Google credential sign-in error:", error);
-        handleAuthError(error);
+        console.error("Google credential sign-in error:", error?.code, error?.message || '');
+        handleAuthError(error, { source: 'google' });
     }
 }
 

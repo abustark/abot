@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.3`** (current head is `3.1.2`)
+> - **`main` → `3.1.4`** (current head is `3.1.3`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.3 - Unwrap FedCM Google tokens & fix Google auth error message
+- **Date**: 2026-12-20
+- **Why**: clicking Continue with Google showed *"Invalid email or password"* and marked email/password inputs red whenever Firebase returned `auth/invalid-credential`, and `handleCredentialResponse()` didn't unwrap JSON-wrapped `cred.token` payloads from Google's FedCM `/gsi/fedcm/issue` endpoint.
+- **Auth Fixes (`js/auth.js`, `tools/interaction-test.js`)**:
+  - Added `extractGoogleIdToken()` to safely unwrap JSON-stringified or object `{ id_token }` / `{ credential }` / `{ token }` payloads before calling `GoogleAuthProvider.credential()`.
+  - Added `{ source: 'google' }` to `handleAuthError()` (used by `handleCredentialResponse` and `linkGuestToGoogle`) so Google failures show a Google-specific error message, leave email/password inputs clean, and log the exact `error.code` + `error.message` to console.
+  - Added interaction assertions covering JSON-wrapped FedCM tokens and Google `auth/invalid-credential` handling.
 
 ### 3.1.2 - Fix CI dist/output.css CRLF/LF drift permanently
 - **Date**: 2026-12-20
