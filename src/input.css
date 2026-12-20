@@ -556,12 +556,19 @@
 }
 .dark .auth-secondary {
     background:
+        radial-gradient(60% 2px at 50% 0%, rgb(255 255 255 / 0.34) 0%, transparent 100%),
         linear-gradient(180deg,
-            rgb(255 255 255 / 0.08) 0%,
-            rgb(255 255 255 / 0.02) 100%),
-        rgb(var(--c-canvas) / 0.58);
-    border-color: rgb(255 255 255 / 0.12);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+            rgb(255 255 255 / 0.045) 0%,
+            rgb(255 255 255 / 0.008) 38%,
+            rgb(0 0 0 / 0.08) 100%),
+        rgb(var(--c-canvas) / 0.56);
+    -webkit-backdrop-filter: blur(22px) saturate(1.75) brightness(0.92);
+    backdrop-filter: blur(22px) saturate(1.75) brightness(0.92);
+    border-color: rgb(255 255 255 / 0.10);
+    box-shadow:
+        0 0 0 0.5px rgb(0 0 0 / 0.45),
+        inset 0 1px 0 rgb(255 255 255 / 0.20),
+        inset 0 -1px 0 rgb(0 0 0 / 0.35);
 }
 .auth-secondary:hover {
     background: rgb(var(--c-card) / 0.85);
@@ -894,17 +901,21 @@
 .dark .composer-glass,
 .dark .liquid-glass-surface {
     background:
-        linear-gradient(175deg,
-            rgb(255 255 255 / 0.09) 0%,
-            rgb(255 255 255 / 0.025) 45%,
-            rgb(255 255 255 / 0.05) 100%),
-        rgb(var(--c-raised) / 0.64);
-    border-color: rgb(255 255 255 / 0.12);
+        radial-gradient(58% 2px at 50% 0%, rgb(255 255 255 / 0.42) 0%, transparent 100%),
+        linear-gradient(180deg,
+            rgb(255 255 255 / 0.042) 0%,
+            rgb(255 255 255 / 0.008) 28%,
+            rgb(0 0 0 / 0.08) 100%),
+        rgb(var(--c-canvas) / 0.58);
+    -webkit-backdrop-filter: blur(28px) saturate(1.85) contrast(1.06) brightness(0.90);
+    backdrop-filter: blur(28px) saturate(1.85) contrast(1.06) brightness(0.90);
+    border-color: rgb(255 255 255 / 0.09);
     box-shadow:
-        0 0 0 0.5px rgb(0 0 0 / 0.38),
-        0 12px 30px rgb(0 0 0 / 0.36),
-        inset 0 1px 0 rgb(255 255 255 / 0.18),
-        inset 0 -1px 0 rgb(0 0 0 / 0.28);
+        0 0 0 0.5px rgb(0 0 0 / 0.55),
+        0 18px 44px rgb(0 0 0 / 0.52),
+        0 4px 12px rgb(0 0 0 / 0.30),
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        inset 0 -1px 0 rgb(0 0 0 / 0.42);
 }
 /* v2.0.26: stop Chrome's scroll anchoring from fighting the streaming
    auto-follow (it shifts scrollTop during innerHTML updates). */
@@ -936,17 +947,20 @@
 }
 .dark .user-bubble {
     background:
+        radial-gradient(65% 2px at 50% 0%, rgb(255 255 255 / 0.28) 0%, transparent 100%),
         linear-gradient(180deg,
-            rgb(255 255 255 / 0.10) 0%,
-            rgb(255 255 255 / 0.03) 52%,
-            rgb(255 255 255 / 0.06) 100%),
-        rgb(var(--c-coral-soft) / 0.88);
-    border-color: rgb(var(--c-coral) / 0.22);
+            rgb(255 255 255 / 0.045) 0%,
+            rgb(255 255 255 / 0.008) 38%,
+            rgb(0 0 0 / 0.06) 100%),
+        rgb(var(--c-coral-soft) / 0.78);
+    -webkit-backdrop-filter: blur(22px) saturate(1.85) brightness(0.92);
+    backdrop-filter: blur(22px) saturate(1.85) brightness(0.92);
+    border-color: rgb(var(--c-coral) / 0.20);
     box-shadow:
-        0 0 0 0.5px rgb(0 0 0 / 0.35),
-        0 4px 14px rgb(0 0 0 / 0.30),
-        inset 0 1px 0 rgb(255 255 255 / 0.22),
-        inset 0 -1px 0 rgb(0 0 0 / 0.28);
+        0 0 0 0.5px rgb(0 0 0 / 0.45),
+        0 6px 18px rgb(0 0 0 / 0.34),
+        inset 0 1px 0 rgb(255 255 255 / 0.20),
+        inset 0 -1px 0 rgb(0 0 0 / 0.34);
 }
 .chat-bubble .prose p { margin: 0; }
 
@@ -1013,15 +1027,17 @@
 .dark .sidebar {
     background:
         linear-gradient(180deg,
-            rgb(255 255 255 / 0.09) 0%,
-            rgb(255 255 255 / 0.025) 48%,
-            rgb(255 255 255 / 0.05) 100%),
-        rgb(var(--c-surface) / 0.50);
+            rgb(255 255 255 / 0.038) 0%,
+            rgb(255 255 255 / 0.006) 28%,
+            rgb(0 0 0 / 0.10) 100%),
+        rgb(var(--c-canvas) / 0.56);
+    -webkit-backdrop-filter: blur(32px) saturate(1.85) contrast(1.06) brightness(0.88);
+    backdrop-filter: blur(32px) saturate(1.85) contrast(1.06) brightness(0.88);
     box-shadow:
         inset -1px 0 0 rgb(255 255 255 / 0.10),
-        inset 0 1px 0 rgb(255 255 255 / 0.18),
-        inset 0 -1px 0 rgb(0 0 0 / 0.30),
-        0 8px 32px rgb(0 0 0 / 0.34);
+        inset 0 1px 0 rgb(255 255 255 / 0.20),
+        inset 0 -1px 0 rgb(0 0 0 / 0.38),
+        0 12px 36px rgb(0 0 0 / 0.44);
 }
 
 /* Scrim uses --c-shadow (stays dark charcoal/black in dark mode instead of
@@ -1652,18 +1668,21 @@ mark {
 .dark .menu-panel,
 .dark .chat-options-menu {
     background:
+        radial-gradient(58% 2px at 50% 0%, rgb(255 255 255 / 0.40) 0%, transparent 100%),
         linear-gradient(180deg,
-            rgb(255 255 255 / 0.10) 0%,
-            rgb(255 255 255 / 0.03) 45%,
-            rgb(255 255 255 / 0.06) 100%),
-        rgb(var(--c-card) / 0.66);
-    border-color: rgb(255 255 255 / 0.12);
+            rgb(255 255 255 / 0.042) 0%,
+            rgb(255 255 255 / 0.008) 28%,
+            rgb(0 0 0 / 0.08) 100%),
+        rgb(var(--c-canvas) / 0.60);
+    -webkit-backdrop-filter: blur(28px) saturate(1.85) contrast(1.06) brightness(0.90);
+    backdrop-filter: blur(28px) saturate(1.85) contrast(1.06) brightness(0.90);
+    border-color: rgb(255 255 255 / 0.09);
     box-shadow:
-        0 0 0 0.5px rgb(0 0 0 / 0.40),
-        0 12px 32px rgb(0 0 0 / 0.42),
-        0 2px 8px rgb(0 0 0 / 0.24),
-        inset 0 1px 0 rgb(255 255 255 / 0.22),
-        inset 0 -1px 0 rgb(0 0 0 / 0.30);
+        0 0 0 0.5px rgb(0 0 0 / 0.55),
+        0 18px 44px rgb(0 0 0 / 0.52),
+        0 4px 12px rgb(0 0 0 / 0.30),
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        inset 0 -1px 0 rgb(0 0 0 / 0.40);
 }
 @starting-style {
     .menu-panel { opacity: 0; transform: translateY(8px) scale(0.98); }
@@ -2067,18 +2086,21 @@ body.chat-empty #jumpToLatest { display: none; }
 }
 .dark .model-panel {
     background:
+        radial-gradient(58% 2px at 50% 0%, rgb(255 255 255 / 0.40) 0%, transparent 100%),
         linear-gradient(180deg,
-            rgb(255 255 255 / 0.09) 0%,
-            rgb(255 255 255 / 0.03) 45%,
-            rgb(255 255 255 / 0.05) 100%),
-        rgb(var(--c-raised) / 0.66);
-    border-color: rgb(255 255 255 / 0.12);
+            rgb(255 255 255 / 0.042) 0%,
+            rgb(255 255 255 / 0.008) 28%,
+            rgb(0 0 0 / 0.08) 100%),
+        rgb(var(--c-canvas) / 0.60);
+    -webkit-backdrop-filter: blur(28px) saturate(1.85) contrast(1.06) brightness(0.90);
+    backdrop-filter: blur(28px) saturate(1.85) contrast(1.06) brightness(0.90);
+    border-color: rgb(255 255 255 / 0.09);
     box-shadow:
-        0 0 0 0.5px rgb(0 0 0 / 0.40),
-        0 12px 32px rgb(0 0 0 / 0.42),
-        0 2px 8px rgb(0 0 0 / 0.24),
-        inset 0 1px 0 rgb(255 255 255 / 0.20),
-        inset 0 -1px 0 rgb(0 0 0 / 0.30);
+        0 0 0 0.5px rgb(0 0 0 / 0.55),
+        0 18px 44px rgb(0 0 0 / 0.52),
+        0 4px 12px rgb(0 0 0 / 0.30),
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        inset 0 -1px 0 rgb(0 0 0 / 0.40);
 }
 @starting-style {
     .model-panel { opacity: 0; transform: translateY(6px) scale(0.97); }
@@ -2167,11 +2189,21 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     transition: transform 220ms var(--ease-out), opacity 200ms var(--ease-out);
 }
 .dark .abot-toast {
-    background: rgb(var(--c-card) / 0.78);
-    border-color: rgb(255 255 255 / 0.12);
+    background:
+        radial-gradient(58% 2px at 50% 0%, rgb(255 255 255 / 0.36) 0%, transparent 100%),
+        linear-gradient(180deg,
+            rgb(255 255 255 / 0.042) 0%,
+            rgb(255 255 255 / 0.008) 32%,
+            rgb(0 0 0 / 0.08) 100%),
+        rgb(var(--c-canvas) / 0.62);
+    -webkit-backdrop-filter: blur(26px) saturate(1.85) contrast(1.06) brightness(0.90);
+    backdrop-filter: blur(26px) saturate(1.85) contrast(1.06) brightness(0.90);
+    border-color: rgb(255 255 255 / 0.09);
     box-shadow:
-        0 12px 30px rgb(0 0 0 / 0.40),
-        inset 0 1px 0 rgb(255 255 255 / 0.16);
+        0 0 0 0.5px rgb(0 0 0 / 0.50),
+        0 16px 38px rgb(0 0 0 / 0.48),
+        inset 0 1px 0 rgb(255 255 255 / 0.22),
+        inset 0 -1px 0 rgb(0 0 0 / 0.36);
 }
 @starting-style {
     .abot-toast { opacity: 0; transform: translateX(120%); }
@@ -2262,7 +2294,15 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     padding: 0.45rem 0.8rem;
 }
 .dark .thinking-block {
-    background-color: rgb(var(--c-card) / 0.58);
+    background:
+        linear-gradient(180deg,
+            rgb(255 255 255 / 0.032) 0%,
+            rgb(255 255 255 / 0.004) 40%,
+            rgb(0 0 0 / 0.06) 100%),
+        rgb(var(--c-canvas) / 0.56);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7) brightness(0.92);
+    backdrop-filter: blur(22px) saturate(1.7) brightness(0.92);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10);
 }
 .thinking-summary {
     display: inline-flex;
@@ -2403,7 +2443,15 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     padding: 0.45rem 0.8rem;
 }
 .dark .sources-block {
-    background-color: rgb(var(--c-card) / 0.58);
+    background:
+        linear-gradient(180deg,
+            rgb(255 255 255 / 0.032) 0%,
+            rgb(255 255 255 / 0.004) 40%,
+            rgb(0 0 0 / 0.06) 100%),
+        rgb(var(--c-canvas) / 0.56);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7) brightness(0.92);
+    backdrop-filter: blur(22px) saturate(1.7) brightness(0.92);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10);
 }
 .sources-block .thinking-pulse {
     background-color: rgb(var(--c-teal));
@@ -2526,7 +2574,14 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 .dark .sources-footer-summary {
-    background-color: rgb(var(--c-card) / 0.75);
+    background:
+        linear-gradient(180deg,
+            rgb(255 255 255 / 0.04) 0%,
+            rgb(255 255 255 / 0.006) 45%,
+            rgb(0 0 0 / 0.06) 100%),
+        rgb(var(--c-canvas) / 0.58);
+    border-color: rgb(255 255 255 / 0.10);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
 }
 .sources-footer-summary::-webkit-details-marker { display: none; }
 @media (hover: hover) and (pointer: fine) {

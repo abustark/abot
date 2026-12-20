@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.6`** (current head is `3.1.5`)
+> - **`main` → `3.1.7`** (current head is `3.1.6`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.6 - Smoked Obsidian dark-mode glass across all surfaces
+- **Date**: 2026-12-20
+- **Why**: owner selected **Option 2 (Smoked Obsidian)** from the 3-panel dark glass comparison to replace the flat grey/ashy `9–10%` white wash across every dark-mode glass surface on PC and mobile.
+- **Styling (`src/input.css`, `dist/output.css`)**:
+  - Updated `.dark` recipes for `.composer-glass`, `.liquid-glass-surface` (Settings, Prompts, Vault, Shortcuts, Diagnostics, Delete, Guest, Palette, Search), `.sidebar`, `.model-panel`, `.menu-panel`, `.chat-options-menu`, `.abot-toast`, `.auth-secondary`, `.user-bubble`, `.thinking-block`, `.sources-block`, and `.sources-footer-summary`.
+  - Replaced the flat grey wash with deep translucent `--c-canvas` obsidian tint, `blur(28px) saturate(1.85) contrast(1.06) brightness(0.90)`, a subtle directional sheen, and a crisp central top specular rim highlight.
 
 ### 3.1.5 - Sticky web search, collapsible search bar, below-reply favicon sources & mobile Settings fix
 - **Date**: 2026-12-20
