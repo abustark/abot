@@ -48,16 +48,12 @@ jobs:
       - name: Verify dist/output.css is committed and fresh
         run: |
           if ! git diff --exit-code --quiet dist/output.css; then
-            echo "::error::dist/output.css is stale — run 'npm run build:css' and commit the result."
+            echo "::error::dist/output.css is stale — run 'bun run build:css' and commit the result."
             git diff --stat -- dist/output.css
+            git diff -U0 -- dist/output.css | head -c 1000
+            echo ""
             exit 1
           fi
 
       - name: jsdom suites (security · smoke · interaction · cycle)
         run: node tools/test-runner.js
-
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust systems suite (cargo test)
-        run: cargo test --workspace

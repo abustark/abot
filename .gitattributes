@@ -1,0 +1,6 @@
+# Pin line endings for Tailwind CSS inputs and compiled output so
+# Windows and Ubuntu CI produce byte-identical dist/output.css.
+# (Tailwind 3.4 / cssnano merges rules differently for CRLF vs LF input.)
+src/input.css text eol=lf
+dist/output.css text eol=lf
+tailwind.config.js text eol=lf

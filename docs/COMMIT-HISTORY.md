@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.2`** (current head is `3.1.1`)
+> - **`main` → `3.1.3`** (current head is `3.1.2`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.2 - Fix CI dist/output.css CRLF/LF drift permanently
+- **Date**: 2026-12-20
+- **Why**: GitHub Actions failed on `3.0.7`–`3.1.1` with `dist/output.css is stale (1 insertion, 1 deletion)` even immediately after running `bun run build:css` locally on Windows.
+- **Root cause**: `src/input.css` used CRLF on Windows and LF on Ubuntu CI; Tailwind 3.4's minifier merged `.bg-card` / `.bg-coral` `--tw-bg-opacity:1` differently for CRLF vs LF input (`111,098` vs `111,097` bytes).
+- **Fix (`.gitattributes`, `src/input.css`, `tailwind.config.js`, `dist/output.css`, `.github/workflows/ci.yml`)**:
+  - Added `.gitattributes` pinning `src/input.css`, `dist/output.css`, and `tailwind.config.js` to `text eol=lf`, normalized working copies to LF, and rebuilt `dist/output.css`.
+  - Removed the duplicate Rust toolchain / `cargo test --workspace` step in `.github/workflows/ci.yml` and added diff snippet output if `dist/output.css` ever drifts again.
 
 ### 3.1.1 - Tighten gate-prompt rule in AGENTS.md
 - **Date**: 2026-12-20
