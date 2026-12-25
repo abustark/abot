@@ -84,8 +84,9 @@ def check_headers(headers):
         fail("Referrer-Policy header missing")
 
     pp = headers.get("permissions-policy", "")
-    if "camera=()" in pp and "microphone=()" in pp and "geolocation=()" in pp:
-        ok("Permissions-Policy locks camera/microphone/geolocation")
+    mic_ok = "microphone=()" in pp or "microphone=(self)" in pp
+    if "camera=()" in pp and mic_ok and "geolocation=()" in pp:
+        ok(f"Permissions-Policy locks camera/geolocation and scopes microphone: '{pp}'")
     else:
         fail(f"Permissions-Policy missing or too permissive: '{pp}'")
 

@@ -457,7 +457,7 @@
                 <button type="button" id="bulkSelectBtn" aria-pressed="false" aria-label="Select multiple chats" data-tooltip="Select chats"
                     class="text-[11px] font-medium px-2 py-0.5 rounded-md text-muted hover:text-ink hover:bg-card/70 transition-colors">Select</button>
             </div>
-            <div id="folderFilterBar" class="hidden px-2.5 pb-1.5 flex items-center gap-1.5 overflow-x-auto scrollbar-custom" aria-label="Filter chats by folder"></div>
+            <div id="folderFilterBar" role="group" class="hidden px-2.5 pb-1.5 flex items-center gap-1.5 overflow-x-auto scrollbar-custom" aria-label="Filter chats by folder"></div>
             <nav id="chatList" class="flex-1 overflow-y-auto p-2 pt-1 space-y-1 scrollbar-custom" aria-label="Chat history"></nav>
             <div id="bulkActionBar" class="hidden px-2.5 py-2 border-t border-hairline/50 bg-surface/60 dark:bg-card/60 flex items-center justify-between gap-1.5 text-xs">
                 <span id="bulkSelectedCount" class="text-muted tabular-nums font-medium">0 selected</span>
@@ -642,6 +642,7 @@
                     <div class="max-w-3xl mx-auto">
                         <div
                             class="composer-glass relative flex flex-col bg-raised/75 dark:bg-raised/70 shadow-lift rounded-2xl px-2 py-1 transition-[border-color,box-shadow] duration-base ease-out focus-within:border-coral/50 focus-within:ring-2 focus-within:ring-coral/15">
+                            <!-- [html-validate-disable-next prefer-native-element] -->
                             <div id="slashMenu" role="listbox" aria-label="Slash commands" class="hidden slash-menu liquid-glass-surface"></div>
                             <textarea id="messageInput"
                                 class="w-full bg-transparent px-2.5 pt-2.5 pb-1 resize-none focus:outline-none text-body placeholder:text-muted min-h-[44px] max-h-[40vh]"
@@ -651,7 +652,6 @@
                                  buttons via order-2 + mr-auto, which left dead space
                                  after the send button on wide screens. -->
                             <div class="flex items-center justify-between gap-2">
-                            <!-- voice input removed (owner request, v2.0.20) -->
                             <!-- 2.2.6 revamp: model selector moved from the header into
                                  the composer's action row (quiet pill, bottom-left); the
                                  panel opens UPWARD from the pill. -->

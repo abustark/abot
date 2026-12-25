@@ -104,12 +104,12 @@ export const initHaptics = () => {
     }
 
     document.addEventListener('click', (event) => {
-        const target = event.target;
+        const target = /** @type {any} */ (event.target);
         if (!target || typeof target.closest !== 'function') return;
 
         // Only real controls. A tap on message text, the background or a
         // backdrop must stay silent.
-        const control = target.closest(INTERACTIVE_SELECTOR);
+        const control = /** @type {(Element & { disabled?: boolean }) | null} */ (target.closest(INTERACTIVE_SELECTOR));
         if (!control) return;
 
         // Disabled / aria-disabled controls never act, so they must not buzz.

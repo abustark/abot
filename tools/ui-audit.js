@@ -354,10 +354,11 @@ async function runViewport(browser, { w, h, label, mobile }) {
     {
         const ov = await page.evaluate(() => {
             const anchor = document.querySelector('.chat-list-item a[data-chat-id]');
+            const nameEl = anchor?.querySelector('.chat-name-span') || anchor;
             const sidebar = document.getElementById('sidebar');
             const prose = document.querySelector('#chatHistory .prose');
             return {
-                nameEllipsized: !!anchor && anchor.scrollWidth > anchor.clientWidth && anchor.clientWidth < sidebar.getBoundingClientRect().width,
+                nameEllipsized: !!nameEl && !!anchor && nameEl.scrollWidth > nameEl.clientWidth && anchor.clientWidth < sidebar.getBoundingClientRect().width && anchor.scrollWidth <= anchor.clientWidth + 1,
                 proseContained: !!prose && prose.scrollWidth <= prose.clientWidth + 1,
                 proseOverflow: prose ? prose.scrollWidth - prose.clientWidth : 0,
             };

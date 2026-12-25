@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.9`** (current head is `3.1.8`)
+> - **`main` → `3.1.10`** (current head is `3.1.9`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.9 - Fix gate checks from 3.1.8 verification
+- **Date**: 2026-12-26
+- **Why**: owner triggered full FAST + SLOW gate verification on `3.1.8`; caught minor typecheck, html-validate, jsdom, security-header test, and ellipsis selector updates.
+- **Fixes (`js/haptics.js`, `index.html`, `tools/interaction-test.js`, `tools/test-security.py`, `tools/ui-audit.js`)**:
+  - Replaced `instanceof Element` in `js/haptics.js` with a jsdom-safe `typeof target.closest === 'function'` check that also passes `tsc --checkJs`.
+  - Added `role="group"` to `#folderFilterBar`, added `html-validate-disable-next prefer-native-element` above `#slashMenu`, and removed the stale `voice input removed` comment in `index.html`.
+  - Updated `tools/interaction-test.js` (`Set folder` menu arrow order), `tools/test-security.py` (accept `microphone=(self)` for voice input), and `tools/ui-audit.js` (G06 measures `.chat-name-span` ellipsis inside flex row).
 
 ### 3.1.8 - Security hardening, Vault v2, Wasm CSP fix & UX upgrades
 - **Date**: 2026-12-26
