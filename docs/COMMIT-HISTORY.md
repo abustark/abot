@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.7`** (current head is `3.1.6`)
+> - **`main` → `3.1.8`** (current head is `3.1.7`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.7 - Prompts glass rim, Import chat & cleaner Sources pill
+- **Date**: 2026-12-20
+- **Why**: owner asked to match the glass border / specular top-edge highlight on `#sidebarPromptBtn`, reported Import chat missing (hidden in Guest mode inside `#settingsModal`), and asked to remove the overlapping site-logo stack from the collapsed `Sources · N` pill below replies (keeping site logos inside expanded source links only).
+- **Fixes (`index.html`, `src/input.css`, `dist/output.css`, `js/auth.js`, `js/chat.js`)**:
+  - Added `.sidebar-prompt-btn` (light frosted glass + dark Smoked Obsidian glass with `1px` translucent border, inner rim light, and central top-edge specular gleam matching `.chat-options-menu`).
+  - Kept `Import chat` visible for Guest sessions too in `enterApp()` (writes remain isolated to the guest's own `users/{uid}/chats/{chatId}` path).
+  - Removed `.source-logo-stack` from the collapsed `<summary class="sources-footer-summary">` pill in `buildSourcesFooterHtml()` and balanced pill padding (`0.35rem 0.7rem`), while keeping `renderSourceLogo(s.host, 'inline')` inside expanded `.source-pill` links.
 
 ### 3.1.6 - Smoked Obsidian dark-mode glass across all surfaces
 - **Date**: 2026-12-20

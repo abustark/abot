@@ -556,7 +556,7 @@ const enterApp = async (user) => {
     if (user.isAnonymous) {
         dom.userEmailDisplay.textContent = 'Guest User';
         setAvatar('G', null);
-        dom.importChatBtn.style.display = 'none';
+        dom.importChatBtn.style.display = 'flex';
     } else {
         dom.userEmailDisplay.textContent = user.displayName || user.email;
         const initials = (user.displayName || user.email || '?')

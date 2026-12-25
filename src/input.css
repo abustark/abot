@@ -1133,6 +1133,49 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
+/* Sidebar Prompts button — matches liquid glass border + specular top-edge highlight */
+.sidebar-prompt-btn {
+    background:
+        linear-gradient(180deg,
+            rgb(255 255 255 / 0.52) 0%,
+            rgb(255 255 255 / 0.18) 50%,
+            rgb(255 255 255 / 0.30) 100%),
+        rgb(var(--c-raised) / 0.68);
+    -webkit-backdrop-filter: blur(22px) saturate(1.75);
+    backdrop-filter: blur(22px) saturate(1.75);
+    border: 1px solid rgb(255 255 255 / 0.65);
+    box-shadow:
+        0 0 0 0.5px rgb(var(--c-ink) / 0.06),
+        0 6px 18px rgb(var(--c-ink) / 0.08),
+        inset 0 1px 0 rgb(255 255 255 / 0.92),
+        inset 0 -1px 0 rgb(var(--c-ink) / 0.05);
+}
+.dark .sidebar-prompt-btn {
+    background:
+        radial-gradient(62% 2px at 50% 0%, rgb(255 255 255 / 0.38) 0%, transparent 100%),
+        linear-gradient(180deg,
+            rgb(255 255 255 / 0.042) 0%,
+            rgb(255 255 255 / 0.008) 32%,
+            rgb(0 0 0 / 0.08) 100%),
+        rgb(var(--c-canvas) / 0.58);
+    -webkit-backdrop-filter: blur(26px) saturate(1.85) contrast(1.06) brightness(0.90);
+    backdrop-filter: blur(26px) saturate(1.85) contrast(1.06) brightness(0.90);
+    border-color: rgb(255 255 255 / 0.09);
+    box-shadow:
+        0 0 0 0.5px rgb(0 0 0 / 0.55),
+        0 10px 26px rgb(0 0 0 / 0.44),
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        inset 0 -1px 0 rgb(0 0 0 / 0.40);
+}
+@media (hover: hover) and (pointer: fine) {
+    .sidebar-prompt-btn:hover {
+        border-color: rgb(var(--c-coral) / 0.35);
+    }
+    .dark .sidebar-prompt-btn:hover {
+        border-color: rgb(255 255 255 / 0.16);
+    }
+}
+
 .chat-list-item.active {
     background-color: rgb(var(--c-card) / 0.72);
     box-shadow: inset 2px 0 0 rgb(var(--c-coral)), inset 0 1px 0 rgb(255 255 255 / 0.35);
@@ -2561,7 +2604,7 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.35rem 0.7rem 0.35rem 0.45rem;
+    padding: 0.35rem 0.7rem;
     border-radius: 9999px;
     border: 1px solid rgb(var(--c-hairline));
     background-color: rgb(var(--c-surface) / 0.72);

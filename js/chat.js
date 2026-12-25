@@ -1253,11 +1253,10 @@ const buildSourcesHtml = (sources = [], { live = false, searched = false, hasUrl
 };
 
 const buildSourcesFooterHtml = (sources = [], { open = false } = {}) => {
-    const { clean, hosts } = collectUniqueSources(sources);
+    const { clean } = collectUniqueSources(sources);
     if (!clean.length) return '';
-    const logoStack = hosts.map((h) => renderSourceLogo(h, 'circle')).join('');
     const pills = clean.map((s) => `<a class="source-pill" href="${escapeHtmlStr(s.url)}" target="_blank" rel="noopener noreferrer">${renderSourceLogo(s.host, 'inline')}<span class="source-pill-title">${escapeHtmlStr(s.title)}</span><span class="source-pill-host">${escapeHtmlStr(s.host)}</span></a>`).join('');
-    return `<details class="sources-footer"${open ? ' open' : ''}><summary class="sources-footer-summary"><span class="source-logo-stack">${logoStack}</span><span>Sources · ${clean.length}</span>${SOURCES_CHEVRON_SVG}</summary><div class="sources-footer-list">${pills}</div></details>`;
+    return `<details class="sources-footer"${open ? ' open' : ''}><summary class="sources-footer-summary"><span>Sources · ${clean.length}</span>${SOURCES_CHEVRON_SVG}</summary><div class="sources-footer-list">${pills}</div></details>`;
 };
 
 document.addEventListener('error', (e) => {
