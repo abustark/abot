@@ -452,8 +452,21 @@
                     </button>
                 </div>
             </div>
-            <div class="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/80">Recent</div>
+            <div class="px-3 pt-3 pb-1 flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-muted/80">Recent</span>
+                <button type="button" id="bulkSelectBtn" aria-pressed="false" aria-label="Select multiple chats" data-tooltip="Select chats"
+                    class="text-[11px] font-medium px-2 py-0.5 rounded-md text-muted hover:text-ink hover:bg-card/70 transition-colors">Select</button>
+            </div>
+            <div id="folderFilterBar" class="hidden px-2.5 pb-1.5 flex items-center gap-1.5 overflow-x-auto scrollbar-custom" aria-label="Filter chats by folder"></div>
             <nav id="chatList" class="flex-1 overflow-y-auto p-2 pt-1 space-y-1 scrollbar-custom" aria-label="Chat history"></nav>
+            <div id="bulkActionBar" class="hidden px-2.5 py-2 border-t border-hairline/50 bg-surface/60 dark:bg-card/60 flex items-center justify-between gap-1.5 text-xs">
+                <span id="bulkSelectedCount" class="text-muted tabular-nums font-medium">0 selected</span>
+                <div class="flex items-center gap-1">
+                    <button type="button" id="bulkExportVaultBtn" class="px-2 py-1 rounded-lg bg-card border border-hairline text-ink hover:border-coral/50">Vault</button>
+                    <button type="button" id="bulkDeleteBtn" class="px-2 py-1 rounded-lg border border-danger/40 text-danger hover:bg-danger/10">Delete</button>
+                    <button type="button" id="bulkDoneBtn" class="px-2 py-1 rounded-lg text-muted hover:text-ink">Done</button>
+                </div>
+            </div>
             <div class="relative p-3 border-t border-hairline/40">
                 <!-- v1.0.7 account menu (owner request): opens ABOVE the account row.
                      Import chat, dark mode, read aloud and timestamps live here now
@@ -628,7 +641,8 @@
                     <div id="emptyWelcome" class="hidden w-full max-w-3xl mx-auto px-1 pb-6"></div>
                     <div class="max-w-3xl mx-auto">
                         <div
-                            class="composer-glass flex flex-col bg-raised/75 dark:bg-raised/70 shadow-lift rounded-2xl px-2 py-1 transition-[border-color,box-shadow] duration-base ease-out focus-within:border-coral/50 focus-within:ring-2 focus-within:ring-coral/15">
+                            class="composer-glass relative flex flex-col bg-raised/75 dark:bg-raised/70 shadow-lift rounded-2xl px-2 py-1 transition-[border-color,box-shadow] duration-base ease-out focus-within:border-coral/50 focus-within:ring-2 focus-within:ring-coral/15">
+                            <div id="slashMenu" role="listbox" aria-label="Slash commands" class="hidden slash-menu liquid-glass-surface"></div>
                             <textarea id="messageInput"
                                 class="w-full bg-transparent px-2.5 pt-2.5 pb-1 resize-none focus:outline-none text-body placeholder:text-muted min-h-[44px] max-h-[40vh]"
                                 placeholder="Message ABot…" rows="1"></textarea>
@@ -678,6 +692,12 @@
                                 <span class="hidden md:inline">Think</span>
                             </button>
                             </div><!-- /chips -->
+                            <button type="button" id="voiceInputBtn" aria-pressed="false" aria-label="Voice input" data-tooltip="Voice input"
+                                class="hidden voice-input-btn flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-full text-muted hover:text-ink hover:bg-ink/5 dark:hover:bg-white/10 transition-colors flex-shrink-0">
+                                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+                                </svg>
+                            </button>
                             <div class="relative flex items-center flex-shrink-0 -mr-1 md:mr-0">
                                 <button type="button" id="sendBtn" aria-label="Send message" data-tooltip="Send (Enter)" class="group w-[44px] h-[44px] md:w-9 md:h-9 flex items-center justify-center rounded-full bg-transparent p-0 border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 transition-transform">
                                     <span class="w-[34px] h-[34px] md:w-8 md:h-8 flex items-center justify-center rounded-full bg-coral text-canvas shadow-sm pointer-events-none transition-transform duration-fast ease-out group-hover:scale-105 group-hover:bg-coral-active group-active:scale-95">
@@ -710,6 +730,19 @@
                              fixed dock overlapped them (owner screenshot). -->
                         <div id="emptySuggestions" class="hidden w-full mt-4 pb-4"></div>
                     </div>
+                </div>
+                <!-- Prompt navigator rail (long conversations: 3+ user prompts) -->
+                <div id="promptNavWrap" class="hidden fixed bottom-44 right-5 z-10 flex flex-col items-end gap-2">
+                    <div id="promptNavPanel" role="menu" aria-label="Jump to prompt" class="hidden prompt-nav-panel liquid-glass-surface rounded-2xl shadow-lift p-2 w-64 max-h-72 overflow-y-auto scrollbar-custom space-y-0.5">
+                        <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted">Prompts</div>
+                        <div id="promptNavList" class="space-y-0.5"></div>
+                    </div>
+                    <button type="button" id="promptNavBtn" aria-expanded="false" aria-controls="promptNavPanel" aria-label="Jump to prompt" data-tooltip="Jump to prompt" data-tooltip-pos="right"
+                        class="liquid-glass-surface flex items-center justify-center w-10 h-10 rounded-full shadow-lift text-muted hover:text-ink hover:border-coral/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 transition-[border-color,color,transform] duration-fast ease-out active:scale-95">
+                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                        </svg>
+                    </button>
                 </div>
                 <!-- 2.2.6 revamp: circular icon-only jump button (the show logic
                      adds `flex` + `jump-enter`; base stays hidden, no flex). -->
@@ -778,6 +811,13 @@
                         <textarea id="promptTextarea" rows="5"
                             class="w-full min-h-[120px] sm:min-h-[140px] p-3 text-sm leading-relaxed text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none transition-[border-color,box-shadow] duration-fast ease-out resize-y"
                             placeholder="e.g., Speak concisely with practical examples…"></textarea>
+                        <div class="flex items-center gap-2 pt-1">
+                            <input type="text" id="customPresetName" maxlength="32" aria-label="Preset name"
+                                placeholder="Save current instructions as preset…"
+                                class="flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none">
+                            <button type="button" id="saveCustomPresetBtn"
+                                class="px-3 py-1.5 text-xs font-medium rounded-xl border border-hairline text-ink hover:border-coral/50 hover:text-coral transition-colors whitespace-nowrap">Save preset</button>
+                        </div>
                     </div>
                 </div>
                 <!-- Pinned Footer -->
@@ -907,6 +947,23 @@
                         class="px-4 py-2 text-sm font-medium text-body bg-canvas dark:bg-card border border-hairline rounded-xl hover:bg-card">Cancel</button>
                     <button type="submit" id="vaultSubmitBtn"
                         class="px-4 py-2 text-sm font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Continue</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Chat Folder Modal (in-app, never plaintext window.prompt) -->
+        <div id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folder-modal-title" class="fixed inset-0 z-40 flex items-center justify-center hidden">
+            <div id="folderOverlay" class="modal-scrim absolute inset-0"></div>
+            <form id="folderForm" class="liquid-glass-surface relative z-10 w-full max-w-sm p-5 mx-4 rounded-2xl shadow-lift space-y-3">
+                <h3 id="folder-modal-title" class="text-base font-semibold text-ink">Set Chat Folder</h3>
+                <p class="text-xs text-muted">Group related chats under a folder label (leave empty to remove).</p>
+                <input id="folderInput" type="text" maxlength="40" aria-label="Folder name" placeholder="e.g., Work, Study, Ideas…"
+                    class="w-full px-3 py-2 text-sm text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none">
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" id="folderCancelBtn"
+                        class="px-3.5 py-2 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline rounded-xl hover:bg-card">Cancel</button>
+                    <button type="submit"
+                        class="px-4 py-2 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Save folder</button>
                 </div>
             </form>
         </div>

@@ -17,9 +17,14 @@ interface Window {
   firebase?: any;
   marked?: any;
   hljs?: any;
+  katex?: any;
+  renderMathInElement?: any;
+  mermaid?: any;
   webkitSpeechRecognition?: any;
   SpeechRecognition?: any;
   __abotClicks?: any[];
+  __abotOpenModelPanel?: () => void;
+  __abotOpenFolderModal?: (chatId: string) => void;
 }
 
 // Core ABot Application Types (available globally in JSDoc)
@@ -39,6 +44,9 @@ interface ChatSession {
   updatedAt?: number;
   model?: string;
   systemPrompt?: string;
+  pinned?: boolean;
+  folder?: string;
+  tags?: string[];
 }
 
 interface AppState {
@@ -53,8 +61,9 @@ interface AppState {
   auth: any;
   editMessageIndex?: number | null;
   db: any;
-  toastTimeout: any;
+  toastTimeout?: any;
   isStreaming: boolean;
+  activeStreams?: Record<string, any>;
   webSearchEnabled: boolean;
   thinkingEnabled: boolean;
 }

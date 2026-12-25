@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * ABot — state.js
  * Extracted from index.html inline module (Phase 2 de-monolithization).

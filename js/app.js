@@ -7,12 +7,12 @@
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
-import { closeDiagModal, closeGuestLimitModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initVaultModal, openDiagModal, openSettingsModal, openShortcutsModal, updateComposerMeta } from './ui.js';
+import { closeDiagModal, closeFolderModal, closeGuestLimitModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openDiagModal, openFolderModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
 import { isSidebarOpen, setSidebar, toggleSidebar } from './ui.js';
-import { createNewChat, exportAllChatsVault, saveChatDraft } from './chat.js';
+import { createNewChat, exportAllChatsVault, exportChatHtml, exportSelectedChatsVault, isBulkSelectMode, requestDeleteBulkChats, saveChatDraft, setBulkSelectMode, setChatFolder } from './chat.js';
 import { dom } from './dom.js';
 import { importChat } from './chat.js';
 import { initDomExtras } from './dom.js';
@@ -37,16 +37,35 @@ import { switchChat } from './chat.js';
 import { getWasmEngineStatus, initWasmEngine } from './wasm-engine.js';
 
 function registerServiceWorker() {
-// Register Service Worker
+// Register Service Worker with non-disruptive update toast (never force-reloads mid-stream)
 if ('serviceWorker' in navigator) {
-    // 2.4.16 (owner report: fixes still missing after a deploy): updateViaCache
-    // 'none' makes the browser notice a new worker, and skipWaiting +
-    // clients.claim swap it in immediately — but an open page keeps running
-    // the OLD modules until it reloads. Reload once when a new worker takes
-    // control of a page that already had one, so a shipped fix reaches the
-    // device on the next visit instead of "maybe".
     const hadController = !!navigator.serviceWorker.controller;
     let reloadingForUpdate = false;
+    let updateToastShown = false;
+    const showUpdateToast = (waitingWorker) => {
+        if (updateToastShown || !waitingWorker) return;
+        updateToastShown = true;
+        const el = showToast('New version available.', 'info');
+        const msg = el.querySelector('.toast-msg');
+        if (msg) msg.textContent = 'New version available';
+        const refreshBtn = document.createElement('button');
+        refreshBtn.type = 'button';
+        refreshBtn.className = 'toast-action-btn';
+        refreshBtn.textContent = 'Refresh';
+        refreshBtn.addEventListener('click', () => {
+            refreshBtn.disabled = true;
+            refreshBtn.textContent = 'Updating…';
+            waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+        });
+        const closeBtn = el.querySelector('.toast-close');
+        el.insertBefore(refreshBtn, closeBtn || null);
+        // Keep the update prompt visible until user dismisses or refreshes
+        const keep = setInterval(() => {
+            if (!document.contains(el)) { clearInterval(keep); return; }
+            el.classList.remove('toast-out');
+        }, 3000);
+        setTimeout(() => clearInterval(keep), 60000);
+    };
     navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || reloadingForUpdate) return;
         reloadingForUpdate = true;
@@ -57,12 +76,15 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
             .then(reg => {
                 console.log('[App] SW registered');
+                if (reg.waiting && navigator.serviceWorker.controller) {
+                    showUpdateToast(reg.waiting);
+                }
                 reg.onupdatefound = () => {
                     const installingWorker = reg.installing;
                     if (!installingWorker) return;
                     installingWorker.onstatechange = () => {
                         if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                            console.log('[App] New version installed — it takes control and reloads this page.');
+                            showUpdateToast(installingWorker);
                         }
                     };
                 };
@@ -283,6 +305,8 @@ function initApp() {
             || dom.modelSelectorPanel.querySelector('button[data-model-key]');
         if (activeOrFirst) activeOrFirst.focus(); // focuses + scrolls the active row into view
     };
+    window.__abotOpenModelPanel = openModelPanel;
+    window.__abotOpenFolderModal = openFolderModal;
     const closeModelPanel = ({ restoreFocus = false } = {}) => {
         if (!dom.modelSelectorPanel.classList.contains('hidden')) {
             dom.modelSelectorPanel.classList.add('hidden');
@@ -657,7 +681,7 @@ function initApp() {
         }, 250);
     };
     window.__abotUnlockScroll = () => {
-        const anyModalOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.commandPalette, dom.vaultModal, dom.settingsModal, dom.shortcutsModal, dom.diagModal]
+        const anyModalOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.commandPalette, dom.vaultModal, dom.folderModal, dom.settingsModal, dom.shortcutsModal, dom.diagModal]
             .some((m) => m && !m.classList.contains('hidden'));
         const mobileSidebarOpen = window.innerWidth < 768 && dom.sidebar && !dom.sidebar.classList.contains('-translate-x-full');
         if (!anyModalOpen && !mobileSidebarOpen) document.body.style.overflow = '';
@@ -756,6 +780,156 @@ function initApp() {
     // 2.2.8: the header "⋯" overflow menu was removed (owner request) — the
     // header now carries exactly two controls: sidebar toggle + new chat.
 
+    // --- Composer slash commands (`/`) — zero API calls ---
+    const SLASH_COMMANDS = [
+        { cmd: '/new', desc: 'Start a new chat', run: () => createNewChatWrapper() },
+        { cmd: '/model', desc: 'Open model picker', run: () => openModelPanel() },
+        { cmd: '/prompt', desc: 'Open system prompt library', run: () => openPromptModal() },
+        { cmd: '/search', desc: 'Toggle web search chip', run: () => dom.webSearchChip?.click() },
+        { cmd: '/think', desc: 'Toggle extended thinking chip', run: () => dom.thinkingChip?.click() },
+        { cmd: '/export', desc: 'Export current chat as HTML', run: () => state.activeChatId && exportChatHtml(state.activeChatId) },
+        { cmd: '/clear', desc: 'Clear composer text', run: () => { dom.messageInput.value = ''; dom.messageInput.style.height = 'auto'; saveChatDraft(state.activeChatId, ''); setUnsentDraft(false); updateComposerMeta(); } },
+        { cmd: '/shortcuts', desc: 'View keyboard shortcuts', run: () => openShortcutsModal() },
+    ];
+    let slashMatches = [];
+    let slashIndex = 0;
+    const hideSlashMenu = () => {
+        slashMatches = [];
+        slashIndex = 0;
+        dom.slashMenu?.classList.add('hidden');
+        if (dom.slashMenu) dom.slashMenu.innerHTML = '';
+    };
+    const renderSlashMenu = () => {
+        if (!dom.slashMenu) return;
+        const val = dom.messageInput.value;
+        if (!/^\/[a-z]*$/i.test(val)) { hideSlashMenu(); return; }
+        const q = val.toLowerCase();
+        slashMatches = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(q));
+        if (!slashMatches.length) { hideSlashMenu(); return; }
+        slashIndex = Math.min(slashIndex, slashMatches.length - 1);
+        dom.slashMenu.innerHTML = '';
+        slashMatches.forEach((item, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('role', 'option');
+            btn.setAttribute('aria-selected', String(idx === slashIndex));
+            btn.className = `slash-item${idx === slashIndex ? ' slash-item-active' : ''}`;
+            const cmdSpan = document.createElement('span');
+            cmdSpan.className = 'slash-item-cmd';
+            cmdSpan.textContent = item.cmd;
+            const descSpan = document.createElement('span');
+            descSpan.className = 'slash-item-desc';
+            descSpan.textContent = item.desc;
+            btn.append(cmdSpan, descSpan);
+            btn.addEventListener('click', () => {
+                dom.messageInput.value = '';
+                dom.messageInput.style.height = 'auto';
+                saveChatDraft(state.activeChatId, '');
+                setUnsentDraft(false);
+                updateComposerMeta();
+                hideSlashMenu();
+                item.run();
+            });
+            dom.slashMenu.appendChild(btn);
+        });
+        dom.slashMenu.classList.remove('hidden');
+    };
+
+    // --- Voice input (Web Speech Recognition API — browser-native, zero API cost) ---
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec && dom.voiceInputBtn) {
+        dom.voiceInputBtn.classList.remove('hidden');
+        let recognition = null;
+        let isListening = false;
+        let baseText = '';
+        const setMicUi = (on) => {
+            isListening = on;
+            dom.voiceInputBtn.classList.toggle('voice-active', on);
+            dom.voiceInputBtn.setAttribute('aria-pressed', String(on));
+            dom.voiceInputBtn.setAttribute('data-tooltip', on ? 'Stop dictation' : 'Voice input');
+        };
+        dom.voiceInputBtn.addEventListener('click', () => {
+            if (isListening && recognition) {
+                try { recognition.stop(); } catch { }
+                return;
+            }
+            try {
+                recognition = new SpeechRec();
+                state.recognition = recognition;
+                recognition.lang = document.documentElement.lang || 'en-US';
+                recognition.interimResults = true;
+                recognition.continuous = false;
+                baseText = dom.messageInput.value.trim();
+                setMicUi(true);
+                recognition.onresult = (event) => {
+                    let transcript = '';
+                    for (let i = 0; i < event.results.length; i++) {
+                        transcript += event.results[i][0].transcript;
+                    }
+                    const next = `${baseText ? `${baseText} ` : ''}${transcript}`.trimStart();
+                    dom.messageInput.value = next;
+                    dom.messageInput.dispatchEvent(new Event('input', { bubbles: true }));
+                };
+                recognition.onerror = (ev) => {
+                    setMicUi(false);
+                    if (ev?.error === 'not-allowed') showToast('Microphone permission denied.', 'error');
+                };
+                recognition.onend = () => setMicUi(false);
+                recognition.start();
+            } catch {
+                setMicUi(false);
+                showToast('Voice input is unavailable on this browser.', 'info');
+            }
+        });
+    }
+
+    // --- Prompt navigator toggle ---
+    dom.promptNavBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!dom.promptNavPanel) return;
+        const willOpen = dom.promptNavPanel.classList.contains('hidden');
+        dom.promptNavPanel.classList.toggle('hidden', !willOpen);
+        dom.promptNavBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('click', (e) => {
+        if (dom.promptNavPanel && !dom.promptNavPanel.classList.contains('hidden') && !dom.promptNavWrap?.contains(e.target)) {
+            dom.promptNavPanel.classList.add('hidden');
+            dom.promptNavBtn?.setAttribute('aria-expanded', 'false');
+        }
+        if (dom.slashMenu && !dom.slashMenu.classList.contains('hidden') && !dom.slashMenu.contains(e.target) && e.target !== dom.messageInput) {
+            hideSlashMenu();
+        }
+    });
+
+    // --- Bulk select controls ---
+    dom.bulkSelectBtn?.addEventListener('click', () => setBulkSelectMode(!isBulkSelectMode()));
+    dom.bulkDoneBtn?.addEventListener('click', () => setBulkSelectMode(false));
+    dom.bulkExportVaultBtn?.addEventListener('click', () => exportSelectedChatsVault());
+    dom.bulkDeleteBtn?.addEventListener('click', () => requestDeleteBulkChats());
+
+    // --- Custom saved prompt preset ---
+    dom.saveCustomPresetBtn?.addEventListener('click', () => {
+        const title = dom.customPresetName?.value || '';
+        const prompt = dom.promptTextarea?.value || '';
+        if (!title.trim()) {
+            showToast('Enter a preset name first.', 'info');
+            dom.customPresetName?.focus();
+            return;
+        }
+        if (!prompt.trim()) {
+            showToast('Enter instructions to save.', 'info');
+            dom.promptTextarea?.focus();
+            return;
+        }
+        if (saveCustomPromptPreset(title, prompt)) {
+            if (dom.customPresetName) dom.customPresetName.value = '';
+            renderPromptLibrary();
+            showToast(`Saved preset "${title.trim()}"`);
+        } else {
+            showToast('Could not save custom preset.', 'error');
+        }
+    });
+
     dom.modelSelectorPanel.addEventListener('keydown', handleModelSelectorNavigation);
     dom.messageInput.addEventListener('input', function () {
         this.style.height = 'auto';
@@ -763,10 +937,47 @@ function initApp() {
         setUnsentDraft(this.value.trim().length > 0);
         saveChatDraft(state.activeChatId, this.value);
         updateComposerMeta();
+        renderSlashMenu();
     });
     installDraftLeaveGuard(); // warn before leaving with an unsent draft or mid-stream
     initPalette(); // Ctrl+K command palette (roadmap #8)
-    dom.messageInput.addEventListener('keydown', e => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), sendMessage()));
+    dom.messageInput.addEventListener('keydown', (e) => {
+        if (slashMatches.length && dom.slashMenu && !dom.slashMenu.classList.contains('hidden')) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                slashIndex = (slashIndex + 1) % slashMatches.length;
+                renderSlashMenu();
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                slashIndex = (slashIndex - 1 + slashMatches.length) % slashMatches.length;
+                renderSlashMenu();
+                return;
+            }
+            if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                e.preventDefault();
+                const chosen = slashMatches[slashIndex];
+                dom.messageInput.value = '';
+                dom.messageInput.style.height = 'auto';
+                saveChatDraft(state.activeChatId, '');
+                setUnsentDraft(false);
+                updateComposerMeta();
+                hideSlashMenu();
+                chosen?.run();
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                hideSlashMenu();
+                return;
+            }
+        }
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
     dom.stopBtn.addEventListener('click', () => {
         stopSpeaking();
         // 3.0.2: abort only the currently viewed chat's stream; other background
@@ -980,8 +1191,17 @@ function initApp() {
             }
         }
 
-        // Esc: Close Modals
+        // Esc: Close Modals & floating menus
         if (e.key === 'Escape') {
+            if (dom.promptNavPanel && !dom.promptNavPanel.classList.contains('hidden')) {
+                dom.promptNavPanel.classList.add('hidden');
+                dom.promptNavBtn?.setAttribute('aria-expanded', 'false');
+                return;
+            }
+            if (dom.folderModal && !dom.folderModal.classList.contains('hidden')) {
+                closeFolderModal();
+                return;
+            }
             if (dom.vaultModal && !dom.vaultModal.classList.contains('hidden')) {
                 closeVaultModal(null);
                 return;
@@ -1089,6 +1309,7 @@ function initApp() {
         }).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
     };
     initVaultModal();
+    initFolderModal(setChatFolder);
     dom.settingsBtn?.addEventListener('click', () => openSettingsModal());
     dom.settingsOverlay?.addEventListener('click', closeSettingsModal);
     dom.settingsCloseBtn?.addEventListener('click', closeSettingsModal);
@@ -1150,6 +1371,7 @@ function initApp() {
     observeModal(dom.guestLimitModal);
     observeModal(dom.promptModal);
     observeModal(dom.vaultModal);
+    observeModal(dom.folderModal);
     observeModal(dom.settingsModal);
     observeModal(dom.shortcutsModal);
     observeModal(dom.diagModal);
@@ -1180,6 +1402,7 @@ function initApp() {
     trapFocus(dom.guestLimitModal);
     trapFocus(dom.promptModal);
     trapFocus(dom.vaultModal);
+    trapFocus(dom.folderModal);
     trapFocus(dom.settingsModal);
     trapFocus(dom.shortcutsModal);
     trapFocus(dom.diagModal);
@@ -1288,6 +1511,42 @@ function initApp() {
         if (dom.deleteConfirmBtn.dataset.action === 'signout') {
             signOutUser();
             closeDeleteModal();
+            return;
+        }
+        if (dom.deleteConfirmBtn.dataset.action === 'delete-bulk') {
+            const rawIds = String(dom.deleteConfirmBtn.dataset.chatId || '');
+            const ids = rawIds.split(',').map((s) => s.trim()).filter(Boolean);
+            const currentUser = state.auth.currentUser;
+            closeDeleteModal();
+            if (!ids.length || !currentUser) return;
+            (async () => {
+                let deletedActive = false;
+                for (const cid of ids) {
+                    if (String(cid) === String(state.activeChatId)) {
+                        deletedActive = true;
+                        if (state.abortController) state.abortController.abort();
+                    }
+                    try {
+                        await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(cid).delete();
+                        delete state.chats[cid];
+                    } catch (err) {
+                        console.error('Bulk delete failed for', cid, err);
+                    }
+                }
+                setBulkSelectMode(false);
+                if (deletedActive) {
+                    const remaining = Object.keys(state.chats);
+                    if (remaining.length > 0) {
+                        const nums = remaining.map(Number).filter(Number.isFinite);
+                        switchChat(nums.length ? String(Math.max(...nums)) : [...remaining].sort().pop());
+                    } else {
+                        await createNewChat();
+                    }
+                } else {
+                    renderChatList(dom.searchChats?.value || '');
+                }
+                showToast(`Deleted ${ids.length} chat${ids.length === 1 ? '' : 's'}.`, 'info');
+            })();
             return;
         }
         handleDeleteConfirm(e);

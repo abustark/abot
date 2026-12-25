@@ -39,7 +39,8 @@ export default async function handler(req, res) {
     let uid = null;
     let isGuest = false;
     try {
-        const decodedToken = await admin.auth().verifyIdToken(idToken);
+        const checkRevoked = process.env.CHECK_REVOKED_TOKENS !== 'false';
+        const decodedToken = await admin.auth().verifyIdToken(idToken, checkRevoked);
         const emailStatus = verifyUserEmailStatus(decodedToken);
         if (!emailStatus.allowed) {
             return res.status(emailStatus.code).json({ error: emailStatus.error });
@@ -61,6 +62,19 @@ export default async function handler(req, res) {
     if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });
+    }
+
+    // --- Explicit body size guard matching server.js express.json({ limit: '256kb' }) ---
+    const contentLength = Number(req.headers['content-length'] || 0);
+    if (contentLength > 262144) {
+        return res.status(413).json({ error: 'Request body too large' });
+    }
+    try {
+        if (Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8') > 262144) {
+            return res.status(413).json({ error: 'Request body too large' });
+        }
+    } catch {
+        return res.status(400).json({ error: 'Invalid JSON body' });
     }
 
     // --- Shared validation & limits ---

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * ABot — haptics.js
  * A short vibration on every tap, with a saved on/off preference

@@ -100,16 +100,50 @@ export const syncPromptCharCount = () => {
     el.textContent = `${len} char${len === 1 ? '' : 's'}`;
 };
 
+const CUSTOM_PROMPTS_KEY = 'abot-custom-prompts-v1';
+
+export const readCustomPrompts = () => {
+    try {
+        const raw = JSON.parse(localStorage.getItem(CUSTOM_PROMPTS_KEY) || '[]');
+        if (!Array.isArray(raw)) return [];
+        return raw
+            .filter((p) => p && typeof p.id === 'string' && typeof p.title === 'string' && typeof p.prompt === 'string')
+            .slice(0, 20);
+    } catch {
+        return [];
+    }
+};
+
+export const saveCustomPromptPreset = (title, prompt) => {
+    const cleanTitle = String(title || '').trim().slice(0, 32);
+    const cleanPrompt = String(prompt || '').trim().slice(0, 8000);
+    if (!cleanTitle || !cleanPrompt) return false;
+    const list = readCustomPrompts();
+    list.push({ id: `cp-${Date.now()}`, title: cleanTitle, prompt: cleanPrompt });
+    try {
+        localStorage.setItem(CUSTOM_PROMPTS_KEY, JSON.stringify(list.slice(-20)));
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const deleteCustomPromptPreset = (id) => {
+    const next = readCustomPrompts().filter((p) => p.id !== id);
+    try {
+        localStorage.setItem(CUSTOM_PROMPTS_KEY, JSON.stringify(next));
+    } catch { }
+};
+
 // Function to render the preset buttons
 export const renderPromptLibrary = () => {
     dom.promptLibrary.innerHTML = '';
     const currentPrompt = dom.promptTextarea.value.trim();
 
-    const makeButton = (p) => {
+    const makeButton = (p, isCustom = false) => {
+        const isActive = currentPrompt === p.prompt.trim();
         const button = document.createElement('button');
         button.type = 'button';
-        const isActive = currentPrompt === p.prompt.trim();
-
         button.textContent = p.title;
         button.setAttribute('aria-pressed', String(isActive));
         button.className = `prompt-chip px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-full border transition-[background-color,color,border-color,transform] duration-fast ease-out active:scale-[0.97] ${isActive ? 'bg-coral text-canvas border-coral shadow-sm' : 'bg-surface dark:bg-card text-body border-hairline hover:border-coral/50 hover:text-ink'}`;
@@ -120,10 +154,25 @@ export const renderPromptLibrary = () => {
             renderPromptLibrary();
             syncPromptCharCount();
         });
-        return button;
+        if (!isCustom) return button;
+        const wrap = document.createElement('span');
+        wrap.className = 'inline-flex items-center gap-0.5 rounded-full';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'w-6 h-6 rounded-full text-muted hover:text-danger hover:bg-danger/10 text-xs flex items-center justify-center';
+        del.setAttribute('aria-label', `Delete preset ${p.title}`);
+        del.textContent = '×';
+        del.addEventListener('click', (e) => {
+            e.preventDefault();
+            deleteCustomPromptPreset(p.id);
+            renderPromptLibrary();
+        });
+        wrap.append(button, del);
+        return wrap;
     };
 
-    const renderGroup = (title, items) => {
+    const renderGroup = (title, items, isCustom = false) => {
+        if (!items.length) return;
         const group = document.createElement('div');
         group.className = 'space-y-1.5';
         const heading = document.createElement('div');
@@ -131,7 +180,7 @@ export const renderPromptLibrary = () => {
         heading.textContent = title;
         const pills = document.createElement('div');
         pills.className = 'flex flex-wrap gap-1.5';
-        items.forEach((p) => pills.appendChild(makeButton(p)));
+        items.forEach((p) => pills.appendChild(makeButton(p, isCustom)));
         group.appendChild(heading);
         group.appendChild(pills);
         dom.promptLibrary.appendChild(group);
@@ -140,6 +189,7 @@ export const renderPromptLibrary = () => {
     renderGroup('Core', SYSTEM_PROMPTS);
     renderGroup('Build & Work', WORK_PROMPTS);
     renderGroup('Creative', FUN_PROMPTS);
+    renderGroup('Custom', readCustomPrompts(), true);
     syncPromptCharCount();
 };
 
@@ -368,6 +418,31 @@ export const openDiagModal = (rows = []) => {
 };
 export const closeDiagModal = () => {
     dom.diagModal?.classList.add('hidden');
+};
+
+let activeFolderChatId = null;
+export const openFolderModal = (chatId) => {
+    if (!dom.folderModal || !dom.folderInput) return;
+    activeFolderChatId = chatId;
+    dom.folderInput.value = String(state.chats[chatId]?.folder || '');
+    dom.folderModal.classList.remove('hidden');
+    setTimeout(() => { dom.folderInput?.focus(); dom.folderInput?.select(); }, 10);
+};
+export const closeFolderModal = () => {
+    activeFolderChatId = null;
+    dom.folderModal?.classList.add('hidden');
+};
+export const initFolderModal = (onSave) => {
+    if (!dom.folderModal || !dom.folderForm) return;
+    dom.folderCancelBtn?.addEventListener('click', closeFolderModal);
+    dom.folderOverlay?.addEventListener('click', closeFolderModal);
+    dom.folderForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cid = activeFolderChatId;
+        const val = dom.folderInput?.value || '';
+        closeFolderModal();
+        if (cid && typeof onSave === 'function') onSave(cid, val);
+    });
 };
 
 // --- Auth screen backdrop -----------------------------------------------

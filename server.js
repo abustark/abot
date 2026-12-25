@@ -47,6 +47,9 @@ console.log("Firebase Admin SDK initialized successfully.");
 
 const app = express();
 const port = process.env.PORT || 3000;
+if (process.env.TRUST_PROXY === '1') {
+    app.set('trust proxy', 1);
+}
 
 // Security: security headers (CSP will be tightened in Phase 2 once inline JS is removed)
 app.use(helmet({
@@ -102,7 +105,7 @@ app.use(helmet({
 // Mirror vercel.json's Permissions-Policy and /api Cache-Control so local + prod match.
 // (helmet v8 removed the permissionsPolicy middleware; set it explicitly.)
 app.use((req, res, next) => {
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     next();
 });
 app.use('/api', (req, res, next) => {
@@ -168,7 +171,8 @@ const checkAuth = async (req, res, next) => {
     if (authHeader && authHeader.startsWith('Bearer ')) {
         const idToken = authHeader.slice('Bearer '.length).trim();
         try {
-            const decodedToken = await admin.auth().verifyIdToken(idToken);
+            const checkRevoked = process.env.CHECK_REVOKED_TOKENS !== 'false';
+            const decodedToken = await admin.auth().verifyIdToken(idToken, checkRevoked);
             const emailStatus = verifyUserEmailStatus(decodedToken);
             if (!emailStatus.allowed) {
                 return res.status(emailStatus.code).json({ error: emailStatus.error });

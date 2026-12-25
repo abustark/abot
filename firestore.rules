@@ -13,12 +13,34 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Each user's chat data is readable/writable only by that authenticated user.
-    match /users/{uid}/chats/{chatId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
 
-    // Deny everything else (implicit, but explicit for clarity).
+    function isValidChatDoc(d) {
+      return d.keys().hasOnly(['id', 'name', 'model', 'systemPrompt', 'messages', 'pinned', 'folder', 'tags', 'createdAt', 'updatedAt'])
+        && (!('id' in d) || (d.id is number) || (d.id is string && d.id.size() <= 80))
+        && d.name is string && d.name.size() <= 200
+        && d.model is string && d.model.size() <= 200
+        && (!('systemPrompt' in d) || (d.systemPrompt is string && d.systemPrompt.size() <= 16000))
+        && d.messages is list && d.messages.size() <= 500
+        && (!('pinned' in d) || d.pinned is bool)
+        && (!('folder' in d) || (d.folder is string && d.folder.size() <= 40))
+        && (!('tags' in d) || (d.tags is list && d.tags.size() <= 8))
+        && (!('createdAt' in d) || d.createdAt is number || d.createdAt is timestamp)
+        && (!('updatedAt' in d) || d.updatedAt is number || d.updatedAt is timestamp);
+    }
+
+    // Each user's chat data is readable/writable only by that authenticated user,
+    // with schema allowlist + basic size/type caps.
+    match /users/{uid}/chats/{chatId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidChatDoc(request.resource.data);
+    }
+
+    // Rate-limit counters (`_rateLimits`) are written only by Admin SDK.
+    // Enable a Firestore TTL policy on collection `_rateLimits`, field `expiresAt`
+    // in Firebase Console so expired buckets auto-delete.
     match /{document=**} {
       allow read, write: if false;
     }

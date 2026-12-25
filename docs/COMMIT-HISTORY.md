@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.8`** (current head is `3.1.7`)
+> - **`main` → `3.1.9`** (current head is `3.1.8`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,21 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.8 - Security hardening, Vault v2, Wasm CSP fix & UX upgrades
+- **Date**: 2026-12-26
+- **Why**: owner requested resolving all high/medium/low security & logic findings (except `docs/PROJECT-INFO.md`) plus all zero-extra-AI-call upgrades and features.
+- **Security & Hardening (`crates/abot_core/src/vault.rs`, `crates/abot_core/src/markdown.rs`, `js/wasm-engine.js`, `js/utils.js`, `lib/chat-security.js`, `lib/chat-providers.js`, `api/chat.js`, `server.js`, `vercel.json`, `firestore.rules`, `js/chat.js`, `tests/chat-security.test.js`, `package.json`)**:
+  - Replaced `new Function` dynamic import in `js/wasm-engine.js` with native `import(...)` so Rust Wasm loads under strict CSP (no `unsafe-eval`).
+  - Upgraded Vault encryption to `abot-vault-v2` (CSPRNG `getrandom` / `crypto.getRandomValues` salt & nonce, `600,000` PBKDF2-HMAC-SHA256 rounds, removed plaintext `checksum`, kept legacy v1 decryptable).
+  - Switched `sanitizeHtml` and Rust `markdown.rs` URL checks to strict allowlists (`https:`, `http:`, `mailto:` for `href`, relative `#`/`/`/`./`/`../`) with HTML-entity & control-char normalization; skipped HTML comments and unclosed tags; escaped single quotes.
+  - Guarded `clientIp()` and Express `trust proxy` behind `VERCEL=1` / `TRUST_PROXY=1`; added `256kb` body guard in `api/chat.js`; enabled `verifyIdToken(..., checkRevoked)` (`CHECK_REVOKED_TOKENS !== 'false'`); genericized client-facing missing-key and OpenRouter 404 messages.
+  - Added schema/type/size validation to `firestore.rules` (allowing optional `folder`/`tags`, keeping `_rateLimits` admin-only) and documented the `_rateLimits.expiresAt` TTL policy.
+  - Standardized `escapeHtmlStr` (including `'` and `data-chat-id`), hardened single/bundle `importChat()` against invalid model IDs and malformed messages, added `clientIp` & `MODEL_CONFIG`↔`ALLOWED_MODEL_IDS` drift tests, removed unused `cors`, and enabled `// @ts-check` in `js/config.js`, `js/state.js`, and `js/haptics.js`.
+- **Upgrades & New Features (`index.html`, `src/input.css`, `dist/output.css`, `js/app.js`, `js/chat.js`, `js/ui.js`, `js/dom.js`, `js/palette.js`, `service-worker.js`, `vendor/katex/`, `vendor/mermaid.min.js`)**:
+  - Added non-disruptive SW update toast (`abot-cache-v99`, `SKIP_WAITING` on Refresh click).
+  - Added lazy-loaded local **KaTeX** math (`vendor/katex/`, woff2-only) and **Mermaid** diagram rendering (`vendor/mermaid.min.js`, `securityLevel: 'strict'`).
+  - Added code-block **Line numbers** gutter toggle and **Save** file download button, **Export HTML** standalone printable chat snapshot, **Switch model** button on error cards, composer **slash commands** (`/`), **Prompt navigator** (3+ user prompts), **Chat folders** filter bar + modal, **Bulk select** Vault export & delete, **Custom saved prompt presets**, and browser-native **Voice input** (`Permissions-Policy: microphone=(self)`).
 
 ### 3.1.7 - Prompts glass rim, Import chat & cleaner Sources pill
 - **Date**: 2026-12-20

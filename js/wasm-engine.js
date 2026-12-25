@@ -36,9 +36,10 @@ export async function initWasmEngine() {
             return null;
         }
 
-        // Dynamic runtime import prevents static bundler/linter failures
-        const loadDynamic = new Function('specifier', 'return import(specifier)');
-        const wasmModule = await loadDynamic('/vendor/wasm/abot_wasm.js');
+        // Native dynamic import works under strict CSP (`script-src 'self' 'wasm-unsafe-eval'`)
+        // without `unsafe-eval` (unlike `new Function(...)`, which throws EvalError in prod).
+        const wasmPath = '/vendor/wasm/abot_wasm.js';
+        const wasmModule = await import(/* @vite-ignore */ wasmPath);
 
         if (wasmModule && typeof wasmModule.default === 'function') {
             await wasmModule.default();
@@ -164,8 +165,13 @@ export function searchChatsDual(chatsMap, query, maxResults = 30) {
 }
 
 /**
- * Feature 3: Zero-knowledge Client-Side Encryption for Chat Vault
+ * Feature 3: Zero-knowledge Client-Side Encryption for Chat Vault (v2)
+ * Uses random CSPRNG salt/nonce, 600k PBKDF2-HMAC-SHA256 iterations, and omits
+ * plaintext checksums (AEAD guarantees authentication without leaking content equality).
  */
+const VAULT_PBKDF2_V1 = 60000;
+const VAULT_PBKDF2_V2 = 600000;
+
 export async function encryptVaultDual(chatData, passphrase) {
     const jsonStr = JSON.stringify(chatData);
     const now = Date.now();
@@ -178,7 +184,7 @@ export async function encryptVaultDual(chatData, passphrase) {
         }
     }
 
-    // Pure JS Web Crypto API fallback
+    // Pure JS Web Crypto API fallback (AES-256-GCM, 600k PBKDF2, CSPRNG salt/iv)
     const enc = new TextEncoder();
     const salt = window.crypto.getRandomValues(new Uint8Array(16));
     const keyMaterial = await window.crypto.subtle.importKey(
@@ -192,7 +198,7 @@ export async function encryptVaultDual(chatData, passphrase) {
         {
             name: 'PBKDF2',
             salt,
-            iterations: 60000,
+            iterations: VAULT_PBKDF2_V2,
             hash: 'SHA-256',
         },
         keyMaterial,
@@ -208,29 +214,34 @@ export async function encryptVaultDual(chatData, passphrase) {
         enc.encode(jsonStr)
     );
 
-    const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
-    const hashBuffer = await window.crypto.subtle.digest('SHA-256', enc.encode(jsonStr));
-    const checksum = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    const bytesToB64 = (buf) => {
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary);
+    };
 
     return JSON.stringify({
-        format: 'abot-vault-v1',
-        version: 1,
+        format: 'abot-vault-v2',
+        version: 2,
         encrypted: true,
-        salt: b64(salt),
-        nonce: b64(iv),
-        ciphertext: b64(encryptedContent),
-        checksum,
+        iterations: VAULT_PBKDF2_V2,
+        salt: bytesToB64(salt),
+        nonce: bytesToB64(iv),
+        ciphertext: bytesToB64(encryptedContent),
         created_at: now,
         engine: 'WebCrypto (JS Fallback)',
     }, null, 2);
 }
 
 /**
- * Feature 3: Zero-knowledge Client-Side Decryption for Chat Vault
+ * Feature 3: Zero-knowledge Client-Side Decryption for Chat Vault (v2 + legacy v1)
  */
 export async function decryptVaultDual(vaultJsonStr, passphrase) {
     const container = JSON.parse(vaultJsonStr);
-    if (!container.encrypted || container.format !== 'abot-vault-v1') {
+    const isV2 = container.format === 'abot-vault-v2';
+    const isV1 = container.format === 'abot-vault-v1';
+    if (!container.encrypted || (!isV2 && !isV1)) {
         throw new Error('Invalid or unencrypted vault container');
     }
 
@@ -256,6 +267,9 @@ export async function decryptVaultDual(vaultJsonStr, passphrase) {
     const salt = fromB64(container.salt);
     const iv = fromB64(container.nonce);
     const ciphertext = fromB64(container.ciphertext);
+    const iterations = isV2
+        ? Math.min(2000000, Math.max(VAULT_PBKDF2_V1, Number(container.iterations) || VAULT_PBKDF2_V2))
+        : VAULT_PBKDF2_V1;
 
     const keyMaterial = await window.crypto.subtle.importKey(
         'raw',
@@ -268,7 +282,7 @@ export async function decryptVaultDual(vaultJsonStr, passphrase) {
         {
             name: 'PBKDF2',
             salt,
-            iterations: 60000,
+            iterations,
             hash: 'SHA-256',
         },
         keyMaterial,
@@ -284,11 +298,12 @@ export async function decryptVaultDual(vaultJsonStr, passphrase) {
     );
 
     const plainText = dec.decode(decryptedBuf);
-    const hashBuffer = await window.crypto.subtle.digest('SHA-256', enc.encode(plainText));
-    const actualChecksum = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-
-    if (actualChecksum !== container.checksum) {
-        throw new Error('Integrity verification failed: Checksum mismatch');
+    if (isV1 && container.checksum) {
+        const hashBuffer = await window.crypto.subtle.digest('SHA-256', enc.encode(plainText));
+        const actualChecksum = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        if (actualChecksum !== container.checksum) {
+            throw new Error('Integrity verification failed: Checksum mismatch');
+        }
     }
 
     return JSON.parse(plainText);

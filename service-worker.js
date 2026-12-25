@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v98'; // 3.0.10: bugfixes, light code theme, wrap/preview, model search/favs, grouped sidebar, vault/shortcuts/diag modals, offline fonts
+const CACHE_NAME = 'abot-cache-v99'; // 3.1.8: security hardening, vault v2, SW update toast, code/export/slash/folders/voice/math/mermaid
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -50,11 +50,17 @@ self.addEventListener('install', (event) => {
                 console.log('[SW] Caching static assets');
                 return cache.addAll(STATIC_ASSETS);
             })
-            .then(() => self.skipWaiting())
             .catch((error) => {
                 console.log('[SW] Cache failed:', error);
             })
     );
+});
+
+// Allow the page's "Refresh" update toast to activate a waiting worker on demand
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
 });
 
 // Activate event - clean up old caches

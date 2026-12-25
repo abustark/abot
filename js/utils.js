@@ -236,6 +236,18 @@ const FORBIDDEN_TAGS = new Set([
     'form', 'input', 'button', 'textarea', 'select', 'meta', 'link', 'base'
 ]);
 
+const isSafeSanitizedUrl = (rawValue, allowMailto) => {
+    // Strip ASCII control chars & whitespace (browser scheme-normalization bypass defense)
+    // eslint-disable-next-line no-control-regex
+    const compact = String(rawValue || '').replace(/[\u0000-\u0020]+/g, '');
+    if (!compact) return false;
+    const lower = compact.toLowerCase();
+    if (lower.startsWith('https://') || lower.startsWith('http://')) return true;
+    if (allowMailto && lower.startsWith('mailto:')) return true;
+    if (lower.startsWith('#') || lower.startsWith('./') || lower.startsWith('../')) return true;
+    return lower.startsWith('/') && !lower.startsWith('//');
+};
+
 export function sanitizeHtml(rawHtml) {
     if (!rawHtml) return '';
     if (typeof document === 'undefined') return String(rawHtml);
@@ -246,6 +258,10 @@ export function sanitizeHtml(rawHtml) {
     const sanitizeNode = (node) => {
         const children = Array.from(node.childNodes);
         for (const child of children) {
+            if (child.nodeType === 8) {
+                child.remove();
+                continue;
+            }
             if (child.nodeType === (typeof Node !== 'undefined' ? Node.ELEMENT_NODE : 1)) {
                 const tagName = child.tagName.toLowerCase();
                 if (FORBIDDEN_TAGS.has(tagName) || !ALLOWED_TAGS.has(tagName)) {
@@ -263,8 +279,7 @@ export function sanitizeHtml(rawHtml) {
                     }
 
                     if (attrName === 'href' || attrName === 'src') {
-                        const trimmed = attrValue.trim();
-                        if (/^(javascript|data|vbscript):/i.test(trimmed)) {
+                        if (!isSafeSanitizedUrl(attrValue, attrName === 'href')) {
                             child.removeAttribute(attr.name);
                             continue;
                         }

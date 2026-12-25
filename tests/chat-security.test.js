@@ -248,4 +248,31 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   assert(groundedMsgs[0].role === 'system' && groundedMsgs[0].content.includes('ABot ALREADY ran a live web search') && !groundedMsgs[0].content.includes('https://nodejs.org'), 'grounded system prompt overrides refusal without duplicating snippets');
   assert(groundedMsgs[1].role === 'user' && groundedMsgs[1].content.includes('<web_search_results') && groundedMsgs[1].content.includes('[1] Node Releases') && groundedMsgs[1].content.includes('Latest Node LTS?'), 'grounded results attach right before latest user prompt');
   assert(!origMsgs[1].content.includes('<web_search_results'), 'original messages array is not mutated');
+
+  // --- clientIp proxy-trust guard ---
+  const prevVercel = process.env.VERCEL;
+  const prevTrust = process.env.TRUST_PROXY;
+  delete process.env.VERCEL;
+  delete process.env.TRUST_PROXY;
+  assert(sec.clientIp({ headers: { 'x-forwarded-for': '1.2.3.4' }, socket: { remoteAddress: '127.0.0.1' } }) === '127.0.0.1', 'untrusted proxy ignores spoofed X-Forwarded-For');
+  process.env.TRUST_PROXY = '1';
+  assert(sec.clientIp({ headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }, socket: { remoteAddress: '127.0.0.1' } }) === '1.2.3.4', 'trusted proxy reads X-Forwarded-For');
+  if (prevVercel === undefined) delete process.env.VERCEL; else process.env.VERCEL = prevVercel;
+  if (prevTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = prevTrust;
+
+  // --- MODEL_CONFIG <-> ALLOWED_MODEL_IDS drift guard ---
+  const fs = require('fs');
+  const path = require('path');
+  const cfgSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'config.js'), 'utf8');
+  const blockMatch = cfgSrc.match(/export const MODEL_CONFIG = \{([\s\S]*?)\n\};/);
+  assert(blockMatch, 'MODEL_CONFIG block located in js/config.js');
+  const cfgKeys = [...blockMatch[1].matchAll(/^\s*'([^']+)'\s*:/gm)].map((m) => m[1]);
+  assert(cfgKeys.length > 0, 'MODEL_CONFIG contains model keys');
+  const cfgSet = new Set(cfgKeys);
+  for (const k of cfgSet) {
+    assert(sec.ALLOWED_MODEL_IDS.has(k), `MODEL_CONFIG key missing from ALLOWED_MODEL_IDS: ${k}`);
+  }
+  for (const k of sec.ALLOWED_MODEL_IDS) {
+    assert(cfgSet.has(k), `ALLOWED_MODEL_IDS key missing from MODEL_CONFIG: ${k}`);
+  }
 }

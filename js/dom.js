@@ -129,6 +129,23 @@ dom.diagCloseBtn = document.getElementById('diagCloseBtn');
 dom.diagDoneBtn = document.getElementById('diagDoneBtn');
 dom.diagResetCacheBtn = document.getElementById('diagResetCacheBtn');
 dom.diagStats = document.getElementById('diagStats');
+dom.voiceInputBtn = document.getElementById('voiceInputBtn');
+dom.slashMenu = document.getElementById('slashMenu');
+dom.promptNavWrap = document.getElementById('promptNavWrap');
+dom.promptNavBtn = document.getElementById('promptNavBtn');
+dom.promptNavPanel = document.getElementById('promptNavPanel');
+dom.folderModal = document.getElementById('folderModal');
+dom.folderOverlay = document.getElementById('folderOverlay');
+dom.folderForm = document.getElementById('folderForm');
+dom.folderInput = document.getElementById('folderInput');
+dom.folderCancelBtn = document.getElementById('folderCancelBtn');
+dom.bulkSelectBtn = document.getElementById('bulkSelectBtn');
+dom.bulkActionBar = document.getElementById('bulkActionBar');
+dom.bulkExportVaultBtn = document.getElementById('bulkExportVaultBtn');
+dom.bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+dom.bulkDoneBtn = document.getElementById('bulkDoneBtn');
+dom.customPresetName = document.getElementById('customPresetName');
+dom.saveCustomPresetBtn = document.getElementById('saveCustomPresetBtn');
 
 export function initDomExtras() {
 dom.promptLibrary = document.getElementById('promptLibrary');

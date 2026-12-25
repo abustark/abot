@@ -93,6 +93,130 @@ const buildStaticPreviewDoc = (code, rawLang) => {
     return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:12px;font-family:system-ui,sans-serif;color:#16130f;background:#fff;}</style></head><body>${content}</body></html>`;
 };
 
+const LANG_EXT_MAP = {
+    js: 'js', javascript: 'js', jsx: 'jsx', ts: 'ts', typescript: 'ts', tsx: 'tsx',
+    py: 'py', python: 'py', sh: 'sh', bash: 'sh', shell: 'sh', zsh: 'sh',
+    ps1: 'ps1', powershell: 'ps1', json: 'json', html: 'html', htm: 'html',
+    xml: 'xml', svg: 'svg', css: 'css', scss: 'scss', sql: 'sql', yml: 'yml',
+    yaml: 'yml', md: 'md', markdown: 'md', java: 'java', c: 'c', cpp: 'cpp',
+    cs: 'cs', go: 'go', rs: 'rs', rust: 'rs', php: 'php', rb: 'rb', kt: 'kt',
+    swift: 'swift', diff: 'diff', ini: 'ini', toml: 'toml', dockerfile: 'Dockerfile',
+    mermaid: 'mmd',
+};
+
+let katexLoadPromise = null;
+const loadKatex = () => {
+    if (window.katex && window.renderMathInElement) return Promise.resolve(true);
+    if (!katexLoadPromise) {
+        katexLoadPromise = new Promise((resolve) => {
+            if (!document.querySelector('link[data-katex-css]')) {
+                const css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = '/vendor/katex/katex.min.css';
+                css.dataset.katexCss = '1';
+                document.head.appendChild(css);
+            }
+            const loadAutoRender = () => {
+                if (window.renderMathInElement) { resolve(true); return; }
+                const ar = document.createElement('script');
+                ar.src = '/vendor/katex/auto-render.min.js';
+                ar.onload = () => resolve(!!window.renderMathInElement);
+                ar.onerror = () => resolve(false);
+                document.head.appendChild(ar);
+            };
+            if (window.katex) { loadAutoRender(); return; }
+            const s = document.createElement('script');
+            s.src = '/vendor/katex/katex.min.js';
+            s.onload = loadAutoRender;
+            s.onerror = () => resolve(false);
+            document.head.appendChild(s);
+        });
+    }
+    return katexLoadPromise;
+};
+
+let mermaidLoadPromise = null;
+let mermaidSeq = 0;
+const loadMermaid = () => {
+    if (window.mermaid) return Promise.resolve(true);
+    if (!mermaidLoadPromise) {
+        mermaidLoadPromise = new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = '/vendor/mermaid.min.js';
+            s.onload = () => resolve(!!window.mermaid);
+            s.onerror = () => resolve(false);
+            document.head.appendChild(s);
+        });
+    }
+    return mermaidLoadPromise;
+};
+
+const renderRichBlocks = (rootEl) => {
+    if (!rootEl) return;
+    // Lazy Mermaid diagram rendering (strict security level, local vendored script)
+    const mermaidCodes = Array.from(rootEl.querySelectorAll('pre code.language-mermaid'));
+    if (mermaidCodes.length) {
+        loadMermaid().then(async (ok) => {
+            if (!ok || !window.mermaid) return;
+            const dark = document.documentElement.classList.contains('dark');
+            try {
+                window.mermaid.initialize({
+                    startOnLoad: false,
+                    securityLevel: 'strict',
+                    theme: dark ? 'dark' : 'default',
+                });
+            } catch { return; }
+            for (const codeEl of mermaidCodes) {
+                const pre = codeEl.parentElement;
+                if (!pre || pre.dataset.mermaidDone === '1') continue;
+                pre.dataset.mermaidDone = '1';
+                const src = codeEl.textContent || '';
+                if (!src.trim()) continue;
+                try {
+                    const outId = `abot-mermaid-${Date.now()}-${++mermaidSeq}`;
+                    const { svg } = await window.mermaid.render(outId, src);
+                    const holder = document.createElement('div');
+                    holder.className = 'mermaid-diagram';
+                    holder.setAttribute('role', 'img');
+                    holder.setAttribute('aria-label', 'Rendered diagram');
+                    holder.innerHTML = svg;
+                    // Defense-in-depth: strip any stray script/event attrs from generated SVG
+                    holder.querySelectorAll('script, foreignObject').forEach((n) => n.remove());
+                    pre.replaceWith(holder);
+                } catch {
+                    // Leave raw Mermaid code block readable on syntax error
+                }
+            }
+        });
+    }
+
+    // Lazy KaTeX math rendering (only loads if math delimiters appear in prose text)
+    const contentNodes = Array.from(rootEl.querySelectorAll('.content-span'));
+    const hasMath = contentNodes.some((el) => /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(^|[^\\])\$[^$\n]+\$/.test(el.textContent || ''));
+    if (hasMath) {
+        loadKatex().then((ok) => {
+            if (!ok || !window.renderMathInElement) return;
+            for (const el of contentNodes) {
+                if (el.dataset.mathDone === '1') continue;
+                el.dataset.mathDone = '1';
+                try {
+                    window.renderMathInElement(el, {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '\\[', right: '\\]', display: true },
+                            { left: '\\(', right: '\\)', display: false },
+                            { left: '$', right: '$', display: false },
+                        ],
+                        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+                        throwOnError: false,
+                        trust: false,
+                    });
+                } catch { }
+            }
+        });
+    }
+};
+
 const decorateCodeBlock = (block) => {
     const pre = block.parentElement;
     if (!pre || pre.dataset.decorated === '1') return;
@@ -108,6 +232,51 @@ const decorateCodeBlock = (block) => {
 
     const actions = document.createElement('div');
     actions.className = 'code-block-actions';
+
+    const linesBtn = document.createElement('button');
+    linesBtn.type = 'button';
+    linesBtn.className = 'code-action-btn lines-code-btn';
+    linesBtn.setAttribute('aria-pressed', 'false');
+    linesBtn.setAttribute('aria-label', 'Toggle line numbers');
+    linesBtn.textContent = 'Lines';
+    let gutterEl = null;
+    linesBtn.addEventListener('click', () => {
+        const active = pre.classList.toggle('code-numbered');
+        linesBtn.setAttribute('aria-pressed', String(active));
+        if (active) {
+            const count = Math.max(1, (block.textContent || '').replace(/\n$/, '').split('\n').length);
+            if (!gutterEl) {
+                gutterEl = document.createElement('span');
+                gutterEl.className = 'code-gutter';
+                gutterEl.setAttribute('aria-hidden', 'true');
+            }
+            gutterEl.textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n');
+            if (!gutterEl.parentElement) pre.insertBefore(gutterEl, block);
+        } else if (gutterEl && gutterEl.parentElement) {
+            gutterEl.remove();
+        }
+    });
+
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'code-action-btn download-code-btn';
+    dlBtn.setAttribute('aria-label', 'Download code file');
+    dlBtn.textContent = 'Save';
+    dlBtn.addEventListener('click', () => {
+        const rawLang = detectRawLanguage(block);
+        const ext = LANG_EXT_MAP[rawLang] || 'txt';
+        const filename = ext === 'Dockerfile' ? 'Dockerfile' : `snippet.${ext}`;
+        const blob = new Blob([block.textContent || ''], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Saved ${filename}`);
+    });
 
     const wrapBtn = document.createElement('button');
     wrapBtn.type = 'button';
@@ -162,7 +331,9 @@ const decorateCodeBlock = (block) => {
             .catch(() => showToast('Failed to copy code', 'error'));
     });
 
+    actions.appendChild(linesBtn);
     actions.appendChild(wrapBtn);
+    actions.appendChild(dlBtn);
     actions.appendChild(copyBtn);
     attachPreviewIfEligible();
     header.appendChild(lang);
@@ -291,6 +462,41 @@ export const exportChatMarkdown = (chatId) => {
     showToast('Chat exported as Markdown!');
 };
 
+export const exportChatHtml = (chatId) => {
+    const chat = state.chats[chatId];
+    if (!chat) return;
+    const bodyRows = (chat.messages || []).map((msg) => {
+        if (msg.isError) return '';
+        const isUser = msg.role === 'user';
+        const label = isUser ? 'You' : (MODEL_CONFIG[msg.model]?.name || msg.model || 'AI');
+        const cleaned = isUser ? escapeHtmlStr(msg.content) : renderMarkdownDual(splitInlineThinkTags(msg.content).cleanContent);
+        const thinkingHtml = !isUser && msg.thinking
+            ? `<details class="think"><summary>Thought process</summary><div>${renderMarkdownDual(String(msg.thinking))}</div></details>`
+            : '';
+        const sources = !isUser && Array.isArray(msg.sources)
+            ? msg.sources.map((s) => ({ title: s?.title, url: safeSourceUrl(s?.url)?.href })).filter((s) => s.url)
+            : [];
+        const sourcesHtml = sources.length
+            ? `<div class="sources"><strong>Sources:</strong><ul>${sources.map((s) => `<li><a href="${escapeHtmlStr(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHtmlStr(s.title || s.url)}</a></li>`).join('')}</ul></div>`
+            : '';
+        return `<article class="msg ${isUser ? 'user' : 'ai'}"><header>${escapeHtmlStr(label)}</header>${thinkingHtml}<div class="body">${cleaned}</div>${sourcesHtml}</article>`;
+    }).join('\n');
+    const title = escapeHtmlStr(chat.name || 'ABot Chat');
+    const exportedAt = escapeHtmlStr(new Date().toLocaleString());
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — ABot</title><style>:root{--bg:#f7f6f3;--ink:#16130f;--muted:#686058;--card:#efece6;--accent:#7d1f3d;--line:#dbd6cd}@media (prefers-color-scheme:dark){:root{--bg:#141210;--ink:#f5f2ec;--muted:#a8a096;--card:#1f1c19;--accent:#e08a9e;--line:#322e29}}*{box-sizing:border-box}body{margin:0;padding:2rem 1rem;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,sans-serif}main{max-width:760px;margin:0 auto}h1{font-size:1.5rem;margin:0 0 .25rem}.meta{color:var(--muted);font-size:.82rem;margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid var(--line)}.msg{margin:1.25rem 0;padding:1rem 1.15rem;border-radius:14px;border:1px solid var(--line);background:var(--card)}.msg.ai{background:transparent;border-color:transparent;padding-inline:0}.msg header{font-size:.75rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin-bottom:.45rem}.msg.user .body{white-space:pre-wrap}pre{overflow:auto;padding:.85rem;border-radius:10px;background:var(--card);border:1px solid var(--line)}code{font-family:ui-monospace,Consolas,monospace;font-size:.88em}a{color:var(--accent)}details.think{margin:.4rem 0 .8rem;padding:.5rem .75rem;border-left:2px solid var(--line);color:var(--muted);font-size:.9rem}.sources{margin-top:.75rem;font-size:.85rem;color:var(--muted)}@media print{body{padding:0;background:#fff;color:#000}.msg{break-inside:avoid}}</style></head><body><main><h1>${title}</h1><div class="meta">Exported from ABot · ${exportedAt}</div>${bodyRows}</main></body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (chat.name || 'chat').replace(/[^a-z0-9]/gi, '_').toLowerCase();
+    a.download = `abot_chat_${safeName}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Chat exported as HTML!');
+};
+
 export const exportChat = (chatId) => {
     if (!state.chats[chatId]) return;
     const chat = state.chats[chatId];
@@ -378,6 +584,60 @@ export const exportAllChatsVault = async (passphrase) => {
     }
 };
 
+const sanitizeImportedMessages = (rawMsgs) => {
+    if (!Array.isArray(rawMsgs)) return [];
+    const allowedRoles = new Set(['user', 'assistant', 'system']);
+    return rawMsgs
+        .filter((m) => m && typeof m === 'object' && allowedRoles.has(m.role) && typeof m.content === 'string')
+        .slice(0, 500)
+        .map((m) => {
+            const clean = {
+                role: m.role,
+                content: m.content.slice(0, 64000),
+            };
+            if (typeof m.model === 'string' && MODEL_CONFIG[m.model]) clean.model = m.model;
+            if (Number.isFinite(Number(m.ts))) clean.ts = Number(m.ts);
+            if (typeof m.thinking === 'string') clean.thinking = m.thinking.slice(0, 64000);
+            if (typeof m.searched === 'boolean') clean.searched = m.searched;
+            if (typeof m.isError === 'boolean') clean.isError = m.isError;
+            if (Number.isFinite(Number(m.thinkingDurationSec))) clean.thinkingDurationSec = Number(m.thinkingDurationSec);
+            if (Number.isFinite(Number(m.searchDurationSec))) clean.searchDurationSec = Number(m.searchDurationSec);
+            if (Array.isArray(m.searchQueries)) {
+                clean.searchQueries = m.searchQueries.filter((q) => typeof q === 'string').slice(0, 12).map((q) => q.slice(0, 200));
+            }
+            if (Array.isArray(m.sources)) {
+                clean.sources = m.sources
+                    .map((s) => {
+                        const u = safeSourceUrl(s?.url);
+                        if (!u) return null;
+                        return { title: String(s?.title || u.hostname).slice(0, 140), url: u.href, snippet: String(s?.snippet || '').slice(0, 320) };
+                    })
+                    .filter(Boolean)
+                    .slice(0, 20);
+            }
+            return clean;
+        });
+};
+
+const sanitizeImportedChat = (item, newChatId) => {
+    const clean = {
+        id: newChatId,
+        name: String(item.name || 'Imported Chat').trim().slice(0, 200) || 'Imported Chat',
+        model: (typeof item.model === 'string' && MODEL_CONFIG[item.model]) ? item.model : Object.keys(MODEL_CONFIG)[0],
+        systemPrompt: String(resolveSystemPrompt(item.systemPrompt)).slice(0, 16000),
+        messages: sanitizeImportedMessages(item.messages),
+        pinned: !!item.pinned,
+    };
+    if (typeof item.folder === 'string' && item.folder.trim()) {
+        clean.folder = item.folder.trim().slice(0, 40);
+    }
+    if (Array.isArray(item.tags)) {
+        const tags = [...new Set(item.tags.filter((t) => typeof t === 'string').map((t) => t.trim().slice(0, 24)).filter(Boolean))].slice(0, 8);
+        if (tags.length) clean.tags = tags;
+    }
+    return clean;
+};
+
 export const importChat = (file) => {
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -389,7 +649,7 @@ export const importChat = (file) => {
 
         try {
             let imported = JSON.parse(e.target.result);
-            if (imported && imported.format === 'abot-vault-v1' && imported.encrypted) {
+            if (imported && (imported.format === 'abot-vault-v1' || imported.format === 'abot-vault-v2') && imported.encrypted) {
                 const passphrase = await requestVaultPassphrase({
                     mode: 'decrypt',
                     title: 'Decrypt Vault Backup',
@@ -407,14 +667,7 @@ export const importChat = (file) => {
                 for (const item of imported.chats) {
                     if (!item || !item.name || !Array.isArray(item.messages)) continue;
                     const newChatId = String(Date.now() + count);
-                    const newChatData = {
-                        id: newChatId,
-                        name: item.name,
-                        model: MODEL_CONFIG[item.model] ? item.model : Object.keys(MODEL_CONFIG)[0],
-                        systemPrompt: resolveSystemPrompt(item.systemPrompt),
-                        messages: item.messages,
-                        pinned: !!item.pinned,
-                    };
+                    const newChatData = sanitizeImportedChat(item, newChatId);
                     await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(newChatId).set(newChatData);
                     state.chats[newChatId] = newChatData;
                     lastId = newChatId;
@@ -430,14 +683,7 @@ export const importChat = (file) => {
             }
             if (imported && imported.name && Array.isArray(imported.messages)) {
                 const newChatId = String(Date.now());
-                const newChatData = {
-                    id: newChatId,
-                    name: imported.name || "Imported Chat",
-                    model: imported.model || Object.keys(MODEL_CONFIG)[0],
-                    systemPrompt: resolveSystemPrompt(imported.systemPrompt),
-                    messages: imported.messages,
-                    pinned: !!imported.pinned,
-                };
+                const newChatData = sanitizeImportedChat(imported, newChatId);
 
                 await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(newChatId).set(newChatData);
 
@@ -546,13 +792,127 @@ const getChatGroupLabel = (chat) => {
     return 'Older';
 };
 
+let activeFolderFilter = '';
+let bulkSelectMode = false;
+const selectedChatIds = new Set();
+
+export const setActiveFolderFilter = (folder) => {
+    activeFolderFilter = String(folder || '');
+    renderChatList(dom.searchChats?.value || '');
+};
+
+export const setBulkSelectMode = (enabled) => {
+    bulkSelectMode = !!enabled;
+    if (!bulkSelectMode) selectedChatIds.clear();
+    renderChatList(dom.searchChats?.value || '');
+};
+
+export const isBulkSelectMode = () => bulkSelectMode;
+
+export const getSelectedChatIds = () => [...selectedChatIds];
+
+export const setChatFolder = async (chatId, rawFolder) => {
+    const chat = state.chats[chatId];
+    const currentUser = state.auth.currentUser;
+    if (!chat || !currentUser) return;
+    const clean = String(rawFolder || '').trim().slice(0, 40);
+    chat.folder = clean;
+    renderChatList(dom.searchChats?.value || '');
+    try {
+        await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(String(chatId)).update({ folder: clean });
+        showToast(clean ? `Moved to "${clean}"` : 'Removed from folder', 'info');
+    } catch (err) {
+        console.error('Failed to update chat folder:', err);
+        showToast('Could not update folder.', 'error');
+    }
+};
+
+export const exportSelectedChatsVault = async () => {
+    const ids = [...selectedChatIds].filter((id) => state.chats[id]);
+    if (!ids.length) {
+        showToast('Select at least one chat first.', 'info');
+        return;
+    }
+    const chosen = ids.map((id) => state.chats[id]);
+    const secret = await requestVaultPassphrase({
+        mode: 'export',
+        title: `Export ${chosen.length} Selected Chat${chosen.length === 1 ? '' : 's'}`,
+        description: 'Encrypt the selected chats into one zero-knowledge vault file.',
+    });
+    if (!secret || !secret.trim()) {
+        showToast('Vault export cancelled.', 'info');
+        return;
+    }
+    try {
+        const bundle = { format: 'abot-vault-bundle-v1', exportedAt: Date.now(), chats: chosen };
+        const vaultJson = await encryptVaultDual(bundle, secret);
+        const blob = new Blob([vaultJson], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.download = `abot_selected_${chosen.length}_${dateTag}.vault.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${chosen.length} chats into encrypted vault!`);
+        setBulkSelectMode(false);
+    } catch (err) {
+        console.error('Selected vault export error:', err);
+        showToast('Vault export failed.', 'error');
+    }
+};
+
+const syncBulkActionBar = () => {
+    const bar = document.getElementById('bulkActionBar');
+    const countEl = document.getElementById('bulkSelectedCount');
+    const toggleBtn = document.getElementById('bulkSelectBtn');
+    if (toggleBtn) toggleBtn.setAttribute('aria-pressed', String(bulkSelectMode));
+    if (!bar) return;
+    bar.classList.toggle('hidden', !bulkSelectMode);
+    if (countEl) countEl.textContent = `${selectedChatIds.size} selected`;
+};
+
+const renderFolderFilterBar = () => {
+    const bar = document.getElementById('folderFilterBar');
+    if (!bar) return;
+    const folders = [...new Set(Object.values(state.chats).map((c) => String(c.folder || '').trim()).filter(Boolean))].sort();
+    if (!folders.length) {
+        activeFolderFilter = '';
+        bar.innerHTML = '';
+        bar.classList.add('hidden');
+        return;
+    }
+    if (activeFolderFilter && !folders.includes(activeFolderFilter)) activeFolderFilter = '';
+    bar.classList.remove('hidden');
+    bar.innerHTML = '';
+    const mkChip = (label, value) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = activeFolderFilter === value;
+        btn.className = `folder-chip${isActive ? ' folder-chip-active' : ''}`;
+        btn.setAttribute('aria-pressed', String(isActive));
+        btn.textContent = label;
+        btn.addEventListener('click', () => setActiveFolderFilter(value));
+        return btn;
+    };
+    bar.appendChild(mkChip('All', ''));
+    folders.forEach((f) => bar.appendChild(mkChip(f, f)));
+};
+
 export const renderChatList = (searchTerm = '') => {
+    renderFolderFilterBar();
+    syncBulkActionBar();
     dom.chatList.innerHTML = '';
     const isFirstPaint = !chatListPainted;
     chatListPainted = true;
     const trimmed = searchTerm.trim().toLowerCase();
     const filteredChats = Object.values(state.chats)
-        .filter((chat) => (chat.name || '').toLowerCase().includes(trimmed))
+        .filter((chat) => {
+            if (activeFolderFilter && String(chat.folder || '').trim() !== activeFolderFilter) return false;
+            return (chat.name || '').toLowerCase().includes(trimmed);
+        })
         .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (Number(b.id) - Number(a.id)) || String(b.id).localeCompare(String(a.id)));
 
     let lastGroup = null;
@@ -568,20 +928,42 @@ export const renderChatList = (searchTerm = '') => {
             }
         }
         const chatKey = String(chat.id);
+        const safeChatKey = escapeHtmlStr(chatKey);
         const isNewRow = !isFirstPaint && !renderedChatIds.has(chatKey);
         renderedChatIds.add(chatKey);
         const pinLabel = chat.pinned ? 'Unpin' : 'Pin';
+        const folderBadge = chat.folder && !activeFolderFilter
+            ? `<span class="chat-folder-badge">${escapeHtmlStr(chat.folder)}</span>`
+            : '';
+        const checkedAttr = selectedChatIds.has(chatKey) ? ' checked' : '';
         const chatItemContainer = document.createElement('div');
         chatItemContainer.className = `relative chat-list-item group ${String(chat.id) === String(state.activeChatId) ? 'active' : ''}${isNewRow ? ' chat-item-enter' : ''}`;
-        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}"><a href="#" class="flex-1 flex items-center gap-1.5 px-3 py-2.5 text-sm truncate" data-chat-id="${chat.id}">${chat.pinned ? '<svg class="w-3 h-3 text-coral flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>' : ''}<span class="chat-name-span truncate"></span></a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-40 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="pin-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">${pinLabel}</button><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export JSON</button><button type="button" role="menuitem" class="export-md-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Markdown</button><button type="button" role="menuitem" class="export-vault-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Vault</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
+        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}">${bulkSelectMode ? `<label class="pl-2.5 pr-1 flex items-center cursor-pointer"><input type="checkbox" class="bulk-chat-cb accent-coral w-4 h-4 rounded" aria-label="Select chat"${checkedAttr}></label>` : ''}<a href="#" class="flex-1 flex items-center gap-1.5 px-3 py-2.5 text-sm truncate min-w-0" data-chat-id="${safeChatKey}">${chat.pinned ? '<svg class="w-3 h-3 text-coral flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>' : ''}<span class="chat-name-span truncate"></span>${folderBadge}</a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors${bulkSelectMode ? ' hidden' : ''}" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-44 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="pin-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">${pinLabel}</button><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="folder-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Set folder</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export JSON</button><button type="button" role="menuitem" class="export-md-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Markdown</button><button type="button" role="menuitem" class="export-html-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export HTML</button><button type="button" role="menuitem" class="export-vault-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Vault</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
         const nameSpan = chatItemContainer.querySelector('.chat-name-span');
         const renameInput = chatItemContainer.querySelector('.chat-rename-input');
         nameSpan.textContent = chat.name;
         renameInput.value = chat.name;
+        const cb = chatItemContainer.querySelector('.bulk-chat-cb');
+        if (cb) {
+            cb.addEventListener('change', (e) => {
+                e.stopPropagation();
+                if (cb.checked) selectedChatIds.add(chatKey);
+                else selectedChatIds.delete(chatKey);
+                syncBulkActionBar();
+            });
+        }
         const saveRename = () => { renameChat(chat.id, renameInput.value); };
         renameInput.addEventListener('keydown', e => { if (e.key === 'Enter') { saveRename(); renameInput.blur(); } else if (e.key === 'Escape') { renameInput.blur(); } });
         renameInput.addEventListener('blur', () => { nameSpan.classList.remove('hidden'); renameInput.classList.add('hidden'); renderChatList(dom.searchChats.value); });
-        chatItemContainer.querySelector('a').addEventListener('click', e => { e.preventDefault(); switchChat(chat.id); });
+        chatItemContainer.querySelector('a').addEventListener('click', e => {
+            e.preventDefault();
+            if (bulkSelectMode && cb) {
+                cb.checked = !cb.checked;
+                cb.dispatchEvent(new Event('change'));
+                return;
+            }
+            switchChat(chat.id);
+        });
         const optionsBtn = chatItemContainer.querySelector('.chat-options-btn');
         const optionsMenu = chatItemContainer.querySelector('.chat-options-menu');
         const optionsItems = [...optionsMenu.querySelectorAll('button')];
@@ -622,8 +1004,10 @@ export const renderChatList = (searchTerm = '') => {
         });
         chatItemContainer.querySelector('.pin-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); setOptionsMenuOpen(false); togglePinChat(chat.id); });
         chatItemContainer.querySelector('.rename-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); nameSpan.classList.add('hidden'); renameInput.classList.remove('hidden'); renameInput.focus(); renameInput.select(); setOptionsMenuOpen(false); });
+        chatItemContainer.querySelector('.folder-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); setOptionsMenuOpen(false); window.__abotOpenFolderModal?.(chat.id); });
         chatItemContainer.querySelector('.export-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChat(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.export-md-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatMarkdown(chat.id); setOptionsMenuOpen(false); });
+        chatItemContainer.querySelector('.export-html-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatHtml(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.export-vault-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatVault(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.delete-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); setOptionsMenuOpen(false); deleteChat(chat.id); });
         dom.chatList.appendChild(chatItemContainer);
@@ -870,7 +1254,9 @@ export const createNewChat = async () => {
 // the composer, send again). Error cards deeper in the history must stay
 // text-only — regenerate pops everything above the prompt, so retrying a
 // stale error would silently drop every message sent after it.
-const RETRY_BTN_HTML = `<button class="retry-btn mt-3 inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-btn border border-danger/40 text-danger hover:bg-danger/10 transition-colors" aria-label="Retry" data-tooltip="Retry this message"><svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>Retry</button>`;
+const RETRY_BTN_HTML = `<button type="button" class="retry-btn inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-btn border border-danger/40 text-danger hover:bg-danger/10 transition-colors" aria-label="Retry" data-tooltip="Retry this message"><svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>Retry</button>`;
+const SWITCH_MODEL_BTN_HTML = `<button type="button" class="switch-model-btn inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-btn border border-hairline text-ink hover:border-coral/50 hover:text-coral transition-colors" aria-label="Switch model" data-tooltip="Try a different model">Switch model</button>`;
+const ERROR_ACTIONS_HTML = `<div class="flex flex-wrap items-center gap-2 mt-3">${RETRY_BTN_HTML}${SWITCH_MODEL_BTN_HTML}</div>`;
 
 // 2.4.9 (owner spec): the per-message action buttons, hoisted to module
 // scope so the static end-of-reply row reuses the exact same markup.
@@ -963,6 +1349,11 @@ const wireMessageActions = (container, msgIndex) => {
         btn.dataset.wired = '1';
         btn.addEventListener('click', (e) => { e.stopPropagation(); regenerateLastResponse(); });
     });
+    container.querySelectorAll('.switch-model-btn').forEach((btn) => {
+        if (btn.dataset.wired) return;
+        btn.dataset.wired = '1';
+        btn.addEventListener('click', (e) => { e.stopPropagation(); window.__abotOpenModelPanel?.(); });
+    });
     container.querySelectorAll('.branch-msg-btn').forEach((btn) => {
         if (btn.dataset.wired) return;
         btn.dataset.wired = '1';
@@ -989,7 +1380,8 @@ const escapeHtmlStr = (t) => String(t || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 const safeSourceUrl = (raw) => {
     try {
@@ -1287,9 +1679,9 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
         // (the "error looks like a second loading bubble" bug).
         // 2.2.4 (audit): only the LAST message may carry Retry (see the const above).
         const isTrailingError = typeof options.index === 'number' && options.index === currentChat.messages.length - 1;
-        messageContent = `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>${isTrailingError ? RETRY_BTN_HTML : ''}`;
+        messageContent = `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${escapeHtmlStr(text)}</div>${isTrailingError ? ERROR_ACTIONS_HTML : ''}`;
     } else if (isUser) {
-        messageContent = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        messageContent = escapeHtmlStr(text);
     } else {
                         const uniqueId = `bot-msg-${Date.now()}-${++botMsgSeq}`;
         if (isHistory) {
@@ -1304,7 +1696,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                             });
                             const sourcesFooterHtml = buildSourcesFooterHtml(message.sources, { open: false });
                             messageContent = message.isError
-                                ? `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+                                ? `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${escapeHtmlStr(text)}</div>`
                                 : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}" class="content-span">${renderMarkdownDual(cleanContent)}</span>${sourcesFooterHtml}`;
         } else {
             messageContent = `<span id="${uniqueId}">${TYPING_INDICATOR_HTML}</span>`;
@@ -1367,7 +1759,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                                     <div class="w-5 h-5 rounded-md ${providerColor.dot} flex items-center justify-center flex-shrink-0">
                                          <span class="text-white text-[9.5px] font-semibold leading-none">${getModelMonogram(modelConf.name, messageModel || currentChat.model)}</span>
                                     </div>
-                                    <span class="text-xs font-semibold ${providerColor.text}">${modelConf.name}</span>
+                                    <span class="text-xs font-semibold ${providerColor.text}">${escapeHtmlStr(modelConf.name)}</span>
                                     ${showTs ? `<span class="text-[11px] text-muted msg-timestamp">${formatRelativeTime(message.ts)}</span>` : ''}
                                     <div class="ml-auto flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                                         ${aiActionsHtml}
@@ -1420,12 +1812,13 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     dom.chatHistory.appendChild(messageEl);
     window.__abotFollowBottom?.(); // v2.0.15: keep up if the user is parked at the bottom
 
-    // Syntax Highlighting for AI messages
+    // Syntax Highlighting + rich KaTeX/Mermaid rendering for AI messages
     if (!isUser) {
         messageEl.querySelectorAll('pre code').forEach(block => {
             highlightWhenReady(block);
-            decorateCodeBlock(block); // 2.9.7: header + language label + Copy
+            decorateCodeBlock(block); // 2.9.7: header + language label + Lines + Wrap + Save + Copy
         });
+        renderRichBlocks(messageEl);
     }
 
     // 2.2.8: the "Show more" collapse for long replies was removed (owner
@@ -1463,21 +1856,20 @@ export const renderSearchResults = (term) => {
         dom.searchResults.innerHTML = '<div class="text-sm text-muted px-2 py-1">No matches found.</div>';
         return;
     }
-    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const highlightText = (snippet, query) => {
         const raw = String(snippet || '');
         const needle = String(query || '').trim();
-        if (!needle) return esc(raw);
+        if (!needle) return escapeHtmlStr(raw);
         const idx = raw.toLowerCase().indexOf(needle.toLowerCase());
-        if (idx === -1) return esc(raw);
-        return `${esc(raw.slice(0, idx))}<mark class="search-match">${esc(raw.slice(idx, idx + needle.length))}</mark>${esc(raw.slice(idx + needle.length))}`;
+        if (idx === -1) return escapeHtmlStr(raw);
+        return `${escapeHtmlStr(raw.slice(0, idx))}<mark class="search-match">${escapeHtmlStr(raw.slice(idx, idx + needle.length))}</mark>${escapeHtmlStr(raw.slice(idx + needle.length))}`;
     };
     dom.searchResults.innerHTML = results.map((r) => `
         <button type="button" class="search-result w-full text-left px-3 py-2 rounded-btn bg-canvas dark:bg-card border border-hairline hover:border-coral transition-colors"
-            data-chat-id="${esc(r.chatId)}" data-msg-index="${r.index}">
+            data-chat-id="${escapeHtmlStr(r.chatId)}" data-msg-index="${r.index}">
             <span class="flex items-center justify-between gap-2">
-                <span class="text-xs font-medium text-coral truncate">${esc(r.chatName)}</span>
-                ${r.matchField && r.matchField !== 'message' ? `<span class="text-[10px] uppercase tracking-wider text-muted">${esc(r.matchField)}</span>` : ''}
+                <span class="text-xs font-medium text-coral truncate">${escapeHtmlStr(r.chatName)}</span>
+                ${r.matchField && r.matchField !== 'message' ? `<span class="text-[10px] uppercase tracking-wider text-muted">${escapeHtmlStr(r.matchField)}</span>` : ''}
             </span>
             <span class="block text-sm text-body truncate">${highlightText(r.snippet, term)}</span>
         </button>`).join('');
@@ -1825,14 +2217,15 @@ export const sendMessage = async () => {
                     // v2.0.20: the loading bubble BECOMES the error card (in
                     // place) — the user sees one bubble morph, never a second
                     // one appearing next to the placeholder.
-                    const safeErr = errMsg.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const safeErr = escapeHtmlStr(errMsg);
                     const errSpan = getLiveBotSpan();
                     if (errSpan) {
                         errSpan.innerHTML =
-                            `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${safeErr}</div>${RETRY_BTN_HTML}`;
+                            `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${safeErr}</div>${ERROR_ACTIONS_HTML}`;
                         // 2.2.4 (audit): these morphed-in cards bypass the
                         // index-based wiring inside appendMessage — attach here.
                         errSpan.querySelector('.retry-btn')?.addEventListener('click', (e) => { e.stopPropagation(); regenerateLastResponse(); });
+                        errSpan.querySelector('.switch-model-btn')?.addEventListener('click', (e) => { e.stopPropagation(); window.__abotOpenModelPanel?.(); });
                         // 2.4.15: strip the placeholder's copy · speak pair — the
                         // error card morphs in and offers no copy affordance.
                         errSpan.closest('.message-container')?.querySelectorAll('.copy-message-btn, .speak-btn').forEach((btn) => btn.remove());
@@ -2097,10 +2490,13 @@ export const sendMessage = async () => {
                 sourcesFooterSlot.innerHTML = buildSourcesFooterHtml(collectedSources, { open: false });
             }
 
-            finalSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
-                decorateCodeBlock(block); // 2.9.7: header + language label + Copy
+            const proseRoot = finalSpan.closest('.prose');
+            proseRoot?.querySelectorAll('pre code').forEach(block => {
+                decorateCodeBlock(block); // 2.9.7: header + language label + Lines + Wrap + Save + Copy
                 highlightWhenReady(block);
             });
+            renderRichBlocks(proseRoot);
+            renderPromptNav();
 
             // 2.4.9: reply finished — reveal the static end-of-reply action row.
             attachEndActionRow(finalSpan, currentChat.messages.length - 1);
@@ -2412,6 +2808,7 @@ export const renderActiveChat = () => {
     syncComposerChips();
     syncStreamControlsForActiveChat();
     updateComposerMeta();
+    renderPromptNav();
     // v2.0.18: re-renders (chat switch, model switch, timestamp toggle) land
     // the view wherever the old scroll was — pin to the newest content when
     // the user is in follow mode so replies never sit behind the composer.
@@ -2432,4 +2829,64 @@ export const regenerateLastResponse = () => {
     renderActiveChat();
     dom.messageInput.value = text;
     sendMessage();
+};
+
+export const renderPromptNav = () => {
+    const wrap = document.getElementById('promptNavWrap');
+    const list = document.getElementById('promptNavList');
+    const btn = document.getElementById('promptNavBtn');
+    if (!wrap || !list || !btn) return;
+    const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+    const prompts = (chat?.messages || [])
+        .map((m, index) => ({ role: m.role, content: String(m.content || '').trim(), index }))
+        .filter((m) => m.role === 'user' && m.content);
+    if (prompts.length < 3) {
+        wrap.classList.add('hidden');
+        document.getElementById('promptNavPanel')?.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+        list.innerHTML = '';
+        return;
+    }
+    wrap.classList.remove('hidden');
+    list.innerHTML = '';
+    prompts.forEach((p, pos) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'prompt-nav-item';
+        const snippet = p.content.replace(/\s+/g, ' ').slice(0, 56);
+        item.textContent = `${pos + 1}. ${snippet}${p.content.length > 56 ? '…' : ''}`;
+        item.addEventListener('click', () => {
+            document.getElementById('promptNavPanel')?.classList.add('hidden');
+            btn.setAttribute('aria-expanded', 'false');
+            const target = dom.chatHistory.querySelector(`[data-msg-index="${p.index}"]`);
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                target.classList.add('search-highlight');
+                setTimeout(() => target.classList.remove('search-highlight'), 1800);
+            }
+        });
+        list.appendChild(item);
+    });
+};
+
+export const requestDeleteBulkChats = () => {
+    const ids = [...selectedChatIds].filter((id) => state.chats[id]);
+    if (!ids.length) {
+        showToast('Select at least one chat first.', 'info');
+        return;
+    }
+    dom.deleteModal.querySelector('#modal-title').textContent = 'Delete Selected Chats';
+    dom.deleteModalBody.textContent = `Delete ${ids.length} selected chat${ids.length === 1 ? '' : 's'}? This action cannot be undone.`;
+    const confirmBtn = dom.deleteConfirmBtn;
+    confirmBtn.textContent = `Delete ${ids.length}`;
+    confirmBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'bg-coral', 'hover:bg-coral-active', 'text-canvas');
+    confirmBtn.classList.add('bg-danger', 'hover:bg-danger/90', 'text-white');
+    confirmBtn.dataset.action = 'delete-bulk';
+    confirmBtn.dataset.chatId = ids.join(',');
+    dom.deleteModal.classList.remove('hidden');
+    setTimeout(() => {
+        dom.deletePanel.style.opacity = '1';
+        dom.deletePanel.style.transform = 'scale(1)';
+        dom.deleteConfirmBtn.focus();
+    }, 10);
 };

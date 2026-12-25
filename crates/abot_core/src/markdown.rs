@@ -111,6 +111,69 @@ fn parse_tag_attributes(raw_attrs: &str) -> Vec<(String, String)> {
     attrs
 }
 
+/// Decodes numeric and common named HTML entities for URL-scheme inspection.
+fn decode_html_entities(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let chars: Vec<char> = input.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '&' {
+            if let Some(semi_rel) = chars[i + 1..].iter().take(12).position(|&c| c == ';') {
+                let entity: String = chars[i + 1..i + 1 + semi_rel].iter().collect();
+                let decoded = if let Some(hex) = entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X")) {
+                    u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)
+                } else if let Some(dec) = entity.strip_prefix('#') {
+                    dec.parse::<u32>().ok().and_then(char::from_u32)
+                } else {
+                    match entity.to_lowercase().as_str() {
+                        "colon" => Some(':'),
+                        "tab" => Some('\t'),
+                        "newline" => Some('\n'),
+                        "amp" => Some('&'),
+                        "lt" => Some('<'),
+                        "gt" => Some('>'),
+                        "quot" => Some('"'),
+                        "apos" => Some('\''),
+                        _ => None,
+                    }
+                };
+                if let Some(ch) = decoded {
+                    out.push(ch);
+                    i += semi_rel + 2;
+                    continue;
+                }
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Strict URL allowlist matching browsers' scheme normalization (blocks entity & tab/newline bypasses).
+fn is_safe_url(raw: &str, allow_mailto: bool) -> bool {
+    let decoded = decode_html_entities(raw);
+    let compact: String = decoded
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .collect();
+    if compact.is_empty() {
+        return false;
+    }
+    let lower = compact.to_lowercase();
+    if lower.starts_with("https://") || lower.starts_with("http://") {
+        return true;
+    }
+    if allow_mailto && lower.starts_with("mailto:") {
+        return true;
+    }
+    if lower.starts_with('#') || lower.starts_with("./") || lower.starts_with("../") {
+        return true;
+    }
+    // Single-slash relative path allowed; protocol-relative `//` rejected.
+    lower.starts_with('/') && !lower.starts_with("//")
+}
+
 /// Sanitizes an existing HTML string by stripping forbidden tags and attributes
 pub fn sanitize_html(raw_html: &str) -> String {
     let mut result = String::with_capacity(raw_html.len());
@@ -118,20 +181,48 @@ pub fn sanitize_html(raw_html: &str) -> String {
 
     while let Some(c) = chars.next() {
         if c == '<' {
+            // Skip HTML comments <!-- ... -->
+            let mut look = chars.clone();
+            if look.next() == Some('!') && look.next() == Some('-') && look.next() == Some('-') {
+                chars.next();
+                chars.next();
+                chars.next();
+                let mut prev2 = '\0';
+                let mut prev1 = '\0';
+                for nc in chars.by_ref() {
+                    if prev2 == '-' && prev1 == '-' && nc == '>' {
+                        break;
+                    }
+                    prev2 = prev1;
+                    prev1 = nc;
+                }
+                continue;
+            }
+
             let mut tag_content = String::new();
             let mut is_closing = false;
+            let mut closed = false;
 
             if let Some(&'/') = chars.peek() {
                 is_closing = true;
                 chars.next();
             }
 
-            while let Some(&next_c) = chars.peek() {
+            for next_c in chars.by_ref() {
                 if next_c == '>' {
-                    chars.next();
+                    closed = true;
                     break;
                 }
-                tag_content.push(chars.next().unwrap());
+                tag_content.push(next_c);
+            }
+
+            if !closed {
+                result.push_str("&lt;");
+                if is_closing {
+                    result.push('/');
+                }
+                result.push_str(&escape_html(&tag_content));
+                continue;
             }
 
             let trimmed = tag_content.trim();
@@ -164,11 +255,7 @@ pub fn sanitize_html(raw_html: &str) -> String {
                 }
 
                 if attr_name == "href" || attr_name == "src" {
-                    let lower_val = raw_val.trim().to_lowercase();
-                    if lower_val.starts_with("javascript:")
-                        || lower_val.starts_with("data:")
-                        || lower_val.starts_with("vbscript:")
-                    {
+                    if !is_safe_url(&raw_val, attr_name == "href") {
                         continue;
                     }
                     if attr_name == "href" {
@@ -499,11 +586,7 @@ fn render_inline_spans(input: &str) -> String {
                         let consumed_chars = rest[..close_bracket + 3 + close_paren].chars().count();
 
                         let safe_url = link_url.trim();
-                        let lower_url = safe_url.to_lowercase();
-                        if !lower_url.starts_with("javascript:")
-                            && !lower_url.starts_with("data:")
-                            && !lower_url.starts_with("vbscript:")
-                        {
+                        if is_safe_url(safe_url, true) {
                             out.push_str(&format!(
                                 "<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">{}</a>",
                                 escape_html(safe_url),
@@ -525,6 +608,7 @@ fn render_inline_spans(input: &str) -> String {
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
             c => out.push(c),
         }
         i += 1;
@@ -572,9 +656,10 @@ mod tests {
 
     #[test]
     fn test_xss_protection() {
-        let md = "[Click me](javascript:alert(1))\n<script>alert('hacked')</script>";
+        let md = "[Click me](javascript:alert(1))\n[Tab](java\tscript:alert(1))\n[Ent](&#106;avascript:alert(1))\n<!-- secret -->\n<script>alert('hacked')</script>";
         let html = render_markdown_to_safe_html(md);
-        assert!(!html.contains("javascript:alert"));
+        assert!(!html.contains("href="));
         assert!(!html.contains("<script>"));
+        assert!(!html.contains("<!--"));
     }
 }

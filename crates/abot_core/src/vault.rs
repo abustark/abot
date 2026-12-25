@@ -14,7 +14,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 
-const PBKDF2_ROUNDS: u32 = 60_000;
+const PBKDF2_ROUNDS_V1: u32 = 60_000;
+const PBKDF2_ROUNDS_V2: u32 = 600_000;
+const PBKDF2_MAX_ROUNDS: u32 = 2_000_000;
 const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 12;
 
@@ -23,10 +25,13 @@ pub struct EncryptedVaultContainer {
     pub format: String,
     pub version: u32,
     pub encrypted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iterations: Option<u32>,
     pub salt: String,
     pub nonce: String,
     pub ciphertext: String,
-    pub checksum: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checksum: Option<String>,
     pub created_at: i64,
 }
 
@@ -48,20 +53,19 @@ pub fn compute_sha256(data: &[u8]) -> String {
 }
 
 /// Derives a 32-byte key from passphrase and salt using PBKDF2-HMAC-SHA256
-fn derive_key(passphrase: &str, salt: &[u8]) -> [u8; 32] {
+fn derive_key(passphrase: &str, salt: &[u8], rounds: u32) -> [u8; 32] {
     let mut key = [0u8; 32];
-    pbkdf2_hmac::<Sha256>(passphrase.as_bytes(), salt, PBKDF2_ROUNDS, &mut key);
+    pbkdf2_hmac::<Sha256>(passphrase.as_bytes(), salt, rounds, &mut key);
     key
 }
 
-/// Generates pseudo-random bytes deterministically seeded from system timestamp and counter
-fn generate_nonce_and_salt(seed: &str) -> ([u8; SALT_LEN], [u8; NONCE_LEN]) {
-    let hash = Sha256::digest(seed.as_bytes());
+/// Generates cryptographically secure random salt and nonce using OS/browser CSPRNG.
+fn generate_random_nonce_and_salt() -> Result<([u8; SALT_LEN], [u8; NONCE_LEN]), String> {
     let mut salt = [0u8; SALT_LEN];
     let mut nonce = [0u8; NONCE_LEN];
-    salt.copy_from_slice(&hash[0..SALT_LEN]);
-    nonce.copy_from_slice(&hash[SALT_LEN..SALT_LEN + NONCE_LEN]);
-    (salt, nonce)
+    getrandom::getrandom(&mut salt).map_err(|e| format!("CSPRNG salt error: {}", e))?;
+    getrandom::getrandom(&mut nonce).map_err(|e| format!("CSPRNG nonce error: {}", e))?;
+    Ok((salt, nonce))
 }
 
 /// Compresses bytes using Deflate
@@ -84,19 +88,16 @@ pub fn decompress_deflate(data: &[u8]) -> Result<Vec<u8>, String> {
     Ok(decompressed)
 }
 
-/// Encrypts and packages chat JSON into a secure vault container
+/// Encrypts and packages chat JSON into a secure vault container (v2: CSPRNG salt/nonce, 600k PBKDF2, no plaintext checksum)
 pub fn encrypt_vault(chat_json: &str, passphrase: &str, timestamp: i64) -> Result<String, String> {
     if passphrase.trim().is_empty() {
         return Err("Passphrase cannot be empty".to_string());
     }
 
-    let checksum = compute_sha256(chat_json.as_bytes());
     let compressed_plain = compress_deflate(chat_json.as_bytes())?;
+    let (salt, nonce) = generate_random_nonce_and_salt()?;
 
-    let seed = format!("{}-{}-{}", passphrase, timestamp, checksum);
-    let (salt, nonce) = generate_nonce_and_salt(&seed);
-
-    let key_bytes = derive_key(passphrase, &salt);
+    let key_bytes = derive_key(passphrase, &salt, PBKDF2_ROUNDS_V2);
     let key = Key::from_slice(&key_bytes);
     let cipher = ChaCha20Poly1305::new(key);
     let nonce_ref = Nonce::from_slice(&nonce);
@@ -106,13 +107,14 @@ pub fn encrypt_vault(chat_json: &str, passphrase: &str, timestamp: i64) -> Resul
         .map_err(|e| format!("Encryption error: {}", e))?;
 
     let container = EncryptedVaultContainer {
-        format: "abot-vault-v1".to_string(),
-        version: 1,
+        format: "abot-vault-v2".to_string(),
+        version: 2,
         encrypted: true,
+        iterations: Some(PBKDF2_ROUNDS_V2),
         salt: BASE64.encode(salt),
         nonce: BASE64.encode(nonce),
         ciphertext: BASE64.encode(ciphertext),
-        checksum,
+        checksum: None,
         created_at: timestamp,
     };
 
@@ -120,12 +122,14 @@ pub fn encrypt_vault(chat_json: &str, passphrase: &str, timestamp: i64) -> Resul
         .map_err(|e| format!("Serialization error: {}", e))
 }
 
-/// Decrypts a vault container back into raw chat JSON
+/// Decrypts a v2 or legacy v1 vault container back into raw chat JSON
 pub fn decrypt_vault(vault_json: &str, passphrase: &str) -> Result<String, String> {
     let container: EncryptedVaultContainer = serde_json::from_str(vault_json)
         .map_err(|e| format!("Invalid vault format: {}", e))?;
 
-    if container.format != "abot-vault-v1" {
+    let is_v2 = container.format == "abot-vault-v2";
+    let is_v1 = container.format == "abot-vault-v1";
+    if !is_v2 && !is_v1 {
         return Err(format!("Unsupported vault format: {}", container.format));
     }
 
@@ -135,11 +139,23 @@ pub fn decrypt_vault(vault_json: &str, passphrase: &str) -> Result<String, Strin
     let nonce = BASE64
         .decode(&container.nonce)
         .map_err(|e| format!("Invalid nonce encoding: {}", e))?;
+    if salt.len() != SALT_LEN || nonce.len() != NONCE_LEN {
+        return Err("Invalid vault salt or nonce length".to_string());
+    }
     let ciphertext = BASE64
         .decode(&container.ciphertext)
         .map_err(|e| format!("Invalid ciphertext encoding: {}", e))?;
 
-    let key_bytes = derive_key(passphrase, &salt);
+    let rounds = if is_v2 {
+        container
+            .iterations
+            .unwrap_or(PBKDF2_ROUNDS_V2)
+            .clamp(PBKDF2_ROUNDS_V1, PBKDF2_MAX_ROUNDS)
+    } else {
+        PBKDF2_ROUNDS_V1
+    };
+
+    let key_bytes = derive_key(passphrase, &salt, rounds);
     let key = Key::from_slice(&key_bytes);
     let cipher = ChaCha20Poly1305::new(key);
     let nonce_ref = Nonce::from_slice(&nonce);
@@ -149,10 +165,13 @@ pub fn decrypt_vault(vault_json: &str, passphrase: &str) -> Result<String, Strin
         .map_err(|_| "Decryption failed: Incorrect password or corrupted payload".to_string())?;
 
     let decompressed_plain = decompress_deflate(&decrypted_compressed)?;
-    let actual_checksum = compute_sha256(&decompressed_plain);
-
-    if actual_checksum != container.checksum {
-        return Err("Integrity check failed: Checksum mismatch".to_string());
+    if is_v1 {
+        if let Some(expected) = &container.checksum {
+            let actual_checksum = compute_sha256(&decompressed_plain);
+            if actual_checksum != *expected {
+                return Err("Integrity check failed: Checksum mismatch".to_string());
+            }
+        }
     }
 
     String::from_utf8(decompressed_plain)
@@ -207,7 +226,11 @@ mod tests {
         let password = "SuperSecretPassword!42";
 
         let encrypted = encrypt_vault(chat_json, password, 1700000000).expect("encryption succeeds");
-        assert!(encrypted.contains("abot-vault-v1"));
+        assert!(encrypted.contains("abot-vault-v2"));
+        assert!(!encrypted.contains("checksum"));
+
+        let encrypted_again = encrypt_vault(chat_json, password, 1700000000).expect("second encryption succeeds");
+        assert_ne!(encrypted, encrypted_again, "random CSPRNG salt/nonce must differ across identical inputs");
 
         let decrypted = decrypt_vault(&encrypted, password).expect("decryption succeeds");
         assert_eq!(decrypted, chat_json);

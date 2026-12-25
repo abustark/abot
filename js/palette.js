@@ -7,7 +7,7 @@
 
 import { dom } from './dom.js';
 import { state } from './state.js';
-import { createNewChat, exportAllChatsVault, exportChat, exportChatMarkdown, exportChatVault, switchChat } from './chat.js';
+import { createNewChat, exportAllChatsVault, exportChat, exportChatHtml, exportChatMarkdown, exportChatVault, switchChat } from './chat.js';
 import { openPromptModal, openShortcutsModal } from './ui.js';
 import { showToast } from './utils.js';
 
@@ -28,8 +28,10 @@ const buildCommands = () => {
 
     const exportActive = state.activeChatId
         ? [
+            { label: 'Set chat folder', hint: 'Organize', keywords: 'folder tag group organize move', run: () => window.__abotOpenFolderModal?.(state.activeChatId) },
             { label: 'Export current chat as JSON', hint: 'Export', keywords: 'export download json', run: () => exportChat(state.activeChatId) },
             { label: 'Export current chat as Markdown', hint: 'Export', keywords: 'export download markdown md', run: () => exportChatMarkdown(state.activeChatId) },
+            { label: 'Export current chat as HTML', hint: 'Export', keywords: 'export download html pdf print', run: () => exportChatHtml(state.activeChatId) },
             { label: 'Export current chat as Encrypted Vault', hint: 'Export', keywords: 'export download vault encrypt chacha', run: () => exportChatVault(state.activeChatId) },
         ]
         : [];
