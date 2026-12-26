@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.7`** (current head is `3.2.6`)
+> - **`main` → `3.2.8`** (current head is `3.2.7`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.7 - Scope double-edge glass rim to prompt options only
+- **Date**: 2026-12-26
+- **Why**: keep the model selector, Thinking/Web Search chips, source pills, modal buttons, and inputs minimal while retaining the double-edge specular highlight on System Prompt preset chips.
+- **Changes (`src/input.css`, `dist/output.css`)**:
+  - Narrowed the `3.2.2` double-edge glass rim block to `.prompt-chip[aria-pressed="false"]` (light, dark, and hover states).
+  - Restored `.suggestion-pill`, `.composer-chip`, `.folder-chip`, `.search-query-pill`, `.source-pill`, `#modelSelectorBtn`, modal action buttons, and sidebar/modal inputs to their previous flat styles.
 
 ### 3.2.6 - Remove unused bug-fix-protocol docs & sync file count
 - **Date**: 2026-12-26

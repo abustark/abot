@@ -2967,22 +2967,8 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
 }
 .toast-action-btn:hover { background-color: rgb(var(--c-coral-active)); }
 
-/* --- 3.2.2: Unified specular glass rim across pills, chips, buttons & inputs --- */
-.prompt-chip[aria-pressed="false"],
-.suggestion-pill,
-.composer-chip:not(.chip-active),
-.folder-chip:not(.folder-chip-active),
-.search-query-pill,
-.source-pill,
-#modelSelectorBtn,
-#saveCustomPresetBtn,
-#promptCancelBtn,
-#vaultCancelBtn,
-#folderCancelBtn,
-#deleteCancelBtn,
-#guestLimitCancelBtn,
-#bulkExportVaultBtn,
-.switch-model-btn {
+/* --- 3.2.2 / 3.2.7: Double-edge specular glass rim on prompt preset options only --- */
+.prompt-chip[aria-pressed="false"] {
     background:
         linear-gradient(180deg,
             rgb(255 255 255 / 0.52) 0%,
@@ -2996,21 +2982,7 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
         inset 0 1px 0 rgb(255 255 255 / 0.90),
         inset 0 -1px 0 rgb(var(--c-ink) / 0.05);
 }
-.dark .prompt-chip[aria-pressed="false"],
-.dark .suggestion-pill,
-.dark .composer-chip:not(.chip-active),
-.dark .folder-chip:not(.folder-chip-active),
-.dark .search-query-pill,
-.dark .source-pill,
-.dark #modelSelectorBtn,
-.dark #saveCustomPresetBtn,
-.dark #promptCancelBtn,
-.dark #vaultCancelBtn,
-.dark #folderCancelBtn,
-.dark #deleteCancelBtn,
-.dark #guestLimitCancelBtn,
-.dark #bulkExportVaultBtn,
-.dark .switch-model-btn {
+.dark .prompt-chip[aria-pressed="false"] {
     background:
         radial-gradient(64% 2px at 50% 0%, rgb(255 255 255 / 0.34) 0%, transparent 100%),
         linear-gradient(180deg,
@@ -3026,71 +2998,10 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
         inset 0 -1px 0 rgb(0 0 0 / 0.36);
 }
 @media (hover: hover) and (pointer: fine) {
-    .prompt-chip[aria-pressed="false"]:hover,
-    .suggestion-pill:hover,
-    .composer-chip:not(.chip-active):hover:enabled,
-    .folder-chip:not(.folder-chip-active):hover,
-    .source-pill:hover,
-    #modelSelectorBtn:hover,
-    #saveCustomPresetBtn:hover,
-    #promptCancelBtn:hover,
-    #vaultCancelBtn:hover,
-    #folderCancelBtn:hover,
-    #deleteCancelBtn:hover,
-    #guestLimitCancelBtn:hover,
-    #bulkExportVaultBtn:hover:enabled,
-    .switch-model-btn:hover {
+    .prompt-chip[aria-pressed="false"]:hover {
         border-color: rgb(var(--c-coral) / 0.42);
     }
-    .dark .prompt-chip[aria-pressed="false"]:hover,
-    .dark .suggestion-pill:hover,
-    .dark .composer-chip:not(.chip-active):hover:enabled,
-    .dark .folder-chip:not(.folder-chip-active):hover,
-    .dark .source-pill:hover,
-    .dark #modelSelectorBtn:hover,
-    .dark #saveCustomPresetBtn:hover,
-    .dark #promptCancelBtn:hover,
-    .dark #vaultCancelBtn:hover,
-    .dark #folderCancelBtn:hover,
-    .dark #deleteCancelBtn:hover,
-    .dark #guestLimitCancelBtn:hover,
-    .dark #bulkExportVaultBtn:hover:enabled,
-    .dark .switch-model-btn:hover {
+    .dark .prompt-chip[aria-pressed="false"]:hover {
         border-color: rgb(255 255 255 / 0.20);
     }
-}
-/* Matching recessed specular rim on sidebar & modal inputs */
-#searchChats,
-#messageSearchInput,
-#customPresetName,
-#promptTextarea,
-#folderInput,
-#vaultPassphraseInput,
-#vaultConfirmInput {
-    border-color: rgb(var(--c-ink) / 0.11);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.65),
-        0 1px 2px rgb(var(--c-ink) / 0.04);
-}
-.dark #searchChats,
-.dark #messageSearchInput,
-.dark #customPresetName,
-.dark #promptTextarea,
-.dark #folderInput,
-.dark #vaultPassphraseInput,
-.dark #vaultConfirmInput {
-    background-color: rgb(var(--c-canvas) / 0.48);
-    border-color: rgb(255 255 255 / 0.10);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.16),
-        inset 0 -1px 0 rgb(0 0 0 / 0.35);
-}
-#searchChats:focus,
-#messageSearchInput:focus,
-#customPresetName:focus,
-#promptTextarea:focus,
-#folderInput:focus,
-#vaultPassphraseInput:focus,
-#vaultConfirmInput:focus {
-    border-color: rgb(var(--c-coral));
 }
