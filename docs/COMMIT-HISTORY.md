@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.5`** (current head is `3.2.4`)
+> - **`main` → `3.2.6`** (current head is `3.2.5`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.5 - Untrack local editor configuration directories
+- **Date**: 2026-12-26
+- **Why**: keep the GitHub repository lean by removing locally shared skill directories and their lockfile from git tracking while leaving them intact on disk in separate folders.
+- **Changes (git index, `.git/info/exclude` local-only)**:
+  - Untracked 193 local skill/lock files via `git rm -r --cached`; files remain untouched on disk in their separate folders and are ignored locally via `.git/info/exclude`.
+  - Tracked repository file count dropped from `320` to `127`.
 
 ### 3.2.4 - Remove internal meta-comments & tighten doc hygiene
 - **Date**: 2026-12-26
