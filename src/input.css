@@ -2927,14 +2927,36 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     background-color: rgb(var(--c-coral-soft) / 0.55);
     color: rgb(var(--c-ink));
 }
+.voice-input-btn {
+    background-color: transparent;
+}
+.voice-input-btn:not(.voice-active):hover {
+    background-color: rgb(var(--c-ink) / 0.06);
+}
+.dark .voice-input-btn:not(.voice-active):hover {
+    background-color: rgb(255 255 255 / 0.08);
+}
 .voice-input-btn.voice-active {
-    color: rgb(var(--c-danger));
-    background-color: rgb(var(--c-danger) / 0.14);
-    animation: voice-pulse 1.2s ease-in-out infinite;
+    color: rgb(var(--c-canvas));
+    background-color: rgb(var(--c-danger));
+    animation: voice-pulse 1.35s ease-in-out infinite;
+}
+.dark .voice-input-btn.voice-active {
+    color: rgb(255 255 255);
+    background-color: rgb(var(--c-danger));
+}
+.voice-input-btn.voice-active:hover {
+    opacity: 0.92;
+}
+.voice-cancel-btn {
+    background-color: rgb(var(--c-surface) / 0.7);
+}
+.dark .voice-cancel-btn {
+    background-color: rgb(var(--c-card) / 0.65);
 }
 @keyframes voice-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgb(var(--c-danger) / 0.35); }
-    50% { box-shadow: 0 0 0 6px rgb(var(--c-danger) / 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgb(var(--c-danger) / 0.42); }
+    50% { box-shadow: 0 0 0 7px rgb(var(--c-danger) / 0); }
 }
 @media (prefers-reduced-motion: reduce) {
     .voice-input-btn.voice-active { animation: none; }

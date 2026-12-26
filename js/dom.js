@@ -130,6 +130,7 @@ dom.diagDoneBtn = document.getElementById('diagDoneBtn');
 dom.diagResetCacheBtn = document.getElementById('diagResetCacheBtn');
 dom.diagStats = document.getElementById('diagStats');
 dom.voiceInputBtn = document.getElementById('voiceInputBtn');
+dom.voiceCancelBtn = document.getElementById('voiceCancelBtn');
 dom.slashMenu = document.getElementById('slashMenu');
 dom.promptNavWrap = document.getElementById('promptNavWrap');
 dom.promptNavBtn = document.getElementById('promptNavBtn');

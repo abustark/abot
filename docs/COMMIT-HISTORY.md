@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.0`** (current head is `3.1.10`)
+> - **`main` → `3.2.1`** (current head is `3.2.0`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.0 - Continuous manual voice recording & Antigravity-style mic UI
+- **Date**: 2026-12-26
+- **Why**: owner asked for manual continuous voice recording (doesn't stop on speaking pauses) with an Antigravity-style clean outline mic when idle, filled red circular mic while recording, and an `×` cancel button to stop & discard.
+- **Changes (`index.html`, `src/input.css`, `dist/output.css`, `js/dom.js`, `js/app.js`)**:
+  - Switched `SpeechRecognition` to `continuous = true` with a `wantListening` auto-restart loop across silence/`no-speech` endings so dictation continues until the user taps the red mic (keep text), taps `×` (discard & restore original draft), or sends.
+  - Added `#voiceCancelBtn` (`×`) revealed only while recording, and styled `.voice-input-btn` with transparent idle state and solid `--c-danger` circular recording state + subtle pulse ring (reduced-motion safe).
 
 ### 3.1.10 - Switch to bun.lock, single Export chat, Deselect & clean model picker
 - **Date**: 2026-12-26

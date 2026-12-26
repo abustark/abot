@@ -836,51 +836,155 @@ function initApp() {
         dom.slashMenu.classList.remove('hidden');
     };
 
-    // --- Voice input (Web Speech Recognition API — browser-native, zero API cost) ---
+    // --- Manual continuous voice input (Web Speech Recognition API — zero API cost) ---
+    // Stays active across silence pauses and Chrome mobile auto-restarts until
+    // the user explicitly taps the red mic (keep text), taps × (discard), or sends.
+    let stopVoiceInput = null;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRec && dom.voiceInputBtn) {
         dom.voiceInputBtn.classList.remove('hidden');
         let recognition = null;
-        let isListening = false;
-        let baseText = '';
+        let wantListening = false;
+        let fatalError = false;
+        let restartTimer = null;
+        let originalDraftText = '';
+        let committedText = '';
+        let lastSessionFinal = '';
+        let lastSessionInterim = '';
+
         const setMicUi = (on) => {
-            isListening = on;
             dom.voiceInputBtn.classList.toggle('voice-active', on);
             dom.voiceInputBtn.setAttribute('aria-pressed', String(on));
-            dom.voiceInputBtn.setAttribute('data-tooltip', on ? 'Stop dictation' : 'Voice input');
+            dom.voiceInputBtn.setAttribute('aria-label', on ? 'Stop voice recording' : 'Voice input');
+            dom.voiceInputBtn.setAttribute('data-tooltip', on ? 'Stop & keep text' : 'Voice input');
+            dom.voiceCancelBtn?.classList.toggle('hidden', !on);
         };
-        dom.voiceInputBtn.addEventListener('click', () => {
-            if (isListening && recognition) {
-                try { recognition.stop(); } catch { }
-                return;
+
+        const applyComposerText = (text) => {
+            dom.messageInput.value = text;
+            dom.messageInput.dispatchEvent(new Event('input', { bubbles: true }));
+            dom.messageInput.scrollTop = dom.messageInput.scrollHeight;
+        };
+
+        const stopVoice = ({ discard = false } = {}) => {
+            wantListening = false;
+            fatalError = false;
+            if (restartTimer) {
+                clearTimeout(restartTimer);
+                restartTimer = null;
             }
+            const activeRec = recognition;
+            recognition = null;
+            if (activeRec) {
+                activeRec.onresult = null;
+                activeRec.onerror = null;
+                activeRec.onend = null;
+                try {
+                    if (discard && typeof activeRec.abort === 'function') activeRec.abort();
+                    else activeRec.stop();
+                } catch { }
+            }
+            setMicUi(false);
+            if (discard) {
+                applyComposerText(originalDraftText);
+            } else {
+                const kept = [committedText, lastSessionFinal, lastSessionInterim].filter(Boolean).join(' ').trim();
+                if (kept || !originalDraftText) applyComposerText(kept);
+            }
+            committedText = '';
+            lastSessionFinal = '';
+            lastSessionInterim = '';
+            originalDraftText = '';
+        };
+        stopVoiceInput = stopVoice;
+
+        const startRecognitionSession = () => {
+            if (!wantListening || fatalError) return;
             try {
-                recognition = new SpeechRec();
-                state.recognition = recognition;
-                recognition.lang = document.documentElement.lang || 'en-US';
-                recognition.interimResults = true;
-                recognition.continuous = false;
-                baseText = dom.messageInput.value.trim();
-                setMicUi(true);
-                recognition.onresult = (event) => {
-                    let transcript = '';
+                const rec = new SpeechRec();
+                recognition = rec;
+                state.recognition = rec;
+                rec.lang = document.documentElement.lang || 'en-US';
+                rec.interimResults = true;
+                rec.continuous = true;
+                lastSessionFinal = '';
+                lastSessionInterim = '';
+
+                rec.onresult = (event) => {
+                    if (!wantListening) return;
+                    let fin = '';
+                    let inter = '';
                     for (let i = 0; i < event.results.length; i++) {
-                        transcript += event.results[i][0].transcript;
+                        const res = event.results[i];
+                        const part = String(res?.[0]?.transcript || '').trim();
+                        if (!part) continue;
+                        if (res.isFinal) fin += (fin ? ' ' : '') + part;
+                        else inter += (inter ? ' ' : '') + part;
                     }
-                    const next = `${baseText ? `${baseText} ` : ''}${transcript}`.trimStart();
-                    dom.messageInput.value = next;
-                    dom.messageInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    lastSessionFinal = fin;
+                    lastSessionInterim = inter;
+                    const combined = [committedText, fin, inter].filter(Boolean).join(' ').trimStart();
+                    applyComposerText(combined);
                 };
-                recognition.onerror = (ev) => {
-                    setMicUi(false);
-                    if (ev?.error === 'not-allowed') showToast('Microphone permission denied.', 'error');
+
+                rec.onerror = (ev) => {
+                    const errCode = ev?.error || '';
+                    // Silence timeouts ("no-speech") and transient aborts must not kill manual recording.
+                    if (errCode === 'no-speech' || errCode === 'aborted') return;
+                    if (errCode === 'not-allowed' || errCode === 'service-not-allowed' || errCode === 'audio-capture') {
+                        fatalError = true;
+                        stopVoice({ discard: false });
+                        showToast(
+                            errCode === 'audio-capture'
+                                ? 'No microphone found on this device.'
+                                : 'Microphone permission denied.',
+                            'error'
+                        );
+                    }
                 };
-                recognition.onend = () => setMicUi(false);
-                recognition.start();
+
+                rec.onend = () => {
+                    if (recognition === rec) recognition = null;
+                    if (!wantListening || fatalError) {
+                        if (!wantListening) setMicUi(false);
+                        return;
+                    }
+                    // Commit whatever was recognized before Chrome ended the slice, then keep listening.
+                    const slice = [lastSessionFinal, lastSessionInterim].filter(Boolean).join(' ').trim();
+                    if (slice) committedText = [committedText, slice].filter(Boolean).join(' ').trim();
+                    lastSessionFinal = '';
+                    lastSessionInterim = '';
+                    restartTimer = setTimeout(() => {
+                        restartTimer = null;
+                        if (wantListening && !fatalError) startRecognitionSession();
+                    }, 120);
+                };
+
+                rec.start();
             } catch {
-                setMicUi(false);
+                fatalError = true;
+                stopVoice({ discard: false });
                 showToast('Voice input is unavailable on this browser.', 'info');
             }
+        };
+
+        dom.voiceInputBtn.addEventListener('click', () => {
+            if (wantListening) {
+                stopVoice({ discard: false });
+                return;
+            }
+            originalDraftText = dom.messageInput.value;
+            committedText = originalDraftText.trim();
+            lastSessionFinal = '';
+            lastSessionInterim = '';
+            fatalError = false;
+            wantListening = true;
+            setMicUi(true);
+            startRecognitionSession();
+        });
+
+        dom.voiceCancelBtn?.addEventListener('click', () => {
+            if (wantListening) stopVoice({ discard: true });
         });
     }
 
@@ -983,6 +1087,7 @@ function initApp() {
         }
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
+            stopVoiceInput?.({ discard: false });
             sendMessage();
         }
     });
@@ -997,7 +1102,10 @@ function initApp() {
         }
     });
 
-    dom.sendBtn.addEventListener('click', sendMessage);
+    dom.sendBtn.addEventListener('click', () => {
+        stopVoiceInput?.({ discard: false });
+        sendMessage();
+    });
     // Both the header hamburger (#sidebarToggle) and the in-drawer close
     // (#sidebarCloseBtn) drive the single setSidebar() state owner (ui.js).
     const onSidebarToggleClick = (e) => { e.stopPropagation(); toggleSidebar(); };
