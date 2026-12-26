@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.10`** (current head is `3.2.9`)
+> - **`main` → `3.3.0`** (current head is `3.2.10`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.10 - Lock static viewport zoom & refine round button edges
+- **Date**: 2026-12-26
+- **Why**: mobile pinch-zoom shrank `visualViewport.height`, triggering `--kb-h` offset shifts on the fixed composer dock and floating buttons; flat top/bottom linear glass rim highlights looked pinched on circular floating buttons.
+- **Changes (`index.html`, `js/app.js`, `src/input.css`, `dist/output.css`)**:
+  - Set `maximum-scale=1.0, user-scalable=no` on `<meta name="viewport">` and `touch-action: pan-x pan-y` on `html, body` to keep the mobile app shell static.
+  - Guarded `applyKbOffset()` in `js/app.js` when `visualViewport.scale > 1.01` so forced zoom resets `--kb-h` to `0px` instead of moving the composer dock.
+  - Replaced the flat top/bottom specular highlight bar on `#promptNavBtn` and `#jumpToLatest` with a uniform 360° hairline border and subtle inner ring (light, dark, and hover states).
 
 ### 3.2.9 - Remove 5 dead 404 models (34 live) & fix OpenRouter reasoning 400s
 - **Date**: 2026-12-26

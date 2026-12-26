@@ -153,6 +153,11 @@ function initApp() {
     if (window.visualViewport) {
         const vv = window.visualViewport;
         const applyKbOffset = () => {
+            // Ignore viewport shrink caused by pinch-zoom so fixed chrome stays anchored.
+            if (vv.scale && vv.scale > 1.01) {
+                document.documentElement.style.setProperty('--kb-h', '0px');
+                return;
+            }
             const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
             document.documentElement.style.setProperty('--kb-h', kb + 'px');
         };

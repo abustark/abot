@@ -3005,3 +3005,34 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
         border-color: rgb(255 255 255 / 0.20);
     }
 }
+
+/* --- 3.2.10: Static app-shell zoom + clean circular rim on floating round buttons --- */
+html, body {
+    touch-action: pan-x pan-y;
+}
+#promptNavBtn,
+#jumpToLatest {
+    background: rgb(var(--c-raised) / 0.78);
+    border: 1px solid rgb(var(--c-ink) / 0.12);
+    box-shadow:
+        0 6px 20px rgb(var(--c-ink) / 0.10),
+        inset 0 0 0 0.5px rgb(255 255 255 / 0.55);
+}
+.dark #promptNavBtn,
+.dark #jumpToLatest {
+    background: rgb(var(--c-card) / 0.74);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    box-shadow:
+        0 8px 24px rgb(0 0 0 / 0.45),
+        inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+}
+@media (hover: hover) and (pointer: fine) {
+    #promptNavBtn:hover,
+    #jumpToLatest:hover {
+        border-color: rgb(var(--c-coral) / 0.45);
+    }
+    .dark #promptNavBtn:hover,
+    .dark #jumpToLatest:hover {
+        border-color: rgb(255 255 255 / 0.28);
+    }
+}
