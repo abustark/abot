@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.2`** (current head is `3.3.1`)
+> - **`main` → `3.3.3`** (current head is `3.3.2`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.2 - Strip negative rule phrasing from all AI prompts
+- **Date**: 2026-12-26
+- **Why**: eliminate remaining negative prompt instructions (such as naming `ABot:` or search snippets inside `never`/`without` clauses) that reasoning models can echo in thinking traces or responses.
+- **Changes (`js/config.js`, `lib/chat-providers.js`, `tests/chat-security.test.js`)**:
+  - Simplified `DEFAULT_SYSTEM_PROMPT` to positive phrasing and moved the `3.3.1` wording into `LEGACY_SYSTEM_PROMPTS`.
+  - Simplified `injectWebContextIntoMessages()` to emit only a single relevance-scoped line when sources exist and `Today is <date>.` when empty.
+  - Updated `tests/chat-security.test.js` assertions accordingly.
 
 ### 3.3.1 - PC UX polish: thinking layout, toggle reset, FedCM speed & codeblocks
 - **Date**: 2026-12-26
