@@ -265,6 +265,30 @@ does trigger gates. **Nothing else is covered by this carve-out.**
   stacking are NOT covered by the fast set").
 - Do not repeat a slow check the owner already declined in the same session.
 
+### 3.1 GitHub CI Regression Guard (owner directive, 2026-12-26)
+
+Every **new or major update** that touches CSS/Tailwind, `package.json`/`bun.lock`, `.github/workflows/`,
+`crates/`, or interactive shell controls (menus, buttons, model picker, composer, modals) **must**
+prevent the known CI failure modes before finishing the batch:
+
+1. **`dist/output.css` freshness & LF line endings:** Always keep `src/input.css`, `dist/output.css`,
+   and `tailwind.config.js` LF-only (enforced by `.gitattributes`), rebuild via `bun run build:css`,
+   and stage `dist/output.css` in the same commit.
+2. **Lockfile parity (`bun.lock` only):** Whenever `package.json` dependencies change, update
+   `bun.lock` in the same commit so `bun install --frozen-lockfile` passes on Ubuntu CI. Never
+   reintroduce `package-lock.json` or `cache: npm` in `.github/workflows/ci.yml`.
+3. **Interactive/UI assertion drift (`tools/interaction-test.js`):** Whenever you add, rename, or
+   reorder controls that `tools/interaction-test.js` exercises (e.g. chat `⋮` menu items, chips,
+   modals, model picker, export labels), check and update the matching assertion in the same commit.
+4. **Rust/Wasm parity:** Whenever `crates/` changes, rebuild `vendor/wasm/` via `bun run build:wasm`
+   and ensure unit tests compile cleanly (note: on Windows hosts without MSVC `link.exe`,
+   `cargo test --workspace` runs on Ubuntu CI).
+5. **Post-push CI check (standing approval for `gh run` on major/CI-risky pushes):** After pushing
+   any change touching the areas above, run `gh run watch <run-id> --exit-status` (or
+   `gh run list --limit 2`) to confirm the GitHub Actions `CI` workflow passes — if it fails, fix
+   the root cause before declaring the task done. *(Lightweight `gh run` checks are carved out of
+   §5.0's no-probing rule; do not launch local browser suites without owner approval.)*
+
 3. When the owner says yes, **ALL** of the following must pass before push:
 
 ```bash
@@ -309,7 +333,8 @@ For PHASE D: load `emil-design-eng` + `animate` + `taste-skill` before writing U
    `bun run build:css` if CSS/config/markup classes changed, commits (one version per request batch),
    and pushes to `origin main` (never auto-mirror `arena`) — then asks once about gates only if
    unverified. Commands may be used only to write, read, copy, check, or move files and code
-   (editing, creating, copying, listing, `git add`/`commit`/`push`, plus `build:css` per §3.0). The agent must **never** run verification of any kind on its own —
+   (editing, creating, copying, listing, `git add`/`commit`/`push`, `build:css` per §3.0, plus
+   `gh run list`/`watch` for CI-risky pushes per §3.1). The agent must **never** run local verification of any kind on its own —
    no tests, no lints, no builds, no checks, no browser suites, and no `git` probing to "confirm"
    (no `git log`/`diff`/`ls-remote` fishing, no fetching just to look). **Only the owner may say
    "run / verify / test / pass"** — and only then does the agent run those commands.

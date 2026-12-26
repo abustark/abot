@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.1`** (current head is `3.2.0`)
+> - **`main` → `3.2.2`** (current head is `3.2.1`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,12 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.1 - Add GitHub CI regression guard rule to AGENTS.md
+- **Date**: 2026-12-26
+- **Why**: owner requested a permanent rule to prevent and check recurring GitHub Actions CI failures on every new or major update that could disrupt CI.
+- **Changes (`AGENTS.md`)**:
+  - Added §3.1 (GitHub CI Regression Guard): covers `dist/output.css` LF freshness, `bun.lock` frozen-lockfile parity, `tools/interaction-test.js` assertion updates when UI controls change, `vendor/wasm/` rebuild + CI Rust tests, and post-push `gh run` verification carve-out (referenced in §5.0).
 
 ### 3.2.0 - Continuous manual voice recording & Antigravity-style mic UI
 - **Date**: 2026-12-26
