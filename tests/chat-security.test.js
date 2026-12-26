@@ -16,10 +16,10 @@ assert(V({ model: 'google/gemma-4-26b-a4b-it:free', messages: [{ role: 'user', c
 assert(V({ model: 'openrouter/free', messages: [{ role: 'user', content: 'a' }] }).ok, 'openrouter/free auto-router accepted');
 assert(V({ model: 'groq/openai/gpt-oss-20b', messages: [{ role: 'user', content: 'a' }] }).ok, 'groq nested-org model accepted');
 assert(V({ model: 'groq/qwen/qwen3.8-27b', messages: [{ role: 'user', content: 'a' }] }).ok, 'groq qwen3.8 accepted');
-assert(V({ model: 'nvidia/nvidia/nemotron-3-ultra-550b-a55b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nemotron-3-ultra via nvidia accepted');
+assert(V({ model: 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nemotron-3.5-super-vl via nvidia accepted');
 assert(V({ model: 'nvidia/z-ai/glm-5.3-flash', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/z-ai/glm-5.3-flash accepted');
 assert(V({ model: 'nvidia/moonshotai/kimi-k3.1-pro', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/moonshotai/kimi-k3.1-pro accepted');
-assert(V({ model: 'nvidia/google/gemma-3-12b-it', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/google/gemma-3-12b-it accepted');
+assert(V({ model: 'nvidia/thinkingmachines/inkling-2-mini', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/thinkingmachines/inkling-2-mini accepted');
 assert(V({ model: 'google/gemini-3.8-flash', messages: [{ role: 'user', content: 'a' }] }).ok, 'google/gemini-3.8-flash accepted');
 assert(!V({ model: 'google/../gemma:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'traversal still blocked with :free');
 assert(!V({ model: 'groq/m:free;rm-rf', messages: [{ role: 'user', content: 'a' }] }).ok, 'semicolon still blocked with :free');
@@ -222,11 +222,14 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   assert(V({ model: 'z-ai/glm-5.3:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'z-ai/glm-5.3:free accepted');
   assert(V({ model: 'prime-intellect/intellect-4:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'prime-intellect/intellect-4:free accepted');
   assert(V({ model: 'particle-ai/particle-1:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'particle-ai/particle-1:free accepted');
-  assert(V({ model: 'nvidia/google/gemma-3-4b-it', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/google/gemma-3-4b-it accepted');
   assert(V({ model: 'nvidia/thinkingmachines/inkling-2-mini', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/thinkingmachines/inkling-2-mini accepted');
   assert(V({ model: 'google/gemini-3.7-flash', messages: [{ role: 'user', content: 'a' }] }).ok, 'google/gemini-3.7-flash accepted');
-  const glmOff = prov.buildOpenAICompatPayload({ leg: 'openrouter', upstreamModel: 'z-ai/glm-5.3:free', messages: [], chatOptions: { thinking: false }, maxOutputTokens: 8192, isOpenRouterFree: true });
-  assert(glmOff.reasoning && glmOff.reasoning.exclude === true && !('enabled' in glmOff.reasoning), 'mandatory-reasoning openrouter model omits enabled:false to avoid HTTP 400');
+  assert(V({ model: 'google/gemini-2.5-flash-lite', messages: [{ role: 'user', content: 'a' }] }).code === 403, 'retired gemini-2.5-flash-lite rejected');
+  assert(V({ model: 'nvidia/nvidia/nemotron-3-ultra-550b-a55b', messages: [{ role: 'user', content: 'a' }] }).code === 403, 'retired nemotron-3-ultra rejected');
+  for (const freeId of ['z-ai/glm-5.3:free', 'liquid/lfm-3-1.7b:free', 'recursive/flint-v1.1:free']) {
+    const pOff = prov.buildOpenAICompatPayload({ leg: 'openrouter', upstreamModel: freeId, messages: [], chatOptions: { thinking: false }, maxOutputTokens: 8192, isOpenRouterFree: true });
+    assert(pOff.reasoning && pOff.reasoning.exclude === true && !('enabled' in pOff.reasoning), `${freeId} omits enabled:false to avoid HTTP 400`);
+  }
   assert(V({ model: 'recursive/flint-v1.1:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'recursive/flint-v1.1:free accepted');
   assert(V({ model: 'nvidia/qwen/qwen4-35b-a3b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/qwen/qwen4-35b-a3b accepted');
   assert(V({ model: 'nvidia/thinkingmachines/inkling-2-small', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/thinkingmachines/inkling-2-small accepted');

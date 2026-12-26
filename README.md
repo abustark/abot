@@ -2,7 +2,7 @@
 
 > 📄 **[`docs/PROJECT-INFO.md`](docs/PROJECT-INFO.md)** — structured project facts (stack + exact versions, architecture, metrics, keyword tags) for quick reference, resumes, and portfolio summaries.
 
-**One calm place to talk to 39 models from 4 providers** — Google Gemini, Groq, NVIDIA NIM, and OpenRouter's free tier — with streaming, markdown, and a warm, Claude-style design system. No framework, no build step for the app itself: vanilla ES modules all the way down.
+**One calm place to talk to 34 models from 4 providers** — Google Gemini, Groq, NVIDIA NIM, and OpenRouter's free tier — with streaming, markdown, and a warm, Claude-style design system. No framework, no build step for the app itself: vanilla ES modules all the way down.
 
 > **Live demo:** https://abot-ai.vercel.app/
 > **Repo:** https://github.com/abustark/abot
@@ -15,7 +15,7 @@
 |:---:|:---:|
 | <img src="docs/screenshots/chat-light-desktop.png" alt="ABot chat in the light theme: a question and a markdown answer with a heading, list and code block" width="520"> | <img src="docs/screenshots/chat-dark-desktop.png" alt="The same chat in the dark theme" width="520"> |
 
-| Model selector — 39 models, 4 providers | Command palette — `Ctrl+K` |
+| Model selector — 34 models, 4 providers | Command palette — `Ctrl+K` |
 |:---:|:---:|
 | <img src="docs/screenshots/model-selector.png" alt="Model selector open, grouped by Groq, Google Gemini, NVIDIA and OpenRouter" width="520"> | <img src="docs/screenshots/command-palette.png" alt="Command palette open over a chat, listing actions and recent chats" width="520"> |
 
@@ -41,7 +41,7 @@
 ## Highlights
 
 **Multi-model core**
-- 39 live models across **Google Gemini** (direct SSE streaming), **Groq**, **NVIDIA NIM**, and **OpenRouter** free tier
+- 34 live models across **Google Gemini** (direct SSE streaming), **Groq**, **NVIDIA NIM**, and **OpenRouter** free tier
 - **OpenRouter Auto (Free)** — an auto-failover router that picks the best available free model
 - Per-provider identity colors, per-chat model theming, and live **Thinking** + **Web Search** toggles with capability gating
 

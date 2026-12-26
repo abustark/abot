@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.9`** (current head is `3.2.8`)
+> - **`main` → `3.2.10`** (current head is `3.2.9`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.9 - Remove 5 dead 404 models (34 live) & fix OpenRouter reasoning 400s
+- **Date**: 2026-12-26
+- **Why**: live endpoint audit across all 39 configured models caught two additional OpenRouter mandatory-reasoning HTTP 400s (`liquid/lfm-3-1.7b:free`, `recursive/flint-v1.1:free`) and five HTTP 404 unavailable/retired endpoints.
+- **Changes (`lib/chat-providers.js`, `js/config.js`, `lib/chat-security.js`, `tests/chat-security.test.js`, `index.html`, `README.md`, `docs/PROJECT-INFO.md`)**:
+  - Updated `buildOpenAICompatPayload` so all OpenRouter `:free` requests send `reasoning: { exclude: true }` (never `enabled: false`) when thinking is off; locked `liquid/lfm-3-1.7b:free` and `recursive/flint-v1.1:free` in `ALWAYS_THINKING_MODELS`. Both verified returning HTTP 200.
+  - Removed 5 dead HTTP 404 models: `google/gemini-2.5-flash-lite`, `nvidia/nvidia/nemotron-3-ultra-550b-a55b`, `nvidia/google/gemma-3-12b-it`, `nvidia/google/gemma-3-4b-it`, and `nvidia/nemotron-3-ultra-550b-a55b:free`.
+  - Updated all model-count references (`39` → `34`: `3` Groq, `8` Gemini, `12` NVIDIA NIM, `11` OpenRouter `:free`) and updated allowlist/payload unit assertions.
 
 ### 3.2.8 - Refresh free model catalog (39 models) & fix GLM 5.3 400
 - **Date**: 2026-12-26

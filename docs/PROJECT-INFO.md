@@ -3,7 +3,7 @@
 > **Purpose:** a concise, factual reference sheet for writing a resume "Projects"
 > entry, a portfolio summary, a LinkedIn post, or interview talking points for
 > ABot — without reading the code.
-> **Current as of:** **v3.2.8** · 2026-12-26 · branch `main`.
+> **Current as of:** **v3.2.9** · 2026-12-26 · branch `main`.
 
 ---
 
@@ -17,7 +17,7 @@
 - never put the repo URL in a public post — outsiders get a 404. Link the live demo instead, and offer a code walkthrough on request;
 - never offer the code for reuse or imply a license to copy it.
 
-**Claims you may make:** 39 live models across 4 provider APIs (Gemini, Groq, NVIDIA NIM, OpenRouter) · vanilla ES modules, no framework, no app bundler · compiled Tailwind design system with a warm oxblood-and-bone palette · compiled Rust/WebAssembly (`wasm32-unknown-unknown`) client acceleration engine · collapsible Thinking & grounded Web Search drawers · SSE streaming through a hardened serverless proxy with optional `PAID_MODE` + Upstash Redis rate limiting · Firebase Auth (email, Google, guest) + Firestore · encrypted `.abot-vault` backup export/import · installable PWA · strict CSP and security headers · 4 JS/Node test suites + Rust Cargo unit tests · 49-entry bug registry · enforced one-version-per-release workflow.
+**Claims you may make:** 34 live models across 4 provider APIs (Gemini, Groq, NVIDIA NIM, OpenRouter) · vanilla ES modules, no framework, no app bundler · compiled Tailwind design system with a warm oxblood-and-bone palette · compiled Rust/WebAssembly (`wasm32-unknown-unknown`) client acceleration engine · collapsible Thinking & grounded Web Search drawers · SSE streaming through a hardened serverless proxy with optional `PAID_MODE` + Upstash Redis rate limiting · Firebase Auth (email, Google, guest) + Firestore · encrypted `.abot-vault` backup export/import · installable PWA · strict CSP and security headers · 4 JS/Node test suites + Rust Cargo unit tests · 49-entry bug registry · enforced one-version-per-release workflow.
 
 **Claims about visibility — read carefully before writing a public post:**
 
@@ -61,15 +61,15 @@
 | Live site | https://abot-ai.vercel.app/ |
 | Source | private GitHub repo `abustark/abot` (access on request) |
 | License | private, all rights reserved (`"license": "UNLICENSED"`); site footer © 2026 ABu |
-| Version | **3.2.8** (2026-12-26) |
-| Status | Actively maintained. Features live 39-model routing, compiled Rust Wasm subsystem, Thinking/Web Search drawers, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, and optional paid-tier production security (`PAID_MODE`) |
+| Version | **3.2.9** (2026-12-26) |
+| Status | Actively maintained. Features live 34-model routing, compiled Rust Wasm subsystem, Thinking/Web Search drawers, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, and optional paid-tier production security (`PAID_MODE`) |
 | Stack | Vanilla ES modules · Tailwind 3.4 (compiled) · Rust (Wasm32) Systems Engine · Vercel serverless + Express mirror · Firebase Auth/Firestore · 4 AI providers |
 
 **One-liners (pick by context):**
 
 - *10 words:* Multi-model AI chat hub with streaming, search, hardened proxy.
-- *25 words:* ABot is a vanilla-JS chat hub routing 39 configured models across Google Gemini, Groq, NVIDIA NIM and OpenRouter free tier, with SSE streaming and Firestore chat storage.
-- *Elevator pitch:* ABot is one calm place to talk to 39 models from 4 free-tier providers. Pick a model, stream answers with markdown and syntax highlighting, search chats, use TTS, export/import, and drive everything from a command palette — behind a hardened serverless proxy with rate limits, email-verified auth and strict security headers, wrapped in a warm oxblood-and-bone dark/light PWA.
+- *25 words:* ABot is a vanilla-JS chat hub routing 34 configured models across Google Gemini, Groq, NVIDIA NIM and OpenRouter free tier, with SSE streaming and Firestore chat storage.
+- *Elevator pitch:* ABot is one calm place to talk to 34 models from 4 free-tier providers. Pick a model, stream answers with markdown and syntax highlighting, search chats, use TTS, export/import, and drive everything from a command palette — behind a hardened serverless proxy with rate limits, email-verified auth and strict security headers, wrapped in a warm oxblood-and-bone dark/light PWA.
 
 ---
 
@@ -113,7 +113,7 @@
 | Types | TypeScript (check-only) | ^5.9.3 | `tsc -p jsconfig.json` (`allowJs`) |
 | Lint | ESLint | ^9.39.5 + `@eslint/js` + `globals` | `bun run lint`, pre-commit hook |
 | Hosting (prod) | Vercel Serverless | `api/chat.js`, `maxDuration 60` | Production deployment |
-| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.2.8 head |
+| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.2.9 head |
 | CI | GitHub Actions | `.github/workflows/ci.yml` | Runs `bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on pushes to `main` |
 
 ---
@@ -134,7 +134,7 @@
 
 ## 4. Feature inventory (technical depth for bullet generation)
 
-1. **39 configured live models** (`js/config.js MODEL_CONFIG`): 9 Gemini direct (4 Hydrogen, 3.8 Flash, 3.7 Flash, 3.6 Flash, 3.5 Flash, 3.5 Flash Lite, 3.1 Flash Lite, 2.5 Flash, 2.5 Flash Lite), 3 Groq (GPT-OSS 120B — default, GPT-OSS 20B, Qwen 3.8 27B), 15 NVIDIA NIM (`nemotron-3.5-super-vl`, `nemotron-3-ultra-550b`, `nemotron-3.5-lightning`, `nemotron-3.5-bolt`, `nemotron-3-nano-omni`, `kimi-k3.1-pro`, `glm-5.3-flash`, `qwen4-35b-a3b`, `inkling-2-small`, `inkling-2-mini`, `step-5-preview`, `minimax-m3.1-flash`, `laguna-xs-2.1`, `gemma-3-12b`, `gemma-3-4b`), and 11 OpenRouter `:free` models + `openrouter/free` auto-failover router (`glm-5.3:free`, `intellect-4:free`, `particle-1:free`, `flint-v1.1:free`, `gemma-4-*`, `nemotron-*`, `lfm-3-1.7b`).
+1. **34 configured live models** (`js/config.js MODEL_CONFIG`): 8 Gemini direct (4 Hydrogen, 3.8 Flash, 3.7 Flash, 3.6 Flash, 3.5 Flash, 3.5 Flash Lite, 3.1 Flash Lite, 2.5 Flash), 3 Groq (GPT-OSS 120B — default, GPT-OSS 20B, Qwen 3.8 27B), 12 NVIDIA NIM (`nemotron-3.5-super-vl`, `nemotron-3.5-lightning`, `nemotron-3.5-bolt`, `nemotron-3-nano-omni`, `kimi-k3.1-pro`, `glm-5.3-flash`, `qwen4-35b-a3b`, `inkling-2-small`, `inkling-2-mini`, `step-5-preview`, `minimax-m3.1-flash`, `laguna-xs-2.1`), and 10 OpenRouter `:free` models + `openrouter/free` auto-failover router (`glm-5.3:free`, `intellect-4:free`, `particle-1:free`, `flint-v1.1:free`, `gemma-4-*`, `nemotron-*`, `lfm-3-1.7b`).
 2. **SSE streaming + Thinking accordions** — unified multi-provider streaming across all 4 providers (including streamed Gemini SSE), 100 ms throttled rendering, collapsible `<details class="thinking-block">` reasoning trace viewer (`"Thinking…"` → `"Thought for Xs"`), stop-generation via `AbortController`, clean stream abort on chat switch, live follow-scroll + jump-to-latest pill, error cards with one-click retry.
 3. **Web Search grounding + Sources** — Gemini native `google_search`, paid OpenRouter `:online` citations, and free server-side search grounding (`TAVILY_API_KEY` or DuckDuckGo Instant + Wikipedia JSON) surfaced in collapsible `<details class="sources-block">` citations.
 4. **Markdown + code** — Rust Wasm markdown/sanitizer (`renderMarkdownDual`) with vendored `marked` fallback, lazy `highlight.js` (theme-aware light warm plate + dark `atom-one-dark`), line-wrap toggle, and sandboxed static HTML/SVG preview (`<iframe sandbox="">`).
@@ -172,7 +172,7 @@
 - **124** git-tracked files (0 in `node_modules`).
 - **2 Rust crates** (`crates/abot_core`, `crates/abot_wasm`) compiled to `vendor/wasm/abot_wasm_bg.wasm` (228 KB) + `abot_wasm.js` (13 KB) with 10 passing Cargo unit tests.
 - **14** `js/` ES modules (`app.js`, `auth-preview.js`, `auth.js`, `chat.js`, `config.js`, `dom.js`, `dotloader.js`, `haptics.js`, `palette.js`, `sparkles.js`, `state.js`, `ui.js`, `utils.js`, `wasm-engine.js`) + `server.js`, `api/chat.js`, `lib/chat-security.js`, `lib/chat-providers.js`.
-- **39 configured models** across **4 provider APIs**; **15** prompt presets (4 core + 6 build & work + 5 creative); **49** bug-registry ids.
+- **34 configured models** across **4 provider APIs**; **15** prompt presets (4 core + 6 build & work + 5 creative); **49** bug-registry ids.
 - **4 test suites** in `bun run test` + **Cargo unit tests** (`bun run test:rust`); **32** service-worker precached assets (`abot-cache-v99`); **7** self-hosted app font files + **20** lazy KaTeX font files; **8** committed screenshots.
 - **60 s** serverless max duration with **55 s** upstream abort; **30 req/15 min** per-identity chat limit + **100 req/15 min** per-IP general limit.
 - **10 security issues (S1–S10)** remediated in Phase 1 (2026-08-27); favicon 380 KB → 1.2 KB in Phase 4.
@@ -221,7 +221,7 @@ ABot implements a **high-performance client-side Rust and WebAssembly dual-engin
 
 **Resume bullets:**
 
-- Built a multi-model AI chat hub (vanilla ES modules, Tailwind, no framework) routing **39 models** across Google Gemini, Groq, NVIDIA NIM and OpenRouter free tier with SSE streaming and 100 ms throttled rendering.
+- Built a multi-model AI chat hub (vanilla ES modules, Tailwind, no framework) routing **34 models** across Google Gemini, Groq, NVIDIA NIM and OpenRouter free tier with SSE streaming and 100 ms throttled rendering.
 - Engineered a client-side **Rust WebAssembly (WASM)** dual-engine subsystem (`crates/abot_core`, `crates/abot_wasm`) compiling to `wasm32-unknown-unknown` via `wasm-bindgen`, delivering microsecond streaming markdown parsing, offline BM25/fuzzy chat search, and zero-knowledge client-side vault encryption (ChaCha20-Poly1305 + PBKDF2) with 100% fallback parity.
 - Designed a hardened proxy (`api/chat.js` + `server.js` sharing `lib/chat-security.js`) with Firebase JWT verification, an email-verified gate, per-uid/hashed-IP rate limits, 40/8k/200k caps, a 55 s abort and generic error envelopes — provider keys never reach the browser.
 - Implemented chat depth (Firestore per-user CRUD, pin + date-grouped sidebar, reply branching, per-chat drafts, search across body/thinking/sources, TTS, JSON/Markdown/Encrypted Vault single & bundle export/import, 15-preset prompt library, `Ctrl+K` palette, 5-message guest mode, collapsible Thinking & Web Search drawers) inside an installable dark/light PWA.
@@ -229,18 +229,18 @@ ABot implements a **high-performance client-side Rust and WebAssembly dual-engin
 - Closed 10 security findings (open static root, missing limiter, CORS combo, query-token auth, URL key, token-burn caps, error leakage, client-only guest cap, hung lambdas, inline CSP) with an allowlist static server, header-only auth and a strict CSP.
 - Verified with 4 Node suites (security contract, jsdom smoke, full-shell interaction, cycle regressions) plus ESLint, acorn syntax checking, `tsc` check-only types, Playwright E2E and browser UI audits; `index.html` was de-monolithised from 2,555 inline lines into 13 ES modules, verified at 56/57 token parity.
 
-**Resume project paragraph (3 lines):** Multi-model AI chat hub built with vanilla JS modules, Tailwind, and a client-side Rust WebAssembly engine, proxying 39 models from 4 free-tier providers via a hardened Vercel/Express backend with Firebase Auth and Firestore. Features streaming with dual-engine Wasm markdown/highlighting, offline BM25 fuzzy search, zero-knowledge encrypted vault exports, and a command palette in an installable dark/light PWA. Ships with strict CSP headers, per-user isolation, and automated test suites.
+**Resume project paragraph (3 lines):** Multi-model AI chat hub built with vanilla JS modules, Tailwind, and a client-side Rust WebAssembly engine, proxying 34 models from 4 free-tier providers via a hardened Vercel/Express backend with Firebase Auth and Firestore. Features streaming with dual-engine Wasm markdown/highlighting, offline BM25 fuzzy search, zero-knowledge encrypted vault exports, and a command palette in an installable dark/light PWA. Ships with strict CSP headers, per-user isolation, and automated test suites.
 
-**Portfolio card (title + ~30 words + stack):** ABot — one calm hub for 39 AI models with streaming chat, prompt presets, TTS and deep chat management. Hardened proxy, Google + guest auth, installable PWA, accelerated with a client-side Rust WebAssembly dual-engine. `Vanilla JS · Rust (Wasm) · Tailwind · Firebase · Vercel · 4 AI providers`
+**Portfolio card (title + ~30 words + stack):** ABot — one calm hub for 34 AI models with streaming chat, prompt presets, TTS and deep chat management. Hardened proxy, Google + guest auth, installable PWA, accelerated with a client-side Rust WebAssembly dual-engine. `Vanilla JS · Rust (Wasm) · Tailwind · Firebase · Vercel · 4 AI providers`
 
 **LinkedIn post (first person, 3 short paragraphs):**
 
-> I built ABot — a multi-model AI chat app that puts 39 models from Gemini, Groq, NVIDIA NIM and OpenRouter behind one calm interface. Vanilla ES modules and compiled Tailwind on the front end; a hardened Vercel proxy and Firebase on the back.
+> I built ABot — a multi-model AI chat app that puts 34 models from Gemini, Groq, NVIDIA NIM and OpenRouter behind one calm interface. Vanilla ES modules and compiled Tailwind on the front end; a hardened Vercel proxy and Firebase on the back.
 >
 > The parts I'm proudest of are the boring ones: provider keys never reach the browser, the CSP is hash-pinned, and every release is versioned by a hook that refuses a mismatched commit.
 >
 > Live demo: https://abot-ai.vercel.app/ — free-tier keys, so it may be busy; guest mode gives you 5 messages without signing up. The source is private; happy to walk through the code on request.
 
-**Tone/length guide:** follow §0. Frame impact as user capability plus the hardest engineering problem solved — no business KPIs. Lead with verbs and the numbers from §6, use keywords from §8, and never cite a model count other than **39** or claim committed screenshots that are not in `docs/screenshots/`.
+**Tone/length guide:** follow §0. Frame impact as user capability plus the hardest engineering problem solved — no business KPIs. Lead with verbs and the numbers from §6, use keywords from §8, and never cite a model count other than **34** or claim committed screenshots that are not in `docs/screenshots/`.
 
 **When asked to write a LinkedIn/portfolio post:** lead with the live demo, not the repo. Offer a screenshot (chat, model selector or mobile) as the visual — never a code screenshot, since the source is private.

@@ -10,7 +10,7 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.2.8';
+export const APP_VERSION = '3.2.9';
 
 // --- Provider identity colors (OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
@@ -61,7 +61,7 @@ export const MODEL_CONFIG = {
     'groq/openai/gpt-oss-20b': { name: 'GPT-OSS 20B', color: 'groq-yellow' },
     'groq/qwen/qwen3.8-27b': { name: 'Qwen 3.8 27B', color: 'groq-yellow' },
 
-    // --- GOOGLE (GEMINI — 9 free-tier Flash / Flash-Lite / Hydrogen models, verified 2026-12-26) ---
+    // --- GOOGLE (GEMINI — 8 live free-tier Flash / Flash-Lite / Hydrogen models, 2026-12-26) ---
     'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen', color: 'gemini' },
     'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash', color: 'gemini' },
     'google/gemini-3.7-flash': { name: 'Gemini 3.7 Flash', color: 'gemini' },
@@ -70,11 +70,9 @@ export const MODEL_CONFIG = {
     'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash Lite', color: 'gemini-pro' },
     'google/gemini-3.1-flash-lite': { name: 'Gemini 3.1 Flash Lite', color: 'gemini-pro' },
     'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash', color: 'gemini' },
-    'google/gemini-2.5-flash-lite': { name: 'Gemini 2.5 Flash Lite', color: 'gemini-pro' },
 
-    // --- NVIDIA NIM (15 live chat endpoints from integrate.api.nvidia.com/v1/models, 2026-12-26) ---
+    // --- NVIDIA NIM (12 live chat endpoints, 2026-12-26; 404 account-retired models removed) ---
     'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b': { name: 'Nemotron 3.5 Super VL', color: 'nvidia-green' },
-    'nvidia/nvidia/nemotron-3-ultra-550b-a55b': { name: 'Nemotron 3 Ultra 550B', color: 'nvidia-green' },
     'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b': { name: 'Nemotron 3.5 Lightning', color: 'nvidia-green' },
     'nvidia/nvidia/nemotron-3.5-bolt-e4b': { name: 'Nemotron 3.5 Bolt', color: 'nvidia-green' },
     'nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning': { name: 'Nemotron 3 Nano Omni', color: 'nvidia-green' },
@@ -86,12 +84,9 @@ export const MODEL_CONFIG = {
     'nvidia/stepfun-ai/step-5-preview': { name: 'Step 5 Preview', color: 'nvidia-green' },
     'nvidia/minimaxai/minimax-m3.1-flash': { name: 'MiniMax M3.1 Flash', color: 'nvidia-green' },
     'nvidia/poolside/laguna-xs-2.1': { name: 'Poolside Laguna XS 2.1', color: 'nvidia-green' },
-    'nvidia/google/gemma-3-12b-it': { name: 'Gemma 3 12B', color: 'nvidia-green' },
-    'nvidia/google/gemma-3-4b-it': { name: 'Gemma 3 4B', color: 'nvidia-green' },
 
-    // --- OPENROUTER (:free — 12 live chat models from openrouter.ai/api/v1/models, 2026-12-26) ---
+    // --- OPENROUTER (:free — 11 live chat models, 2026-12-26) ---
     'openrouter/free': { name: 'OpenRouter Auto (Free)', color: 'openrouter-free' },
-    'nvidia/nemotron-3-ultra-550b-a55b:free': { name: 'Nemotron 3 Ultra', color: 'openrouter-free' },
     'nvidia/nemotron-3.5-lightning:free': { name: 'Nemotron 3.5 Lightning', color: 'openrouter-free' },
     'nvidia/nemotron-3.5-super-vl:free': { name: 'Nemotron 3.5 Super VL', color: 'openrouter-free' },
     'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free': { name: 'Nemotron 3 Nano Omni', color: 'openrouter-free' },
@@ -119,16 +114,15 @@ const ALWAYS_THINKING_MODELS = new Set([
     'nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
     'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
     'z-ai/glm-5.3:free',
+    'liquid/lfm-3-1.7b:free',
+    'recursive/flint-v1.1:free',
 ]);
 
 const ALWAYS_WEB_SEARCH_MODELS = new Set([]);
 
 const NON_THINKING_MODELS = new Set([
     'google/gemini-3.5-flash-lite',
-    'google/gemini-2.5-flash-lite',
     'nvidia/poolside/laguna-xs-2.1',
-    'nvidia/google/gemma-3-12b-it',
-    'nvidia/google/gemma-3-4b-it',
 ]);
 
 export const modelCapabilities = (model) => {
