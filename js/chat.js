@@ -217,6 +217,49 @@ const renderRichBlocks = (rootEl) => {
     }
 };
 
+let snippetFallbackSeq = 0;
+const slugifyFilename = (raw) => String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 44);
+
+const deriveCodeFilename = (block, rawLang, ext) => {
+    if (ext === 'Dockerfile') return { filename: 'Dockerfile', explicit: true };
+    const text = String(block.textContent || '');
+    const firstLines = text.split('\n').slice(0, 3).map((l) => l.trim()).filter(Boolean);
+
+    // 1. Explicit filename hint inside leading comments (e.g. // src/app.js, # train.py, <!-- index.html -->)
+    for (const line of firstLines) {
+        const m = line.match(/^(?:\/\/|#|\/\*|<!--|--)\s*(?:file(?:name)?:\s*)?([a-zA-Z0-9._/-]+\.[a-zA-Z0-9]{1,8})\b/i);
+        if (m) {
+            const base = m[1].split('/').pop();
+            if (base && base.length <= 64) return { filename: base, explicit: true };
+        }
+    }
+
+    // 2. First Markdown heading for md / plain-text / story snippets
+    if (['md', 'markdown', 'txt', 'text', ''].includes(rawLang)) {
+        const h = text.match(/^\s*#{1,3}\s+([^\n#]+)/m);
+        if (h) {
+            const slug = slugifyFilename(h[1]);
+            if (slug) return { filename: `${slug}.${ext}`, explicit: true };
+        }
+    }
+
+    // 3. First class / function / def / fn / export identifier
+    const sym = text.match(/\b(?:export\s+default\s+|export\s+)?(?:async\s+)?(?:function|class|def|fn|struct|interface|type)\s+([A-Za-z_][A-Za-z0-9_]{2,36})\b/);
+    if (sym) {
+        const slug = slugifyFilename(sym[1]);
+        if (slug) return { filename: `${slug}.${ext}`, explicit: true };
+    }
+
+    // 4. Unique language-based fallback (never generic repeated snippet.md)
+    const labelSlug = slugifyFilename(rawLang || 'code') || 'code';
+    const seq = ++snippetFallbackSeq;
+    return { filename: `${labelSlug}-${seq}.${ext}`, explicit: false };
+};
+
 const decorateCodeBlock = (block) => {
     const pre = block.parentElement;
     if (!pre || pre.dataset.decorated === '1') return;
@@ -226,9 +269,22 @@ const decorateCodeBlock = (block) => {
     const header = document.createElement('div');
     header.className = 'code-block-header';
 
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'code-header-meta';
     const lang = document.createElement('span');
     lang.className = 'code-lang-name';
     lang.textContent = detectLanguage(block) || 'Code';
+    titleWrap.appendChild(lang);
+
+    const rawLangInit = detectRawLanguage(block);
+    const extInit = LANG_EXT_MAP[rawLangInit] || 'txt';
+    const initialMeta = deriveCodeFilename(block, rawLangInit, extInit);
+    const filenameEl = document.createElement('span');
+    filenameEl.className = 'code-filename';
+    if (initialMeta.explicit) {
+        filenameEl.textContent = initialMeta.filename;
+        titleWrap.appendChild(filenameEl);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'code-block-actions';
@@ -262,10 +318,12 @@ const decorateCodeBlock = (block) => {
     dlBtn.className = 'code-action-btn download-code-btn';
     dlBtn.setAttribute('aria-label', 'Download code file');
     dlBtn.textContent = 'Save';
+    let cachedFilename = initialMeta.filename;
     dlBtn.addEventListener('click', () => {
         const rawLang = detectRawLanguage(block);
         const ext = LANG_EXT_MAP[rawLang] || 'txt';
-        const filename = ext === 'Dockerfile' ? 'Dockerfile' : `snippet.${ext}`;
+        const meta = deriveCodeFilename(block, rawLang, ext);
+        const filename = meta.explicit ? meta.filename : cachedFilename;
         const blob = new Blob([block.textContent || ''], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -336,7 +394,7 @@ const decorateCodeBlock = (block) => {
     actions.appendChild(dlBtn);
     actions.appendChild(copyBtn);
     attachPreviewIfEligible();
-    header.appendChild(lang);
+    header.appendChild(titleWrap);
     header.appendChild(actions);
     pre.insertBefore(header, block);
 
@@ -1597,6 +1655,30 @@ const getModelMonogram = (name, modelId = '') => {
     return String(name || 'AI').replace(/[^a-zA-Z0-9]/g, '').substring(0, 2).toUpperCase() || 'AI';
 };
 
+const formatThinkingText = (raw) => {
+    const text = String(raw || '').replace(/\r\n/g, '\n').trim();
+    if (!text) return '';
+    // Preserve output that already contains blank lines, lists, headings, or code fences.
+    if (/\n\s*\n|^\s*(?:[-*+]|\d+\.|#{1,6}|```)/m.test(text) || text.length < 220) {
+        return text;
+    }
+    // Split dense single-paragraph reasoning walls cleanly on sentence boundaries
+    // into readable 2-sentence paragraphs without breaking decimals or abbreviations.
+    const protectedText = text
+        .replace(/\b(e\.g|i\.e|vs|etc|Mr|Mrs|Dr|Fig|No)\./gi, '$1__DOT__')
+        .replace(/(\d)\.(\d)/g, '$1__DOT__$2');
+    const sentences = protectedText
+        .split(/(?<=[.!?]["”')]*)\s+(?=[A-Z0-9"“'(`])/)
+        .map((s) => s.replace(/__DOT__/g, '.').trim())
+        .filter(Boolean);
+    if (sentences.length <= 2) return text;
+    const paragraphs = [];
+    for (let i = 0; i < sentences.length; i += 2) {
+        paragraphs.push(sentences.slice(i, i + 2).join(' '));
+    }
+    return paragraphs.join('\n\n');
+};
+
 const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, elapsedSec = null, open = false } = {}) => {
     if (!thinkingText && !live) return '';
     const liveSuffix = Number.isFinite(elapsedSec) && elapsedSec > 0 ? ` (${elapsedSec}s)` : '';
@@ -1604,7 +1686,8 @@ const buildThinkingHtml = (thinkingText, { live = false, durationSec = null, ela
         ? `Thinking…${liveSuffix}`
         : (Number.isFinite(durationSec) && durationSec > 0 ? `Thought for ${durationSec}s` : 'Thought process');
     const pulse = live ? '<span class="thinking-pulse" aria-hidden="true"></span>' : '';
-    const bodyHtml = thinkingText ? renderMarkdownDual(thinkingText) : '';
+    const formatted = thinkingText ? formatThinkingText(thinkingText) : '';
+    const bodyHtml = formatted ? renderMarkdownDual(formatted) : '';
     return `<details class="thinking-block"${open ? ' open' : ''}><summary class="thinking-summary">${CHEVRON_SVG}${pulse}<span class="thinking-label">${escapeHtmlStr(label)}</span></summary><div class="thinking-body">${bodyHtml}</div></details>`;
 };
 

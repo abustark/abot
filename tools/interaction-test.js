@@ -356,6 +356,8 @@ function stubChain(label) {
         check('locked thinking chip cannot be deselected',
             th.classList.contains('chip-active') && th.getAttribute('aria-pressed') === 'true');
         if (chat) { chat.model = prevModel; renderActiveChat(); } // restore default
+        check('returning to flexible model defaults thinking OFF',
+            th.getAttribute('aria-pressed') === 'false' && !th.classList.contains('chip-locked'));
     }
     // jump-to-latest pill (v1.0.3 E1): hidden at rest (no stream, no scroll-away).
     {

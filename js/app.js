@@ -472,7 +472,13 @@ function initApp() {
                     e.stopPropagation();
                     const currentUser = state.auth.currentUser;
                     if (state.chats[state.activeChatId] && currentUser) {
+                        const modelChanged = state.chats[state.activeChatId].model !== key;
                         state.chats[state.activeChatId].model = key;
+                        // Reset manual toggles when switching models so flexible models start OFF.
+                        if (modelChanged) {
+                            state.thinkingEnabled = false;
+                            state.webSearchEnabled = false;
+                        }
                         const chatDocRef = state.db.collection('users').doc(currentUser.uid).collection('chats').doc(state.activeChatId);
                         await chatDocRef.update({ model: key }).catch(err => console.error("Failed to update model in DB", err));
 

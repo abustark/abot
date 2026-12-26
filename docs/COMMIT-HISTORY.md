@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.1`** (current head is `3.3.0`)
+> - **`main` → `3.3.2`** (current head is `3.3.1`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,18 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.1 - PC UX polish: thinking layout, toggle reset, FedCM speed & codeblocks
+- **Date**: 2026-12-26
+- **Why**: improve desktop readability and ergonomics across thinking accordions, model-switch toggle defaults, Google FedCM startup speed, web-search prompt phrasing, and codeblock design/downloads.
+- **Changes (`js/ui.js`, `js/app.js`, `js/auth.js`, `js/config.js`, `js/chat.js`, `lib/chat-providers.js`, `index.html`, `src/input.css`, `dist/output.css`, `tests/chat-security.test.js`, `tools/interaction-test.js`)**:
+  - Stopped `syncComposerChips()` from mutating `state.thinkingEnabled`/`state.webSearchEnabled` on locked models, and reset both toggles when switching models so flexible models default OFF.
+  - Added `<link rel="preconnect">` hints for `accounts.google.com` and `lh3.googleusercontent.com` before loading GIS, and removed an unnecessary `cancel()` call before FedCM Active Mode.
+  - Tightened `DEFAULT_SYSTEM_PROMPT` (migrating the previous string to `LEGACY_SYSTEM_PROMPTS`) and rewrote `injectWebContextIntoMessages()` concisely so models ignore irrelevant search results silently and avoid quoting instructions or prefixing replies with `ABot:`.
+  - Updated `extractSearchQuery()` to strip conversational filler prefixes (`can u`, `could you`, `please`, etc.).
+  - Added `formatThinkingText()` to split dense single-paragraph reasoning traces into spaced 2-sentence paragraphs while preserving structured markdown, and refined `.thinking-body` spacing and timeline border styling.
+  - Added `deriveCodeFilename()` to name saved snippets individually from comment hints, Markdown headings, or code identifiers (with unique language-numbered fallbacks), displaying detected filenames in the header.
+  - Upgraded codeblock cards and added a harmonious high-contrast dark syntax palette overriding `atom-one-dark`, keeping `Lines`, `Wrap`, `Save`, and `Copy`.
 
 ### 3.3.0 - Remove bottom edge shadow on Continue with Google button
 - **Date**: 2026-12-26

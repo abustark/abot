@@ -29,9 +29,12 @@
     <!-- A1 (v1.0.5): highlight.js + its theme are lazy-loaded on the first code
          block (js/chat.js) — they were head-linked here, costing every visitor
          159 KB whether or not they ever saw a code block. -->
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <link rel="preconnect" href="https://accounts.google.com" crossorigin>
+    <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-    <link rel="dns-prefetch" href="https://firestore.googleapis.com">    <style>
+    <link rel="dns-prefetch" href="https://accounts.google.com">
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>    <style>
         html {
             font-size: 15px;
         }

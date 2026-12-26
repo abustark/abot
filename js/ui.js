@@ -57,8 +57,7 @@ export const syncComposerChips = () => {
     if (dom.webSearchChip) {
         const lockedOn = !!caps.alwaysWebSearch;
         const active = lockedOn || (state.webSearchEnabled && caps.webSearch);
-        if (lockedOn) state.webSearchEnabled = true;
-        else if (!caps.webSearch) state.webSearchEnabled = false;
+        if (!caps.webSearch && !lockedOn) state.webSearchEnabled = false;
         dom.webSearchChip.disabled = !caps.webSearch && !lockedOn;
         dom.webSearchChip.classList.toggle('chip-active', active);
         dom.webSearchChip.classList.toggle('chip-locked', lockedOn);
@@ -76,8 +75,7 @@ export const syncComposerChips = () => {
     if (dom.thinkingChip) {
         const lockedOn = !!caps.alwaysThinks;
         const active = lockedOn || (state.thinkingEnabled && caps.thinking);
-        if (lockedOn) state.thinkingEnabled = true;
-        else if (!caps.thinking) state.thinkingEnabled = false;
+        if (!caps.thinking && !lockedOn) state.thinkingEnabled = false;
         dom.thinkingChip.disabled = !caps.thinking && !lockedOn;
         dom.thinkingChip.classList.toggle('chip-active', active);
         dom.thinkingChip.classList.toggle('chip-locked', lockedOn);

@@ -246,8 +246,10 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   const rssItems = prov.parseRssItems('<rss><channel><item><title>BTC &amp; ETH</title><link>http://www.bing.com/news/apiclick.aspx?url=https%3A%2F%2Fexample.com%2Fnews</link><description><![CDATA[Price <b>update</b>]]></description></item></channel></rss>');
   assert(rssItems.length === 1 && rssItems[0].title === 'BTC & ETH' && rssItems[0].url === 'https://example.com/news' && rssItems[0].snippet === 'Price update', 'RSS parser unwraps Bing redirect links and decodes entities');
 
+  assert(prov.extractSearchQuery([{ role: 'user', content: 'can u write a simple story for a child' }]) === 'write a simple story for a child', 'extractSearchQuery strips conversational filler');
+
   const emptySearchMsgs = prov.injectWebContextIntoMessages([{ role: 'user', content: 'hi' }], [], 'latest news');
-  assert(emptySearchMsgs[0].role === 'system' && emptySearchMsgs[0].content.includes('returned no matching web snippets'), 'empty web search still supplies live date context note');
+  assert(emptySearchMsgs[0].role === 'system' && emptySearchMsgs[0].content.includes('returned no matching results'), 'empty web search supplies clean fallback note');
 
   const origMsgs = [{ role: 'system', content: 'Base' }, { role: 'user', content: 'Latest Node LTS?' }];
   const groundedMsgs = prov.injectWebContextIntoMessages(
@@ -255,7 +257,7 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
     [{ title: 'Node Releases', url: 'https://nodejs.org/en/about/previous-releases', snippet: 'Node 22 LTS' }],
     'Latest Node LTS?'
   );
-  assert(groundedMsgs[0].role === 'system' && groundedMsgs[0].content.includes('ABot ALREADY ran a live web search') && !groundedMsgs[0].content.includes('https://nodejs.org'), 'grounded system prompt overrides refusal without duplicating snippets');
+  assert(groundedMsgs[0].role === 'system' && groundedMsgs[0].content.includes('Optional live results') && !groundedMsgs[0].content.includes('https://nodejs.org'), 'grounded system prompt stays concise without duplicating snippets');
   assert(groundedMsgs[1].role === 'user' && groundedMsgs[1].content.includes('<web_search_results') && groundedMsgs[1].content.includes('[1] Node Releases') && groundedMsgs[1].content.includes('Latest Node LTS?'), 'grounded results attach right before latest user prompt');
   assert(!origMsgs[1].content.includes('<web_search_results'), 'original messages array is not mutated');
 

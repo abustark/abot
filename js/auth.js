@@ -287,7 +287,6 @@ export async function triggerGoogleFedcmActiveSignIn() {
     if (typeof window.IdentityCredential !== 'function' || typeof navigator?.credentials?.get !== 'function') {
         return 'unsupported';
     }
-    try { window.google?.accounts?.id?.cancel?.(); } catch { }
     try {
         const cred = await navigator.credentials.get(buildFedcmCredentialOptions());
         if (cred && cred.token) {
