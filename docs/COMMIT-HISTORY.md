@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.2`** (current head is `3.2.1`)
+> - **`main` → `3.2.3`** (current head is `3.2.2`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.2 - Unified specular glass rim across pills & inputs; remove voice × button
+- **Date**: 2026-12-26
+- **Why**: owner asked to extend the same glass specular border-line / inner rim light across System Prompt preset pills and matching chips/buttons/inputs app-wide, and to keep only the red pulsing mic (removing the separate `×` cancel button).
+- **Changes (`src/input.css`, `dist/output.css`, `index.html`, `js/dom.js`, `js/app.js`)**:
+  - Applied the shared light-frosted / dark Smoked Obsidian specular rim recipe to `.prompt-chip[aria-pressed="false"]`, `.suggestion-pill`, `.composer-chip:not(.chip-active)`, `.folder-chip:not(.folder-chip-active)`, `.search-query-pill`, `.source-pill`, `#modelSelectorBtn`, secondary/cancel modal buttons, and sidebar/modal text inputs (preserving coral active states and focus rings).
+  - Removed `#voiceCancelBtn` (`×`) and simplified `stopVoice()` in `js/app.js` so the single red pulsing mic toggles recording on/off cleanly.
 
 ### 3.2.1 - Add GitHub CI regression guard rule to AGENTS.md
 - **Date**: 2026-12-26
