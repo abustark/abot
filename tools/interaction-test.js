@@ -355,6 +355,8 @@ function stubChain(label) {
         await sleep(50);
         check('locked thinking chip cannot be deselected',
             th.classList.contains('chip-active') && th.getAttribute('aria-pressed') === 'true');
+        check('tapping locked thinking chip shows info toast for touch users',
+            Array.from(window.document.querySelectorAll('#toast-stack .toast-msg')).some((el) => el.textContent.includes('Thinking is always on')));
         if (chat) { chat.model = prevModel; renderActiveChat(); } // restore default
         check('returning to flexible model defaults thinking OFF',
             th.getAttribute('aria-pressed') === 'false' && !th.classList.contains('chip-locked'));

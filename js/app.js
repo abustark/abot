@@ -203,12 +203,20 @@ function initApp() {
     // Capability gating lives in syncComposerChips(); re-sync after each toggle
     // so the active visual state follows the (possibly re-gated) state.
     dom.webSearchChip?.addEventListener('click', () => {
-        if (dom.webSearchChip.disabled || dom.webSearchChip.classList.contains('chip-locked')) return;
+        if (dom.webSearchChip.disabled) return;
+        if (dom.webSearchChip.classList.contains('chip-locked')) {
+            showToast('Web search is always active for this model (cannot be turned off).', 'info');
+            return;
+        }
         state.webSearchEnabled = !state.webSearchEnabled;
         syncComposerChips();
     });
     dom.thinkingChip?.addEventListener('click', () => {
-        if (dom.thinkingChip.disabled || dom.thinkingChip.classList.contains('chip-locked')) return;
+        if (dom.thinkingChip.disabled) return;
+        if (dom.thinkingChip.classList.contains('chip-locked')) {
+            showToast('Thinking is always on for this model (cannot be turned off).', 'info');
+            return;
+        }
         state.thinkingEnabled = !state.thinkingEnabled;
         syncComposerChips();
     });

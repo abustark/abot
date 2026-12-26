@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.3`** (current head is `3.3.2`)
+> - **`main` → `3.3.4`** (current head is `3.3.3`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.3 - Show toast when tapping locked Thinking or Web Search chip
+- **Date**: 2026-12-26
+- **Why**: desktop hover tooltips explain locked always-on chips, but touch devices have no hover state so tapping a locked chip gave no feedback.
+- **Changes (`js/app.js`, `tools/interaction-test.js`)**:
+  - Updated `#thinkingChip` and `#webSearchChip` click handlers to show an info toast (`Thinking is always on for this model (cannot be turned off).` / `Web search is always active for this model (cannot be turned off).`) when `.chip-locked` is tapped.
+  - Added an interaction assertion confirming the locked thinking chip toast renders.
 
 ### 3.3.2 - Strip negative rule phrasing from all AI prompts
 - **Date**: 2026-12-26
