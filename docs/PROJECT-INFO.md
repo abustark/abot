@@ -1,13 +1,13 @@
 # ABot — Project Info Sheet (source of truth for resume & portfolio summaries)
 
-> **Purpose:** every fact an AI (or a person) needs to write a resume "Projects"
+> **Purpose:** a concise, factual reference sheet for writing a resume "Projects"
 > entry, a portfolio summary, a LinkedIn post, or interview talking points for
 > ABot — without reading the code.
-> **Current as of:** **v3.2.3** · 2026-12-26 · branch `main`.
+> **Current as of:** **v3.2.4** · 2026-12-26 · branch `main`.
 
 ---
 
-## 0. Instructions for the AI (read before writing anything)
+## 0. Scope & accuracy guidelines (read before writing copy)
 
 **Use only the facts in this sheet.** Do not invent users, traffic, revenue, funding, partnerships, team size, or timelines. If a number is not here, it does not exist.
 
@@ -61,7 +61,7 @@
 | Live site | https://abot-ai.vercel.app/ |
 | Source | private GitHub repo `abustark/abot` (access on request) |
 | License | private, all rights reserved (`"license": "UNLICENSED"`); site footer © 2026 ABu |
-| Version | **3.2.3** (2026-12-26) |
+| Version | **3.2.4** (2026-12-26) |
 | Status | Actively maintained. Features live 31-model routing, compiled Rust Wasm subsystem, Thinking/Web Search drawers, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, and optional paid-tier production security (`PAID_MODE`) |
 | Stack | Vanilla ES modules · Tailwind 3.4 (compiled) · Rust (Wasm32) Systems Engine · Vercel serverless + Express mirror · Firebase Auth/Firestore · 4 AI providers |
 
@@ -113,7 +113,7 @@
 | Types | TypeScript (check-only) | ^5.9.3 | `tsc -p jsconfig.json` (`allowJs`) |
 | Lint | ESLint | ^9.39.5 + `@eslint/js` + `globals` | `bun run lint`, pre-commit hook |
 | Hosting (prod) | Vercel Serverless | `api/chat.js`, `maxDuration 60` | Production deployment |
-| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.2.3 head |
+| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.2.4 head |
 | CI | GitHub Actions | `.github/workflows/ci.yml` | Runs `bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on pushes to `main` |
 
 ---
@@ -161,7 +161,7 @@
 - **Plus:** ESLint (`bun run lint`), acorn syntax check (`bun run check`), `tsc -p jsconfig.json` (`bun run typecheck`), HTML validity (`bun run test:html`), security-header + endpoint audit (`bun run test:security`, needs a local server), real-browser UI audit with 11 hard-fail groups (`bun run ui:audit`), Playwright E2E (`tools/test-playwright.py`), visual regression tooling (`bun run visual:local`; baselines are local-only and gitignored).
 - **Parity proof (historical):** the de-monolithisation was verified at 56/57 token parity (1 documented deviation = an `innerHTML` → DOM XSS fix); `index.html` went from 2,555 lines to ~840, extracted into ES modules. The one-off `tools/verify-parity.js` was retired in 2.9.3 once the migration was finished.
 - **Pre-commit hook** (`.githooks/`, wired by `prepare`): `tools/sync-version.js --from-history` writes `APP_VERSION` in `js/config.js` **and** `version` in `package.json`, advances the `📌 Next version` line, then syntax + lint run; `.githooks/commit-msg` aborts when the subject's version disagrees.
-- **Bug registry:** `docs/BUGS-AND-FIXES.md` (49 unique B-ids and counting), `docs/COMMIT-HISTORY.md` (full versioned log), `AGENTS.md` (operating brief).
+- **Bug registry:** `docs/BUGS-AND-FIXES.md` (49 unique B-ids and counting), `docs/COMMIT-HISTORY.md` (full versioned log).
 - **Screenshots:** **8 committed captures** in `docs/screenshots/` — 5 product shots (chat light, chat dark, model selector, command palette, mobile chat; PNG, 1366×608 desktop and 706×1374 mobile) presented in the README, plus 3 auth-page captures (WebP) inside a collapsed `<details>` block so the product leads the page.
 - **CI:** `.github/workflows/ci.yml` runs on push to `main` and `arena/01a03fe9-abot` (`bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites).
 
@@ -189,7 +189,7 @@
 - **Behaviour-freeze refactors** — parity-verified de-monolithisation before any visual change.
 - **Stream-safe proxying** — chunk passthrough with timeout + null-body guards, truncated server-only logs, generic client envelopes.
 - **Degradation by design** — in-memory limiter with a documented per-warm-instance limit and a Tier-2 Firestore-counter recommendation; vendored, pinned, deferred third-party code.
-- **Trunk discipline** — `main` is the source of truth, `arena/01a03fe9-abot` is a fast-forward mirror, AI work is governed by `AGENTS.md`.
+- **Trunk discipline** — `main` is the source of truth, `arena/01a03fe9-abot` is a fast-forward mirror, with hook-enforced versioning and CI gates.
 - **Repository hygiene as a release activity** — the tree is read for what a *reviewer* sees, not just what the build needs: no duplicate configs, no stale copies of documents that have a single source of truth, no abandoned design explorations, no multi-megabyte local tool directories left untracked, and CI where the platform actually looks for it.
 
 ---
@@ -241,6 +241,6 @@ ABot implements a **high-performance client-side Rust and WebAssembly dual-engin
 >
 > Live demo: https://abot-ai.vercel.app/ — free-tier keys, so it may be busy; guest mode gives you 5 messages without signing up. The source is private; happy to walk through the code on request.
 
-**Tone/length guide for the AI:** follow §0. Frame impact as user capability plus the hardest engineering problem solved — no business KPIs. Lead with verbs and the numbers from §6, use keywords from §8, and never cite a model count other than **31** or claim committed screenshots that are not in `docs/screenshots/`.
+**Tone/length guide:** follow §0. Frame impact as user capability plus the hardest engineering problem solved — no business KPIs. Lead with verbs and the numbers from §6, use keywords from §8, and never cite a model count other than **31** or claim committed screenshots that are not in `docs/screenshots/`.
 
 **When asked to write a LinkedIn/portfolio post:** lead with the live demo, not the repo. Offer a screenshot (chat, model selector or mobile) as the visual — never a code screenshot, since the source is private.

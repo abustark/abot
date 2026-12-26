@@ -146,7 +146,7 @@ export const signOutUser = () => {
     // v2.0.8 fix: tell Google Identity Services the user is fully signed out.
     // Without this, GIS keeps the previous account auto-selected and the
     // Google button silently no-ops after sign-out until a refresh —
-    // matching the owner's "auth buttons dead until refresh" report.
+    // matching the "auth buttons dead until refresh" report.
     try {
         if (window.google && google.accounts && google.accounts.id) {
             google.accounts.id.disableAutoSelect();
@@ -537,7 +537,7 @@ const enterApp = async (user) => {
         showToast('App init failed — open ' + location.origin + '/#diag', 'error');
     }
 
-    // 2.3.5 (owner request): show the account photo when one exists — DOM-built
+    // 2.3.5: show the account photo when one exists — DOM-built
     // img (never innerHTML with a user-controlled URL), letters stay the fallback.
     const setAvatar = (label, photoURL) => {
         dom.userAvatar.textContent = '';
@@ -610,7 +610,7 @@ state.auth.onAuthStateChanged(async (user) => {
         try {
             await enterApp(user);
         } catch (enterError) {
-            // 2.4.12 (owner report: PC stuck at splash): an init throw here used
+            // 2.4.12 (fix splash hang on PC): an init throw here used
             // to skip hideAppLoader() below and leave the splash up forever.
             console.error('[ABot] enterApp failed:', enterError);
             window.__abotErrors = window.__abotErrors || [];
@@ -619,7 +619,7 @@ state.auth.onAuthStateChanged(async (user) => {
     } else {
         // --- USER IS LOGGED OUT ---
         // v2.0.8: wrap the whole teardown so a single failure can never leave
-        // the auth screen non-interactive (the owner's post-signout freeze).
+        // the auth screen non-interactive (post-signout freeze).
         try {
         dom.appContainer.style.display = 'none';
         // The auth backdrop (sparkles canvas) starts and stops itself from
@@ -662,7 +662,7 @@ state.auth.onAuthStateChanged(async (user) => {
     hideAppLoader();
 });
 
-    // 2.4.12 (owner report: "site stuck at loading on PC"): last-resort
+    // 2.4.12 (fix splash hang on PC): last-resort
     // watchdog — if a hung network call (e.g. Firestore blocked by an
     // adblocker/captive portal) leaves the splash up, force it off so the app
     // is never bricked. Cleared the moment hideAppLoader runs normally.

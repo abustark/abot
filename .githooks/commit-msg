@@ -8,7 +8,7 @@
 # happens when a session bumps the number but forgets the docs/COMMIT-HISTORY.md
 # entry the sync reads from.
 #
-# Subjects without a version (merge commits, quick owner fixes) are skipped.
+# Subjects without a version (merge commits, quick fixes) are skipped.
 MSG_FILE="$1"
 
 cd "$(git rev-parse --show-toplevel)" || exit 1

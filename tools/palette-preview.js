@@ -2,7 +2,7 @@
 /* global window, document, getComputedStyle */
 /**
  * Palette previewer — renders the REAL app under candidate colour themes and
- * screenshots each one, so the owner can compare before any code is committed.
+ * screenshots each one for side-by-side comparison before any code is committed.
  *
  * Nothing is written to the repo's CSS: each palette is injected as a
  * document-level CSS-variable override, so the app you see is the shipping UI.

@@ -43,7 +43,7 @@ export const tick = () => {
 };
 
 /**
- * 2.8.0 (owner request): a desktop pointer can never vibrate, so the switch is
+ * 2.8.0: a desktop pointer can never vibrate, so the switch is
  * hidden where it cannot do anything — and revealed again if a coarse pointer
  * shows up (tablet, hybrid laptop used in touch mode).
  */
@@ -54,7 +54,7 @@ const syncToggleVisibility = () => {
 };
 
 /**
- * 2.9.10 (owner directive): haptics on INTERACTIVE controls only.
+ * 2.9.10: haptics on INTERACTIVE controls only.
  *
  * 2.8.0 fired on every tap anywhere in the page — including plain text, the
  * message body, the sidebar backdrop, empty space and scroll gestures. That

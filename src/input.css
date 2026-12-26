@@ -60,7 +60,7 @@
 @tailwind utilities;
 
 /* ---------------------------------------------------------------------------
-   ABot design tokens — 2.6.10 "oxblood & bone" (owner pick).
+   ABot design tokens — 2.6.10 "oxblood & bone".
    Bone paper with a wine accent. The accent is the only saturated chrome colour;
    the four provider hues stay untouched and remain the app's data legend.
    RGB triplets so Tailwind opacity modifiers work: bg-ink/20 etc.
@@ -226,7 +226,7 @@
 --------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------------------
-   2.6.2 — Auth page ("editorial stage", owner request).
+   2.6.2 — Auth page ("editorial stage").
    Layering: a warm scene (sparkles + two slow colour blooms + a grain tile),
    an editorial column that says what ABot is and shows a self-playing thread,
    and ONE card on the right. Everything is token-driven; no hex values.
@@ -335,7 +335,7 @@
     justify-content: space-between;
     gap: 1rem;
 }
-/* 2.7.3 (owner request): the seam sits closer to the lockup — the old 0.45rem
+/* 2.7.3: the seam sits closer to the lockup — the old 0.45rem
    gap read as a detached caption line, 0.25rem keeps a visible gap while the
    rule tucks up under the wordmark. */
 .auth-brand {
@@ -825,7 +825,7 @@
     .auth-preview-user { transition: none; }
 }
 
-/* 2.4.3 (owner request): dot-matrix loader under the wordmark — a vanilla
+/* 2.4.3: dot-matrix loader under the wordmark — a vanilla
    port of the 21st.dev / Pace UI "Dot Loader" (replaces the old coral ring
    spinner). Same geometry as the original: 7×7 grid, 6px dots, 2px gap,
    rounded-sm corners; js/dotloader.js toggles .active at 100ms/frame. */
@@ -868,7 +868,7 @@
    (2.5.10: the edge light moved into the .sidebar glass box-shadow so the
    rounded corners stay crisp.) */
 
-/* Composer seam — 2.5.10 (owner request): the dock reads as part of the chat
+/* Composer seam — 2.5.10: the dock reads as part of the chat
    surface now. Same flat canvas as the message area, no hairline, no top
    shadow and no frost band, so nothing draws a line between the replies and
    the input. */
@@ -924,9 +924,9 @@
 /* Chat bubbles — 2.4.16 liquid glass (iOS 27 language): a mostly-opaque warm
    tint, ONE bright specular top edge, a dark bottom rim and a hairline stroke
    over a modest blur + saturation lift. 2.4.14's 55%-transparent fill + 6px
-   blur read as "transparent with a glow" (owner report) — the tint now carries
+   blur read as "transparent with a glow" — the tint now carries
    the surface instead of the blur. 2.4.16 also removes .bot-bubble: the AI
-   reply has no surface at all — it types directly on the canvas (owner). */
+   reply has no surface at all — it types directly on the canvas. */
 .chat-bubble { max-width: 85%; transition: transform 0.2s var(--ease-out), opacity 0.3s var(--ease-out); }
 .user-bubble {
     border-radius: 18px 18px 6px 18px;
@@ -980,7 +980,7 @@
     30% { opacity: 1; transform: scale(1); }
 }
 
-/* 2.3.5 (owner request): the 300ms drawer curve read as "flight speed" and
+/* 2.3.5: the 300ms drawer curve read as "flight speed" and
    jumped visually on the trailing edge — the snake-glide comes from a longer
    duration + a gentler ease-in-out (slow ramp in AND out).
    2.3.6: the aside's Tailwind utilities (transition-transform duration-300
@@ -988,13 +988,13 @@
    not in their property list — so the desktop collapse snapped with NO
    transition. Utilities removed from index.html; this rule is now the single
    owner of the sidebar motion on every regime.
-   2.3.10 (owner request): duration raised to a deliberate 1.5s so the slide
+   2.3.10: duration raised to a deliberate 1.5s so the slide
    is clearly visible.
-   2.4.4 (owner report): 1.5s now reads as "too slow" on phones, and the
+   2.4.4: 1.5s now reads as "too slow" on phones, and the
    desktop collapse appeared to have NO motion — the 2.4.0 reduced-motion snap
    was matching Windows' "animation effects off" preference. Duration is now a
    single 480ms --ease-drawer glide, and every reduced-motion guard was
-   removed app-wide (owner directive: PC must animate exactly like mobile). */
+   removed app-wide (PC must animate exactly like mobile). */
 .sidebar {
     transition: transform 480ms cubic-bezier(0.32, 0.72, 0, 1),
         margin-left 480ms cubic-bezier(0.32, 0.72, 0, 1),
@@ -1003,7 +1003,7 @@
 
 /* 2.4.4: frosted rail. 2.4.16 liquid glass: the tint now carries the surface
    (92% token + one top specular gradient) so text underneath cannot ghost
-   through, and the edge stays crisp instead of hazy. 2.5.10 (owner request):
+   through, and the edge stays crisp instead of hazy. 2.5.10:
    the rail now wears the same iOS liquid-glass recipe as the user bubble and
    the account menu — tint-carrying fill, white sheen, specular top edge, dark
    bottom rim — plus a slight rounded cut on its outer corners. Opaque
@@ -1513,7 +1513,7 @@ mark {
     .chat-list-item .chat-options-btn { opacity: 1; }
 }
 
-/* 2.4.13 (owner report: "not fully bordering the options"): the chat ⋮ menu
+/* 2.4.13 ("not fully bordering the options"): the chat ⋮ menu
    items inherit the global :focus-visible outline (2px offset), which the
    menu's overflow-hidden clips at the first/last item. Use an inset outline
    so the focus ring is fully visible on every item, matching .menu-row. */
@@ -1532,7 +1532,7 @@ mark {
     .copy-code-btn { opacity: 1 !important; }
 }
 
-/* 2.4.9: the static end-of-reply action row is always visible (owner spec) —
+/* 2.4.9: the static end-of-reply action row is always visible —
    its buttons must never ride the hover-reveal rules above. */
 .msg-actions-end .copy-message-btn,
 .msg-actions-end .speak-btn { opacity: 1; }
@@ -1541,7 +1541,7 @@ mark {
    bubble — hover/focus reveals it in place, so the icons are never clipped and
    nothing shifts. Touch devices: the pill sits under the bubble and tapping
    the bubble toggles it (.actions-open is set by chat.js).
-   2.5.12 (owner report): the reveal is scoped to the bubble row itself — the
+   2.5.12: the reveal is scoped to the bubble row itself — the
    empty space elsewhere in the message row no longer pops the icons. */
 .user-actions-pill {
     opacity: 0;
@@ -1575,7 +1575,7 @@ mark {
 
 /* Off-screen messages skip layout + paint. contain-intrinsic-size keeps the
    scrollbar honest for skipped boxes (the placeholder height is an average of
-   short AI/user messages). Interaction-test + owner scroll check cover the
+   short AI/user messages). Interaction-test + manual scroll check cover the
    search-jump path, which is the only code that scrolls to a message. */
 .message-container {
     content-visibility: auto;
@@ -1629,7 +1629,7 @@ mark {
     opacity: 0.4;
     cursor: not-allowed;
 }
-/* 2.3.4 (owner request): phones get roomier chips — bigger tap target and a
+/* 2.3.4: phones get roomier chips — bigger tap target and a
    slightly larger glyph (labels are hidden below md, the icon carries it). */
 @media (max-width: 767px) {
     .composer-chip { padding: 0.5rem 0.8rem; }
@@ -1769,7 +1769,7 @@ mark {
 }
 .menu-row:hover .menu-icon { color: rgb(var(--c-ink)); }
 /* Sign out is the only destructive row — bold, bright red label + icon
-   (owner report: the old #c64545 read dim on the frosted panel, esp. dark). */
+   (the old #c64545 read dim on the frosted panel, esp. dark). */
 .menu-row-danger,
 .menu-row-danger .menu-icon { color: rgb(var(--c-danger-strong)); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
@@ -1842,7 +1842,7 @@ h1, h2, h3, .prose h1, .prose h2, .prose h3 { text-wrap: balance; }
     opacity: 1;
     transform: translateY(0);
 }
-/* C3 (v1.0.6) · 2.3.6 (owner request): hover tooltips now behave like the
+/* C3 (v1.0.6) · 2.3.6: hover tooltips now behave like the
    browser/OS title bubble — the pointer must rest ~2.5s before the label
    appears (the old "instant sweep" repeat case is gone). Keyboard focus is
    never delayed, and leaving the trigger hides the bubble at once (the
@@ -1862,7 +1862,7 @@ h1, h2, h3, .prose h1, .prose h2, .prose h3 { text-wrap: balance; }
 [data-tooltip-pos="bottom"]:focus-visible::after {
     transform: translateY(0);
 }
-/* 2.3.6 (owner request): edge-anchored variants so bubbles are never trimmed
+/* 2.3.6: edge-anchored variants so bubbles are never trimmed
    by clipping containers or the viewport — sidebar rows open to the LEFT
    (inside the rail), the header's right cluster drops down anchored to its
    right edge, and the jump pill sits above, right-aligned. */
@@ -1895,7 +1895,7 @@ h1, h2, h3, .prose h1, .prose h2, .prose h3 { text-wrap: balance; }
 }
 [data-tooltip-pos="right"]:hover::after,
 [data-tooltip-pos="right"]:focus-visible::after { transform: translateY(0); }
-/* 2.4.4 (owner report): row actions (the chat ⋮) sit at the end of a row whose
+/* 2.4.4: row actions (the chat ⋮) sit at the end of a row whose
    name must stay readable — the bubble now opens to the RIGHT of the trigger,
    into the main pane, instead of over the chat name. */
 [data-tooltip-pos="side-right"]::after {
@@ -1908,17 +1908,17 @@ h1, h2, h3, .prose h1, .prose h2, .prose h3 { text-wrap: balance; }
 }
 [data-tooltip-pos="side-right"]:hover::after,
 [data-tooltip-pos="side-right"]:focus-visible::after { transform: translateX(0); }
-/* 2.5.12 (owner report: tap-to-reveal still invisible on phones): on touch the
+/* 2.5.12 (tap-to-reveal still invisible on phones): on touch the
    user pill hangs BELOW the bubble, outside the message box — content-visibility
    auto clips paint there, so the pill was styled visible but never painted.
    User rows opt out of the render skip (they are short, the cost is nil). */
 .message-container.user-msg { content-visibility: visible; }
 
-/* 2.5.10 (owner preference): centered tooltips stay; the message area gains
+/* 2.5.10: centered tooltips stay; the message area gains
    horizontal breathing room on both sides. The inset also keeps every bubble's
    overhang inside the padding box, so content-visibility:auto's paint clip no
    longer trims edge tooltips (2.5.9 clipped the end-row "Copy").
-   2.5.12 (owner report): phones were wasting ~34px on each side — the inset is
+   2.5.12: phones were wasting ~34px on each side — the inset is
    now desktop-only (touch hides tooltips, so there is nothing to protect). */
 .message-container {
     padding-left: 0;
@@ -1937,7 +1937,7 @@ h1, h2, h3, .prose h1, .prose h2, .prose h3 { text-wrap: balance; }
 }
 
 /* --- v2.0.7: mobile search sheet + slimmer bar; 2.2.8: header overflow menu
-   removed (owner request) — only the slimmer bar survives from this block. --- */
+   removed — only the slimmer bar survives from this block. --- */
 /* Slimmer header height (was h-14). Padding stays on the header utilities. */
 #appHeader { min-height: 3rem; }
 
@@ -2002,7 +2002,7 @@ h1, h2, h3, .prose h1, .prose h2, .prose h3 { text-wrap: balance; }
    v1.0.6 — new-chat landing · motion polish (B2/B4–B7) · warm tooltips (C3)
    Motion rules: transform/opacity only, ≤300ms with the --ease-* tokens,
    hover motion only on hover-capable pointers (2.4.4: reduced-motion guards
-   removed app-wide per owner directive — motion is identical everywhere).
+   removed app-wide — motion is identical everywhere).
 --------------------------------------------------------------------------- */
 
 /* The mobile-keyboard offset lives in CSS (not an inline style) so the
@@ -2032,7 +2032,7 @@ body.chat-empty #composerDock {
     max-height: 100dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
-    /* 2.4.4 (owner report: "a rectangle blinks when I select/type"): growing
+    /* 2.4.4 ("a rectangle blinks when I select/type"): growing
        the textarea could tip this container over the viewport and make the
        scrollbar chrome flash in, shifting the whole composer. Scrolling still
        works — the bar itself is just never painted. */
@@ -2041,7 +2041,7 @@ body.chat-empty #composerDock {
 body.chat-empty #composerDock::-webkit-scrollbar { display: none; }
 body.chat-empty #jumpToLatest { display: none; }
 
-/* 2.3.5 (owner request): on desktop the landing composer centres on the PANE,
+/* 2.3.5: on desktop the landing composer centres on the PANE,
    not the viewport — the pane already animates its width when the sidebar
    collapses, so the absolute dock re-centres in perfect sync (no extra motion). */
 @media (min-width: 768px) {
@@ -2052,10 +2052,10 @@ body.chat-empty #jumpToLatest { display: none; }
     }
 }
 
-/* 2.3.9 (owner request): on the empty landing the composer floats mid-screen,
+/* 2.3.9: on the empty landing the composer floats mid-screen,
    so the upward-opening model panel covered the greeting heading — it opened
    BELOW the pill while the landing is showing.
-   2.4.4 (owner report: models cut off + a phantom scrollbar): the CSS-side
+   2.4.4 (models cut off + a phantom scrollbar): the CSS-side
    placement above/below is obsolete — app.js now moves the panel to <body>
    and positions it fixed against the pill (fits the whole list, never clipped,
    never inside the dock's scroll container). */
@@ -2071,7 +2071,7 @@ body.chat-empty #jumpToLatest { display: none; }
     overscroll-behavior: contain;
 }
 
-/* 2.3.5 (owner request): suggestion CARDS became single-line PILLS — a warm
+/* 2.3.5: suggestion CARDS became single-line PILLS — a warm
    row that hugs the composer. Hover lift stays desktop-only (token shadow),
    press always. */
 @media (hover: hover) and (pointer: fine) {
@@ -2106,9 +2106,9 @@ body.chat-empty #jumpToLatest { display: none; }
 
 /* --- B5: model panel — enter-only, origin-aware, same pattern as the ⋮ menus
    (@starting-style degrades to instant appearance on older browsers).
-   2.4.4 (owner report): the panel no longer lives inside the composer dock —
+   2.4.4: the panel no longer lives inside the composer dock —
    app.js anchors it fixed to the pill (see positionModelPanel) — and it now
-   wears the same frost as the rail ("glass everything", owner request). */
+   wears the same frost as the rail ("glass everything"). */
 .model-panel {
     transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
     background:
@@ -2197,7 +2197,7 @@ body.chat-empty #jumpToLatest { display: none; }
    scroll gestures for itself instead of cancelling the drag. */
 .abot-toast { touch-action: pan-y; }
 
-/* --- Brand mark (owner request 2026-09-19): the violet glyph renders as a flat
+/* --- Brand mark: the violet glyph renders as a flat
    silhouette — black on the light canvas, white on the dark one — so it stays
    legible in both themes. brightness(0) flattens hue only; alpha is untouched,
    so the artwork's soft edges survive. The browser-tab icon cannot be filtered,
@@ -2292,7 +2292,7 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
 }
 
 /* 2.2.8: P3's #headerOverflowMenu surface/states block was removed with the
-   overflow menu itself (owner request). */
+   overflow menu itself. */
 
 /* --- P5: micro-interactions (press + focus) ------------------------------
    Pointer-only press feedback; keyboard users get a ring instead. */

@@ -1,6 +1,6 @@
 /**
  * ABot — dotloader.js
- * 2.4.3 (owner request): the starting-site loader's dot-matrix animation,
+ * 2.4.3: the starting-site loader's dot-matrix animation,
  * shown under the dotted "abot" wordmark — a vanilla port of the 21st.dev /
  * Pace UI "Dot Loader" (components/gsap/dot-loader.tsx). The original renders
  * a 7×7 grid of 49 dots and, every 100ms, toggles `.active` on the dots

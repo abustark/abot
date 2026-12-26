@@ -1,4 +1,4 @@
-# Firestore Rules — Deployment Guide (OWNER ACTION, ~2 minutes)
+# Firestore Rules — Deployment Guide (~2 minutes)
 
 `firestore.rules` at the repo root locks chat data to its owner with schema/type/size validation:
 - `users/{uid}/chats/{chatId}` → readable/deletable/writable ONLY by the matching authenticated user (allowlisted fields, length/list caps)

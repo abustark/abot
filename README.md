@@ -1,6 +1,6 @@
 # ABot — AI Chat Hub
 
-> 📄 **[`docs/PROJECT-INFO.md`](docs/PROJECT-INFO.md)** — machine-readable project facts (stack + exact versions, architecture, metrics, keyword tags) designed so an AI can generate resume entries and portfolio project summaries from it alone.
+> 📄 **[`docs/PROJECT-INFO.md`](docs/PROJECT-INFO.md)** — structured project facts (stack + exact versions, architecture, metrics, keyword tags) for quick reference, resumes, and portfolio summaries.
 
 **One calm place to talk to 31 models from 4 providers** — Google Gemini, Groq, NVIDIA NIM, and OpenRouter's free tier — with streaming, markdown, and a warm, Claude-style design system. No framework, no build step for the app itself: vanilla ES modules all the way down.
 
@@ -106,7 +106,7 @@ flowchart LR
     UI -->|chat CRUD| FS
 ```
 
-**Why no framework?** Deliberate, settled decision (owner, 2026-08-30) — [`AGENTS.md`](AGENTS.md) §5 rule 1 lists the conditions that would trigger a revisit.
+**Why no framework?** Deliberate, settled decision — revisit only if ABot grows multiple complex views, deeply nested shared state, or a team mandate.
 
 **Frontend modules** (`js/`, dependency order): `config.js` (model registry, colors, prompts) → `dom.js` → `state.js` → `wasm-engine.js` (Rust Wasm bridge) → `utils.js` → `ui.js` → `auth.js` → `chat.js` → `app.js` (entry). Extracted from the original inline monolith with token-level parity verification (the one-off `tools/verify-parity.js` was retired in 2.9.3 once the migration was long finished). Details: [`js/README.md`](js/README.md).
 
@@ -170,7 +170,6 @@ docs/                 # commit log, project info, bug registry, deployment guide
 
 - [`docs/COMMIT-HISTORY.md`](docs/COMMIT-HISTORY.md) — full versioned commit history
 - [`docs/BUGS-AND-FIXES.md`](docs/BUGS-AND-FIXES.md) — bug registry: symptom → root cause → fix, 49 entries and counting
-- [`AGENTS.md`](AGENTS.md) — the operating brief (branch discipline, quality gates, hard rules)
 
 ## License
 

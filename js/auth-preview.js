@@ -1,6 +1,6 @@
 /**
  * ABot — auth-preview.js
- * 2.6.2 (owner request): the auth page shows the product, not only a form.
+ * 2.6.2: the auth page shows the product, not only a form.
  * Two jobs, both decoration:
  *
  *  1. Fill the preview thread with THREE REAL models read straight out of
@@ -18,7 +18,7 @@
  *
  * Honours the repo's motion rules: transform/opacity only, the app's --ease-out
  * token and a one-shot entrance handled in CSS. The type-on loop always runs
- * (2.6.4: owner directive); only the tilt is skipped under reduced motion.
+ * (2.6.4); only the tilt is skipped under reduced motion.
  */
 
 import { MODEL_CONFIG } from './config.js';
@@ -185,8 +185,8 @@ const initThread = () => {
         r.body.textContent = '';
     });
 
-    // 2.6.4 (owner directive): always type. The 2.6.2 code rendered the thread
-    // fully finished whenever the OS asked for reduced motion — on the owner's
+    // 2.6.4: always type. The 2.6.2 code rendered the thread
+    // fully finished whenever the OS asked for reduced motion — on Windows
     // machine that read as "the animation is gone". Type-on IS the point of this
     // preview, so it runs regardless; the loop still stops dead whenever the
     // auth section is hidden or the tab is in the background.

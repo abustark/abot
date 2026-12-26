@@ -1,8 +1,8 @@
 /**
  * ABot — sparkles.js
- * 2.4.1 (owner request): twinkling sparkle field behind the auth screen —
+ * 2.4.1: twinkling sparkle field behind the auth screen —
  * a vanilla canvas port of the 21st.dev / Aceternity "Sparkles" look.
- * 2.4.2: retuned to the real demo source the owner supplied
+ * 2.4.2: retuned to the reference demo settings
  * ("SparklesPreviewColorful"): particleDensity 100 (per 400×400 px area),
  * minSize 0.6 / maxSize 1.4, opacity 0.1–1 with the demo's slow twinkle
  * (speed 0.5 → linear triangle fade), slow in-place drift (move 0.1–1)
@@ -14,8 +14,8 @@
  *  - decoration only: the canvas is pointer-inert + aria-hidden;
  *  - the loop runs only while #auth-section is actually on screen
  *    (MutationObserver on its inline display) and the tab is visible
- *    (2.4.4: the reduced-motion still-frame branch was removed per owner
- *    directive — every platform animates identically).
+ *    (2.4.4: the reduced-motion still-frame branch was removed so
+ *    every platform animates identically).
  */
 
 const PALETTE_VARS = [

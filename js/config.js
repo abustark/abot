@@ -10,9 +10,9 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.2.3';
+export const APP_VERSION = '3.2.4';
 
-// --- Provider identity colors (owner spec: OpenRouter=amber, Groq=violet,
+// --- Provider identity colors (OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
 // Skills-audit Phase 2: raw Tailwind palette classes replaced with semantic
 // tokens (--c-provider-*) so hues stay warm-harmonized and dark-mode aware.

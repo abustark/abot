@@ -1,11 +1,11 @@
 'use strict';
 /**
- * UI/UX audit — real-browser, HARD-FAIL (owner directive, 2.4.9).
+ * UI/UX audit — real-browser, HARD-FAIL (2.4.9).
  *
- * Every check fails the run (exit 1). There is no warning tier: per the
- * owner, "close to hard fail, dont warn — fix is imminent".
+ * Every check fails the run (exit 1). There is no warning tier — every
+ * regression fails loudly.
  *
- * Groups (owner-approved list, 2.4.9):
+ * Groups (2.4.9):
  *   G01 size      — mobile targets: 44px shell controls (WCAG 2.5.5) + 24px
  *                   compact message actions (WCAG 2.5.8 AA). The app roots at
  *                   15px, so shell controls use px-literal sizes (h-11 = 41.25).
@@ -183,7 +183,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
 
     // ------------------------------------------------------------------ G01
     // Mobile tap targets: shell controls land on the 44px minimum (WCAG
-    // 2.5.5); message action buttons are the owner-spec'd compact affordances,
+    // 2.5.5); message action buttons are compact affordances,
     // held to the WCAG 2.5.8 AA floor of 24px.
     if (mobile) {
         await page.click('#sidebarToggle'); // drawer on mobile: #newChatBtn lives inside
@@ -423,10 +423,10 @@ async function runViewport(browser, { w, h, label, mobile }) {
     // No CSS transition/animation over 300ms outside the allowlisted loops.
     {
         const motion = await page.evaluate(() => {
-            // Owner-approved exceptions: the 2.4.4 sidebar glide (deliberate
+            // Approved exceptions: the 2.4.4 sidebar glide (deliberate
             // 480ms drawer curve) + decorative loops (cursor blink, dotmark,
             // typing "A", sparkles, spinners).
-            // 2.8.10 (owner directive 2026-11-08): the auth page is frozen as
+            // 2.8.10: the auth page is frozen as
             // built. `.auth-bloom` is two huge background colour washes that
             // drift over 52s/68s — atmosphere, not UI feedback, so the 300ms
             // interaction ceiling does not apply. `.auth-rise` is the 520ms

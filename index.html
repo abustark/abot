@@ -155,7 +155,7 @@
                 <circle cx="114" cy="36" r="2.3" style="animation-delay:444ms"/>
                 <circle cx="120" cy="36" r="2.3" style="animation-delay:452ms"/>
             </svg>
-            <!-- 2.4.3 (owner request): dot-matrix loader under the wordmark —
+            <!-- 2.4.3: dot-matrix loader under the wordmark —
                  vanilla port of the 21st.dev / Pace UI "Dot Loader" (7×7
                  grid, 100ms frames; frame sequence in js/dotloader.js). -->
             <div id="dot-loader" class="dot-loader" aria-hidden="true">
@@ -185,7 +185,7 @@
         </div>
 
         <div class="auth-shell w-full max-w-6xl">
-            <!-- 2.7.2 (owner pick): logo + wordmark on one line, with the
+            <!-- 2.7.2: logo + wordmark on one line, with the
                  provider-hue seam running under both as a single underline. -->
             <div class="auth-top">
                 <span class="auth-rise auth-d1 inline-flex items-center rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.2em] font-medium bg-coral-soft text-coral">Multi-model chat</span>
@@ -427,7 +427,7 @@
                     </span>
                 </button>
                 <!-- 2.3.4: command-palette hint moved here from under the composer
-                     (owner request). Desktop-only — there is no Ctrl on touch. -->
+                     — desktop-only, since there is no Ctrl on touch. -->
                 <div class="hidden md:flex items-center justify-center gap-1.5 text-[11px] text-muted/70">
                     <kbd class="palette-kbd">Ctrl</kbd><kbd class="palette-kbd">K</kbd><span>for commands</span>
                 </div>
@@ -468,7 +468,7 @@
                 </div>
             </div>
             <div class="relative p-3 border-t border-hairline/40">
-                <!-- v1.0.7 account menu (owner request): opens ABOVE the account row.
+                <!-- v1.0.7 account menu: opens ABOVE the account row.
                      Import chat, dark mode, read aloud and timestamps live here now
                      instead of in a separate settings panel plus a stray import
                      button; Sign out sits last, in red. -->
@@ -563,7 +563,7 @@
                 <div class="relative z-10 flex items-center min-w-0">
                     <button type="button" id="sidebarToggle" aria-label="Toggle sidebar" data-tooltip="History" data-tooltip-pos="bottom"
                         class="pointer-events-auto mr-1 md:mr-3 text-muted hover:text-ink transition-colors p-2 rounded-full hover:bg-ink/5 dark:hover:bg-white/10 inline-flex items-center justify-center min-w-[44px] min-h-[44px]">
-                        <!-- 2.5.12 (owner request): modern panel glyph (rounded frame + sidebar divider). -->
+                        <!-- 2.5.12: modern panel glyph (rounded frame + sidebar divider). -->
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <rect x="3.25" y="4.25" width="17.5" height="15.5" rx="2.5" stroke-width="1.5" />
@@ -601,7 +601,7 @@
                 </div>
             </header>
 
-                <!-- v2.0.7 (owner request): mobile search became a fixed sheet with its
+                <!-- v2.0.7: mobile search became a fixed sheet with its
                      own backdrop, so the close button is never covered by the fixed
                      composer dock / jump pill (they stack at z-10/z-20 over a static
                      panel on narrow screens — which is why the X was untappable). -->
@@ -672,7 +672,7 @@
                             </div>
                         <!-- B3/B4 chips ride INSIDE the composer box on the same
                              row as the actions. 2.2.6: the model pill is the
-                             leftmost action. 2.3.5 (owner request): the chips hug
+                             leftmost action. 2.3.5: the chips hug
                              the model pill on phones too — mr-auto absorbs the
                              slack so send stays flush right; bigger pills via CSS. -->
                         <div class="mr-auto flex items-center gap-2.5 md:gap-1.5 min-w-0">
@@ -727,7 +727,7 @@
                         <!-- 2.3.4: suggestions live INSIDE the dock, below the
                              composer. As an outside sibling they stayed in normal
                              flow at the top of an empty main, and the centred
-                             fixed dock overlapped them (owner screenshot). -->
+                             fixed dock overlapped them. -->
                         <div id="emptySuggestions" class="hidden w-full mt-4 pb-4"></div>
                     </div>
                 </div>

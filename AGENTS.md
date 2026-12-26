@@ -362,6 +362,15 @@ For PHASE D: load `emil-design-eng` + `animate` + `taste-skill` before writing U
     `tools/smoke-node.js` already mock Firebase and drive a real browser.
     (Owner directive, 2026-11-08 — after a session spent rebuilding this tooling by hand.)
 
+11. **No AI-agent or meta-attribution comments in code, public docs, or commit messages.**
+    Never write `owner request`, `owner directive`, `owner report`, `owner spec`, `owner-approved`,
+    `AGENTS.md` links, AI-tool/agent names (`Antigravity`, `Codex`, `Claude Code`, `Arena.ai`,
+    `Freebuff`, `MimoCode`, `OpenCode`, `DeepSeek Harness`, `subagent`, `swarm`), or
+    `Co-authored-by` AI trailers in source files, comments, `README.md`, `docs/PROJECT-INFO.md`,
+    `docs/BUGS-AND-FIXES.md`, `docs/COMMIT-HISTORY.md`, or commit messages. Describe the technical
+    rationale directly instead. (Keep legitimate product descriptions of ABot as a multi-model
+    AI chat app.)
+
 ---
 
 ---

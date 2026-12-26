@@ -135,8 +135,8 @@ function initApp() {
     const setTheme = (dark) => {
         // B1 (v1.0.5): crossfade the theme flip where the View Transitions API
         // exists (progressive enhancement, ~0 cost); instant on browsers
-        // without it. 2.4.4: the reduced-motion branch was removed (owner
-        // directive) — the flip behaves identically on every OS setting.
+        // without it. 2.4.4: the reduced-motion branch was removed so
+        // the flip behaves identically on every OS setting.
         if (typeof document.startViewTransition === 'function') {
             document.startViewTransition(() => applyTheme(dark));
         } else {
@@ -210,7 +210,7 @@ function initApp() {
 
     // --- Model Selector Listeners ---
 
-    // 2.4.4 (owner report: models cut off + phantom scrollbar + panel covering
+    // 2.4.4 (models cut off + phantom scrollbar + panel covering
     // things): the panel no longer lives inside the composer dock — that dock
     // IS a scroll container on the landing, so the panel inflated its scroll
     // height (extra scrollbar) and got clipped. It now lives directly on
@@ -556,7 +556,7 @@ function initApp() {
         }
     });
 
-    // 2.4.4 (owner report: an open popover stayed open until refresh): the
+    // 2.4.4 (fix open popover staying open until refresh): the
     // bubble-phase click above can be swallowed (a control calling
     // stopPropagation, or the tap landing on the panel itself where it covers
     // the suggestions). A capture-phase pointerdown closes every popover
@@ -613,7 +613,7 @@ function initApp() {
     // New chat (Sidebar)
     dom.newChatBtn?.addEventListener('click', createNewChatWrapper);
 
-    // --- v2.0.15: composer overlap fixes (owner report, mobile) ---
+    // --- v2.0.15: composer overlap fixes (mobile) ---
     // (a) The dock is fixed and its height changes (keyboard offset, growing
     //     textarea). Keep the scroll area's bottom padding in sync so the
     //     newest message can never sit behind the composer.
@@ -694,7 +694,7 @@ function initApp() {
     // backdrop lives in the DOM (index.html); these helpers keep panel +
     // backdrop + aria in lockstep.
     const searchBackdrop = document.getElementById('searchBackdrop');
-    // 2.3.5 (owner request): an empty chat has nothing to find — tell the user
+    // 2.3.5: an empty chat has nothing to find — tell the user
     // instead of opening a dead sheet over a blank conversation.
     const openSearch = () => {
         const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
@@ -778,7 +778,7 @@ function initApp() {
     // New chat (Header)
     document.getElementById('headerNewChatBtn')?.addEventListener('click', createNewChatWrapper);
 
-    // 2.2.8: the header "⋯" overflow menu was removed (owner request) — the
+    // 2.2.8: the header "⋯" overflow menu was removed — the
     // header now carries exactly two controls: sidebar toggle + new chat.
 
     // --- Composer slash commands (`/`) — zero API calls ---
@@ -1098,8 +1098,8 @@ function initApp() {
     if (dom.sidebarCloseBtn) dom.sidebarCloseBtn.addEventListener('click', onSidebarToggleClick);
     dom.sidebarOverlay.addEventListener('click', closeSidebar);
 
-    // 2.5.11 (owner request): a rightward swipe on the chat surface opens the
-    // history drawer on phones. 2.6.5 (owner report: "the swipe does nothing on
+    // 2.5.11: a rightward swipe on the chat surface opens the
+    // history drawer on phones. 2.6.5 (fix "the swipe does nothing on
     // the new-chat screen, it only works once there are messages"): the empty
     // landing sets #chatHistoryContainer to display:none, so the old allow-list
     // (header / history / welcome block) left the blank canvas around the centred
@@ -1170,7 +1170,7 @@ function initApp() {
     dom.searchChats.addEventListener('input', (e) => renderChatList(e.target.value));
 
     // --- C3 (v1.0.6): warm tooltips -----------------------------------------
-    // Pure-CSS bubbles — src/input.css owns the motion. 2.3.6 (owner request):
+    // Pure-CSS bubbles — src/input.css owns the motion. 2.3.6:
     // a 2.5s rest-before-show delay plus edge-anchored position variants
     // replaced the old JS "instant sweep" helper (removed here; it was the
     // only consumer of [data-tooltip-instant]).
@@ -1360,8 +1360,7 @@ function initApp() {
 
 
 
-    // 2.2.8: the sidebar's inline title-rename block was removed (owner
-    // request) — renaming lives in each chat row's options menu (renderChatList).
+    // 2.2.8: the sidebar's inline title-rename block was removed — renaming lives in each chat row's options menu (renderChatList).
 
     // --- Modal & Import/Export Listeners ---
     dom.promptOverlay.addEventListener('click', closePromptModal);
@@ -1515,7 +1514,7 @@ function initApp() {
         setTimeout(() => dom.deleteModal.classList.add('hidden'), 200);
     };
 
-    // 2.4.10 (owner report): the old version cloned the confirm button and
+    // 2.4.10: the old version cloned the confirm button and
     // bound a {once:true} handler per open — that detached the Delete-chat
     // handler (bound once at init) and left later Enter presses dead. The node
     // is now never replaced; the single init listener dispatches on
@@ -1667,7 +1666,7 @@ function initApp() {
 
     // --- Final Listeners ---
     dom.signoutBtn.addEventListener('click', handleSignOutRequest);
-    // 2.4.10 (owner report "Enter does nothing"): Enter/Space on the focused
+    // 2.4.10 (fix Enter doing nothing): Enter/Space on the focused
     // Sign out row opens the dialog explicitly, so activation never depends on
     // the browser's native button activation surviving the menu teardown.
     dom.signoutBtn.addEventListener('keydown', (e) => {
@@ -1734,7 +1733,7 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 function main() {
-    // 2.4.12 (owner report: "site stuck at loading on PC"): isolate every boot
+    // 2.4.12 (fix splash hang on PC): isolate every boot
     // step so one failure can never prevent initAuth() — and with it the
     // splash teardown — from running.
     /** @type {[string, () => void][]} */

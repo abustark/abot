@@ -64,7 +64,7 @@ export const syncComposerChips = () => {
         dom.webSearchChip.classList.toggle('chip-locked', lockedOn);
         dom.webSearchChip.setAttribute('aria-pressed', String(active));
         dom.webSearchChip.setAttribute('aria-disabled', String(dom.webSearchChip.disabled || lockedOn));
-        // 2.3.5 (owner request): styled tooltips — the native title bubble read
+        // 2.3.5: styled tooltips — the native title bubble read
         // as broken next to the app's own tooltip system.
         dom.webSearchChip.setAttribute('data-tooltip', lockedOn
             ? 'Web search is always active for this model (cannot be turned off)'

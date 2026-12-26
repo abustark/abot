@@ -77,7 +77,7 @@ function stubChain(label) {
     await sleep(60);
     const modal = $('deleteModal');
     check('signout confirm modal opens', modal && !modal.classList.contains('hidden'));
-    // 2.4.10: Enter on the focused confirm button must sign out (owner report).
+    // 2.4.10: Enter on the focused confirm button must sign out.
     const confirmBtn = $('deleteConfirmBtn');
     confirmBtn.focus();
     confirmBtn.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));

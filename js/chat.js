@@ -366,7 +366,7 @@ const flashCopiedState = (btn, size = 'w-4 h-4') => {
 export const loadUserChatsFromFirestore = async (userId) => {
     const chatsCollectionRef = state.db.collection('users').doc(userId).collection('chats');
     try {
-        // 2.4.12 (owner report: PC stuck at splash): a blocked/unreachable
+        // 2.4.12 (PC stuck at splash): a blocked/unreachable
         // Firestore (adblocker filtering *.googleapis.com, captive portal)
         // leaves get() pending forever — enterApp never settles and the splash
         // never lifts. Cap the read so the app always reaches a usable state.
@@ -1028,9 +1028,9 @@ export const renderChatList = (searchTerm = '') => {
 
 export function initMessageActions() {
 // --- Message Action Helpers ---
-// v1.0.6 (owner request): per-message deletion was removed from the UI. Only
+// v1.0.6: per-message deletion was removed from the UI. Only
 // the copy + edit helpers remain for user rows; AI rows keep copy/speak.
-// 2.6.1 (owner request): edit happens INLINE inside the user bubble — the old
+// 2.6.1: edit happens INLINE inside the user bubble — the old
 // window.prompt() spawned a detached browser dialog, unlike every mainstream
 // chat app. The bubble becomes a textarea; Enter saves, Shift+Enter breaks the
 // line, Escape cancels. The saved text replaces the bubble in place, so the
@@ -1198,7 +1198,7 @@ export const branchChatFrom = async (msgIndex) => {
     }
 };
 
-// 2.3.7 (owner request): a chat counts as "untouched" while it has no messages —
+// 2.3.7: a chat counts as "untouched" while it has no messages —
 // a pre-2.3.5 chat still holding only the seeded greeting counts too (see the
 // legacy cleanup in renderActiveChat).
 const LEGACY_GREETING = 'Hello! How can I assist you today?';
@@ -1213,13 +1213,13 @@ export const createNewChat = async () => {
         return;
     }
 
-    // 2.3.7 (owner request): tapping New Chat repeatedly (or while an untouched
+    // 2.3.7: tapping New Chat repeatedly (or while an untouched
     // chat already exists) must never pile up empty "New Chat" rows — stay on
     // the untouched chat you are on; otherwise reuse the newest untouched one.
     const activeChat = state.activeChatId ? state.chats[state.activeChatId] : null;
     if (activeChat && isEmptyChat(activeChat)) {
         closeSidebar();
-        // 2.3.8 (owner request): make the no-op visible — an info toast explains
+        // 2.3.8: make the no-op visible — an info toast explains
         // why nothing new was created.
         showToast('You already have a new chat open.', 'info');
         return;
@@ -1270,22 +1270,22 @@ const RETRY_BTN_HTML = `<button type="button" class="retry-btn inline-flex items
 const SWITCH_MODEL_BTN_HTML = `<button type="button" class="switch-model-btn inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-btn border border-hairline text-ink hover:border-coral/50 hover:text-coral transition-colors" aria-label="Switch model" data-tooltip="Try a different model">Switch model</button>`;
 const ERROR_ACTIONS_HTML = `<div class="flex flex-wrap items-center gap-2 mt-3">${RETRY_BTN_HTML}${SWITCH_MODEL_BTN_HTML}</div>`;
 
-// 2.4.9 (owner spec): the per-message action buttons, hoisted to module
+// 2.4.9 : the per-message action buttons, hoisted to module
 // scope so the static end-of-reply row reuses the exact same markup.
 const COPY_BTN_HTML = `<button class="copy-message-btn p-1.5 rounded-md text-muted hover:text-ink transition-colors" data-tooltip="Copy" aria-label="Copy message"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" /></svg></button>`;
 
 const SPEAK_BTN_HTML = `<button class="speak-btn p-1.5 rounded-md transition-colors hover:text-coral text-muted" aria-label="Read aloud" aria-pressed="false" data-tooltip="Read aloud"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M13 4.5c0-1.104-.806-2.03-1.886-2.03H11L9.66 5.33A2.5 2.5 0 017.5 6.5H5A2.5 2.5 0 002.5 9v6A2.5 2.5 0 005 17.5h2.5a2.5 2.5 0 012.16 1.17l1.34 2.83h.114C12.194 21.5 13 20.574 13 19.47v-14.97z"/><path d="M16.5 8.5a.75.75 0 011.06 0 5 5 0 010 7 .75.75 0 11-1.06-1.06 3.5 3.5 0 000-4.88.75.75 0 010-1.06z"/><path d="M19.09 5.5a.75.75 0 011.06 0 9 9 0 010 13 .75.75 0 11-1.06-1.06 7.5 7.5 0 000-10.88.75.75 0 010-1.06z"/></svg></button>`;
 
-// 2.4.9 (owner spec): the static end-of-reply row — copy · read aloud, no
+// 2.4.9 : the static end-of-reply row — copy · read aloud, no
 // hover needed, shown only once a reply has finished (stream end, stop, or
 // already-persisted history).
-// 2.5.10 (owner request): tooltips stay centered — the clip is fixed with side
+// 2.5.10: tooltips stay centered — the clip is fixed with side
 // padding on the message area instead of moving the bubble.
 const BRANCH_BTN_HTML = `<button type="button" class="branch-msg-btn p-1.5 rounded-md transition-colors hover:text-coral text-muted" aria-label="Fork chat from here" data-tooltip="Fork chat"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3v12m0 0a3 3 0 103 3m-3-3a3 3 0 10-3 3m15-15a3 3 0 11-6 0 3 3 0 016 0zm-3 3v3a3 3 0 01-3 3H9" /></svg></button>`;
 
 const END_ACTIONS_HTML = `<div class="msg-actions-end flex items-center gap-0.5 mt-2">${COPY_BTN_HTML}${SPEAK_BTN_HTML}</div>`;
 
-// 2.6.0 (owner request): a short reply keeps copy · read-aloud only on its
+// 2.6.0: a short reply keeps copy · read-aloud only on its
 // model header line — repeating them under the reply put two identical rows on
 // screen at once (the header row is always visible on touch). Only replies long
 // enough to have scrolled their header out of the way get the static end row.
@@ -1715,16 +1715,16 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
         }
     }
 
-    // --- Action Buttons (2.4.9 owner spec: AI rows keep copy · read aloud on
+    // --- Action Buttons (2.4.9: AI rows keep copy · read aloud on
     // the hover meta line AND get a static end-of-reply row (copy · read
     // aloud) once finished; user rows carry copy · read aloud · edit in the
     // left pill. Nothing is deletable at message level, so there is no
     // destructive affordance to mis-tap on mobile; chats are still deletable
     // from the sidebar. 2.2.8: the per-message regenerate icon was removed
-    // (owner request) — Retry on the error card is the only regenerate
+    // — Retry on the error card is the only regenerate
     // affordance.) ---
 
-    // 2.4.15 (owner report): error cards are no-copy text — the Retry
+    // 2.4.15 : error cards are no-copy text — the Retry
     // affordance is all they get; copy · read aloud apply to real replies only.
     const aiActionsHtml = (!isUser && !message.isError)
         ? COPY_BTN_HTML + SPEAK_BTN_HTML + (typeof options.index === 'number' ? BRANCH_BTN_HTML : '')
@@ -1790,8 +1790,8 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     // Attach Event Listeners
     wireMessageActions(messageEl, options.index);
 
-    // 2.4.10 (owner request): a tap on the user bubble reveals its action pill.
-    // 2.6.0 (owner report: the reveal still failed on a real Android phone
+    // 2.4.10: a tap on the user bubble reveals its action pill.
+    // 2.6.0 (the reveal still failed on a real Android phone
     // after 2.5.12): stop trusting device-detection media queries entirely.
     // The bubble is now focusable (tabindex), so the existing
     // `.user-row:focus-within` CSS rule reveals the pill on ANY tap even if
@@ -1833,8 +1833,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
         renderRichBlocks(messageEl);
     }
 
-    // 2.2.8: the "Show more" collapse for long replies was removed (owner
-    // request) — long answers scroll naturally.
+    // 2.2.8: the "Show more" collapse for long replies was removed  — long answers scroll naturally.
 };
 
 // ---------------------------------------------------------------------------
@@ -2050,7 +2049,7 @@ export const sendMessage = async () => {
     // 2.1.3 (B-48): desktop keeps focus for rapid follow-up typing; on mobile
     // the keyboard must DISMISS after send — it stayed open over the reply,
     // squished the viewport behind the composer, and caused mistyped
-    // accidental re-sends (owner report).
+    // accidental re-sends .
     if (window.innerWidth >= 768) dom.messageInput.focus();
     else dom.messageInput.blur();
     // v2.0.26: focusing opens the keyboard → --kb-h grows and the dock lifts;
@@ -2670,10 +2669,10 @@ export const sendMessage = async () => {
     }
 };
 
-// v1.0.6 (owner request): the new-chat screen centers the composer and offers
+// v1.0.6: the new-chat screen centers the composer and offers
 // ready-made prompts UNDER it. `chat-empty` on <body> switches the layout (CSS),
 // and the pills live outside the scroll area so they land below the composer
-// instead of above it. 2.3.5 (owner request): the old two-line cards became a
+// instead of above it. 2.3.5: the old two-line cards became a
 // single-line pill row; still click-to-fill only — zero extra AI calls.
 const SUGGESTIONS = [
     { label: 'Explain a concept', prompt: 'Explain how large language models work, in simple terms.' },
@@ -2712,11 +2711,11 @@ const setEmptyMode = (isEmpty) => {
     });
 };
 
-// 2.3.4 (owner request): first-send logo flight — the landing logo glides from
+// 2.3.4: first-send logo flight — the landing logo glides from
 // its spot above the composer into the header's centre mark. FLIP: measure both
 // rects, animate the header logo from the landing position back to rest
 // (transform-only, 300ms, --ease-drawer curve; skipped only on no-WAAPI
-// browsers — the reduced-motion skip was removed in 2.4.4, owner directive).
+// browsers — the reduced-motion skip was removed in 2.4.4).
 const flyLogoToHeader = (fromRect) => {
     const logo = dom.headerLogo;
     if (!logo || !fromRect?.width) return;
@@ -2827,7 +2826,7 @@ export const renderActiveChat = () => {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => window.__abotFollowBottom?.()); else window.__abotFollowBottom?.();
 };
 
-// E2 (owner-approved): drop the trailing assistant reply, keep the last user
+// E2 : drop the trailing assistant reply, keep the last user
 // prompt, and send it again. Costs one extra AI call per use.
 export const regenerateLastResponse = () => {
     if (state.isStreaming) return;

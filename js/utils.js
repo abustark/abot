@@ -163,7 +163,7 @@ export const installDraftLeaveGuard = () => {
 // Phase 6: text-to-speech (Web Speech API — client-side, zero API cost)
 // ---------------------------------------------------------------------------
 let ttsSpeaking = false;
-// 2.4.12 (owner report: "no voice + can't stop"): every speak gets a
+// 2.4.12 (fix silent TTS / stop race): every speak gets a
 // generation id. cancel()/stop sync-fire the OLD utterance's onend, which used
 // to clear the "speaking" flag AFTER the new utterance started — the toggle
 // then re-spoke instead of stopping. Stale callbacks are now ignored.

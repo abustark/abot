@@ -206,7 +206,7 @@ async function runViewport(browser, { w, h, label, mobile }) {
     // final screenshot with the error card
     await page.screenshot({ path: path.join(OUT, `visual-${label}-error.png`), fullPage: false });
 
-    // ---- v2.0.26: the owner's two streaming scenarios (real streamed fetch) ----
+    // ---- v2.0.26: two streaming scenarios (real streamed fetch) ----
     // Mock /api/chat with a genuine SSE stream so the app's real streaming
     // path (placeholders, chunk innerHTML updates, finalize) is exercised.
     await page.evaluate(() => {

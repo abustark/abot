@@ -183,7 +183,7 @@ function stubChain(label) {
         check('haptics preference persists on', window.localStorage.getItem('abot-haptics') === 'true');
         // 2.8.0: the switch is meaningless without a coarse pointer, so it is hidden there.
         check('haptics row hidden on fine pointers', ht.closest('.menu-row').classList.contains('hidden'));
-        // 2.9.10 (owner directive): haptics fire on INTERACTIVE controls only.
+        // 2.9.10: haptics fire on INTERACTIVE controls only.
         // 2.8.0 fired on every tap anywhere, which made the phone buzz on plain
         // text and empty space. Stub a coarse pointer + the Vibration API, then
         // assert BOTH halves: a real button ticks, a plain div does not.
@@ -305,7 +305,7 @@ function stubChain(label) {
         state.chats = priorChats;
         state.activeChatId = priorActive;
     }
-    // header (2.2.8): the "⋯" overflow menu was removed (owner request) — the
+    // header (2.2.8): the "⋯" overflow menu was removed — the
     // header carries the sidebar toggle + new chat only; theme/search/prompts
     // are reached from the account menu, sidebar quick actions and palette.
     {
@@ -631,7 +631,7 @@ function stubChain(label) {
         await sleep(280);
         check('Escape closes dialog', modal.classList.contains('hidden'));
 
-        // 2.4.10 (owner report): the sign-out dialog's confirm button used to be
+        // 2.4.10: the sign-out dialog's confirm button used to be
         // clone-replaced with a {once:true} handler per open — that detached the
         // chat-delete handler (bound once at init) and left later Enter presses
         // dead. Regression: re-open + cancel the sign-out dialog, then the
@@ -713,7 +713,7 @@ function stubChain(label) {
         window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         check('Escape closes chat row options menu', !window.document.querySelector('.chat-options-menu:not(.hidden)'));
 
-        // 2.4.10 (owner request) + 3.0.10 (Pin first): ⋮ menu arrow-key navigation.
+        // 2.4.10 + 3.0.10 (Pin first): ⋮ menu arrow-key navigation.
         rowOptionsBtn?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
         check('ArrowDown opens the ⋮ menu', !!window.document.querySelector('.chat-options-menu:not(.hidden)'));
         check('first item focused (Pin)', window.document.activeElement?.textContent === 'Pin', window.document.activeElement?.textContent);
@@ -796,7 +796,7 @@ function stubChain(label) {
         await sleep(30);
     }
 
-    // --- 2.4.9: message action rows (owner spec — user copy · read aloud · edit;
+    // --- 2.4.9: message action rows (user copy · read aloud · edit;
     // AI hover row + static end row; end row only after the reply finishes) ---
     {
         const { state } = await import('file://' + path.join(esmDir, 'state.js'));
@@ -809,7 +809,7 @@ function stubChain(label) {
             id: 7777, name: 'Actions Test', model,
             messages: [
                 { role: 'user', content: 'ping', model, ts: Date.now() },
-                // 2.6.0 (owner request): a short reply deliberately keeps
+                // 2.6.0: a short reply deliberately keeps
                 // copy · read-aloud only on its model header line — the static
                 // end row is reserved for replies long enough that the header
                 // has scrolled away (END_ACTIONS_MIN_CHARS = 240). This fixture
@@ -831,7 +831,7 @@ function stubChain(label) {
             userContainer ? userContainer.querySelectorAll('button').length === 3 : false,
             userContainer ? userContainer.querySelectorAll('button').length + ' buttons' : 'no row');
 
-        // 2.6.1 (owner request): edit happens inline inside the bubble — no
+        // 2.6.1: edit happens inline inside the bubble — no
         // browser prompt dialog. Escape cancels and restores the original text.
         const editBtnEl = userContainer?.querySelector('.edit-msg-btn');
         if (editBtnEl) {
@@ -846,7 +846,7 @@ function stubChain(label) {
             }
         }
 
-        // 2.4.10 (owner request): on touch, a tap on the user bubble reveals
+        // 2.4.10: on touch, a tap on the user bubble reveals
         // the actions; a second tap — or a tap outside — dismisses them.
         const realMatchMediaTap = window.matchMedia;
         window.matchMedia = (q) => ({ matches: String(q).includes('hover: none'), media: String(q), addEventListener() {}, addListener() {}, removeEventListener() {}, removeListener() {} });
@@ -862,7 +862,7 @@ function stubChain(label) {
         }
         window.matchMedia = realMatchMediaTap || ((q) => ({ matches: false, media: String(q), addEventListener() {}, addListener() {}, removeEventListener() {}, removeListener() {} }));
 
-        // 2.4.12 (owner report: speak button showed "playing" but stayed silent):
+        // 2.4.12 (fix speak button showing "playing" while silent):
         // without Web Speech the button must refuse politely — info toast, no
         // pressed state, no throw.
         const speakBtnEl = userContainer?.querySelector('.speak-btn');
@@ -915,7 +915,7 @@ function stubChain(label) {
         await sleep(30);
         const errContainer = aiContainers().pop();
         check('error card gets no end row', !!errContainer && !errContainer.querySelector('.msg-actions-end') && !!errContainer.querySelector('.retry-btn'));
-        // 2.4.15 (owner report): error cards are no-copy text.
+        // 2.4.15: error cards are no-copy text.
         check('error card offers no copy · speak', !!errContainer && !errContainer.querySelector('.copy-message-btn') && !errContainer.querySelector('.speak-btn'));
         state.chats['7777'].messages.pop();
         chatMod.renderActiveChat();
@@ -947,7 +947,7 @@ function stubChain(label) {
             let i = 0;
             return { ok: true, body: { getReader: () => ({ read: async () => (i < parts.length ? { done: false, value: parts[i++] } : { done: true, value: undefined }) }) } };
         };
-        // chat.js calls bare fetch() — in this harness that resolves to Node's
+        // chat.js calls bare fetch() — in this test runner that resolves to Node's
         // global fetch, not window.fetch, so both need the stub.
         window.fetch = fakeFetch;
         global.fetch = fakeFetch;

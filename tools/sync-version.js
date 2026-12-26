@@ -7,7 +7,7 @@
  * entry from docs/COMMIT-HISTORY.md. It then does three things:
  *
  *   1. refuses to run when that version is malformed or its third number is
- *      past `.10` (the roll-over rule lives in AGENTS.md §1);
+ *      past `.10` (roll-over rule: patch 0–10, minor 0–9);
  *   2. writes `APP_VERSION` in js/config.js — the single value the UI reads;
  *   3. writes `version` in package.json, so npm metadata can't drift;
  *   4. advances the `📌 Next version` line in docs/COMMIT-HISTORY.md —
@@ -53,7 +53,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 
 const [major, minor, patch] = version.split('.').map(Number);
 
-// Roll-over (AGENTS.md §1): the third number never exceeds .10, and the SECOND
+// Roll-over rule: the third number never exceeds .10, and the SECOND
 // number never exceeds .9 — so 2.9.10 closes the 2.x line at 3.0.0.
 const nextAfter = (v) => {
     const [maj, min, pat] = v.split('.').map(Number);
