@@ -3,7 +3,7 @@
 > **Purpose:** every fact an AI (or a person) needs to write a resume "Projects"
 > entry, a portfolio summary, a LinkedIn post, or interview talking points for
 > ABot — without reading the code.
-> **Current as of:** **v3.0.1** · 2026-11-29 · branch `main`.
+> **Current as of:** **v3.2.3** · 2026-12-26 · branch `main`.
 
 ---
 
@@ -61,8 +61,8 @@
 | Live site | https://abot-ai.vercel.app/ |
 | Source | private GitHub repo `abustark/abot` (access on request) |
 | License | private, all rights reserved (`"license": "UNLICENSED"`); site footer © 2026 ABu |
-| Version | **3.0.1** (2026-11-29) |
-| Status | Actively maintained. Features live 31-model routing, compiled Rust Wasm subsystem, Thinking/Web Search drawers, encrypted `.abot-vault` export/import, and optional paid-tier production security (`PAID_MODE`) |
+| Version | **3.2.3** (2026-12-26) |
+| Status | Actively maintained. Features live 31-model routing, compiled Rust Wasm subsystem, Thinking/Web Search drawers, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, and optional paid-tier production security (`PAID_MODE`) |
 | Stack | Vanilla ES modules · Tailwind 3.4 (compiled) · Rust (Wasm32) Systems Engine · Vercel serverless + Express mirror · Firebase Auth/Firestore · 4 AI providers |
 
 **One-liners (pick by context):**
@@ -83,26 +83,27 @@
 | Rate limiting | express-rate-limit | ^8.7.0 | General 100 req/15min per IP |
 | Auth (server) | firebase-admin | ^12.7.0 | `verifyIdToken` + email-verification gate |
 | Env | dotenv | ^16.3.1 | `.env` config |
-| Legacy | cors | ^2.8.5 | Installed, unused (same-origin, no `cors()`) |
-| Frontend | Vanilla HTML/CSS/JS | ES modules, **zero frameworks, zero app build step** | `index.html` (909 lines) + `js/` (13 modules, ~4,770 lines) |
-| Styling | Tailwind CSS | ^3.4.13 | `src/input.css` (1,868 lines) → `dist/output.css` (91 KB) |
+| Package Manager | Bun | v1.4.4 (`bun.lock`) | Sole lockfile; CI runs `bun install --frozen-lockfile` |
+| Frontend | Vanilla HTML/CSS/JS | ES modules, **zero frameworks, zero app build step** | `index.html` + `js/` (14 ES modules) |
+| Styling | Tailwind CSS | ^3.4.13 | `src/input.css` → `dist/output.css` (Smoked Obsidian glass + unified specular rims) |
 | Styling plugin | @tailwindcss/typography | ^0.5.16 | Markdown prose |
-| CSS pipeline | autoprefixer + postcss | ^10.4.21 / ^8.5.6 | `npm run build:css` |
+| CSS pipeline | autoprefixer + postcss | ^10.4.21 / ^8.5.6 | `bun run build:css` |
 | Auth (client) | Firebase compat SDKs | v9.22.1 (deferred) | Email/password, Google, anonymous guest |
 | Sign-in | Google Identity Services | `gsi/client` | Google popup + credential flow |
-| Database | Cloud Firestore | client SDK, rules `users/{uid}/chats/{chatId}` owner-only | Chat CRUD |
+| Database | Cloud Firestore | client SDK, schema-validated owner-only rules (`users/{uid}/chats/{chatId}`) | Chat CRUD |
 | AI (direct) | Google Gemini API | `generativelanguage.googleapis.com` (`:streamGenerateContent?alt=sse`), `x-goog-api-key` | 5 `google/*` models (3.8 Flash, 3.6 Flash, 4 Hydrogen, 2.5 Flash, 3.5 Flash Lite) |
 | AI (OpenAI-compat) | Groq | `api.groq.com/openai/v1/chat/completions` | 3 `groq/*` models (`gpt-oss-120b`, `gpt-oss-20b`, `qwen/qwen3.8-27b`) |
 | AI (OpenAI-compat) | NVIDIA NIM | `integrate.api.nvidia.com/v1/chat/completions` | 13 live `nvidia/*` models (`nemotron-3.5/*`, `nemotron-3-ultra`, `kimi-k3.1-pro`, `glm-5.3-flash`, `qwen4-35b-a3b`, `inkling-2-small`, `step-5-preview`, …) |
 | AI (OpenAI-compat) | OpenRouter | `openrouter.ai/api/v1/chat/completions` | 9 active `*:free` models + `openrouter/free` auto-router |
 | Markdown | marked (vendored) | `vendor/marked.min.js` 43 KB (+ npm `^18.0.11`) | JS fallback renderer |
-| Highlight | highlight.js (vendored) | `vendor/highlight.min.js` 160 KB (+ npm `^11.12.0`) | Lazy on first code block |
-| Systems Core | Rust (`crates/abot_core`) | 2021 edition (Rust 1.100.0) | Streaming markdown parser, quote-aware HTML sanitizer, fuzzy/keyword search, zero-knowledge vault |
-| WebAssembly | wasm-bindgen + wasm-pack (`crates/abot_wasm`) | ^0.2.92 / ^0.13.1 | Compiled `wasm32-unknown-unknown` binary (`vendor/wasm/abot_wasm_bg.wasm`, 228 KB) + JS glue (`13 KB`) |
-| Cryptography | chacha20poly1305 + pbkdf2 + sha2 | ^0.10 / ^0.12 (hmac) / ^0.10 | Zero-knowledge client-side chat vault encryption (60k iterations PBKDF2-HMAC-SHA256, 256-bit ChaCha20-Poly1305 AEAD) |
-| Compression | flate2 | ^1.0 | Deflate streaming compression for compact `.abot-vault` chat backups |
-| Fonts | Self-hosted woff2 | 7 files in `dist/fonts/` (all 7 precached) | Plus Jakarta Sans / Cabinet Grotesk / JetBrains Mono / Source Serif 4 |
-| PWA | Hand-written service worker + manifest | `abot-cache-v98`, 32 precached assets | Installable, offline shell + Wasm + fonts cache |
+| Highlight | highlight.js (vendored) | `vendor/highlight.min.js` (+ npm `^11.12.0`) | Lazy on first code block |
+| Math & Diagrams | KaTeX + Mermaid (vendored) | `vendor/katex/` (0.16.21, 20 woff2 fonts) + `vendor/mermaid.min.js` (11.4.1) | Lazy on demand (`securityLevel: 'strict'`) |
+| Systems Core | Rust (`crates/abot_core`) | 2021 edition | Streaming markdown parser, URL-allowlist HTML sanitizer, fuzzy/keyword search, zero-knowledge Vault v2 |
+| WebAssembly | wasm-bindgen + wasm-pack (`crates/abot_wasm`) | ^0.2.92 / ^0.13.1 | Compiled `wasm32-unknown-unknown` binary in `vendor/wasm/` |
+| Cryptography | chacha20poly1305 + pbkdf2 + sha2 + getrandom | ^0.10 / ^0.12 / ^0.10 / ^0.2 | Zero-knowledge Vault v2 (CSPRNG salt/nonce, 600k PBKDF2-HMAC-SHA256, ChaCha20-Poly1305 AEAD, no plaintext checksum) |
+| Compression | flate2 | ^1.0 | Deflate compression for compact encrypted vault backups |
+| Fonts | Self-hosted woff2 | 7 app fonts in `dist/fonts/` (all 7 precached) + 20 KaTeX fonts | Plus Jakarta Sans / Cabinet Grotesk / JetBrains Mono / Source Serif 4 |
+| PWA | Hand-written service worker + manifest | `abot-cache-v99`, 32 precached assets | Installable, offline shell + Wasm + fonts cache + update toast |
 | Screenshots | 5 PNG product captures + 3 WebP auth captures in `docs/screenshots/` (1.1 MB total) | README hero section |
 | Versioning | `tools/sync-version.js` + `.githooks/` | one version per request batch, `.10` rollover | Writes `APP_VERSION` + `package.json` version, verifies the commit subject |
 | Testing | jsdom + Cargo | `^30.0.1` / Rust std | interaction / cycle / smoke / security JS suites + Cargo Rust unit tests |
@@ -112,8 +113,8 @@
 | Types | TypeScript (check-only) | ^5.9.3 | `tsc -p jsconfig.json` (`allowJs`) |
 | Lint | ESLint | ^9.39.5 + `@eslint/js` + `globals` | `bun run lint`, pre-commit hook |
 | Hosting (prod) | Vercel Serverless | `api/chat.js`, `maxDuration 60` | Production deployment |
-| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (fast-forward mirror) | v3.0.1 head |
-| CI | GitHub Actions | `.github/workflows/ci.yml` | Runs JS/CSS/jsdom gates + `cargo test --workspace` — **executes when the repo is public** |
+| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.2.3 head |
+| CI | GitHub Actions | `.github/workflows/ci.yml` | Runs `bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on pushes to `main` |
 
 ---
 
@@ -146,7 +147,7 @@
 11. **Command palette, model picker & shortcuts** — `Ctrl+K` palette (all chats, pinned first, vault backup, shortcuts, diagnostics), searchable model picker with pinned Favorites and capability badges, `Alt+N` new chat, `Alt+/` search focus, `?` shortcuts cheatsheet modal, Enter/Shift+Enter send, Esc handling, model-panel typeahead.
 12. **Design system — oxblood & bone**: light canvas `#f7f6f3`, ink `#16130f`, oxblood accent `#7d1f3d` (9.1:1), danger orange-red `#c2410c`; dark canvas `#141210`, rose accent `#e08a9e` (7.4:1). Serif display + sans body, provider identity colours, and a four-hue "provider seam" on the auth page.
 13. **Auth page as a product demo** — three-model rotating reply thread over four real developer prompts with responsive mobile layout.
-14. **PWA** — `manifest` (standalone, `#141210`), service worker `abot-cache-v98` precaching 32 assets including all 7 self-hosted fonts (same-origin GET only, skips `/api/`), safe-area insets, mobile keyboard dock, diagnostics & offline cache reset modal.
+14. **PWA** — `manifest` (standalone, `#141210`), service worker `abot-cache-v99` precaching 32 assets including all 7 self-hosted fonts (same-origin GET only, skips `/api/`), non-disruptive update toast, safe-area insets, mobile keyboard dock, diagnostics & offline cache reset modal.
 15. **Chrome details** — toast stack with swipe-dismiss, skeleton shimmer, tooltips, dark/light pre-paint theme guard + View-Transition crossfade, optional 10 ms mobile haptic tick.
 16. **Security & Paid-Key Mode** — strict CSP, security headers, Firebase JWT + email gate, `MAX_OUTPUT_TOKENS` ceiling, optional `PAID_MODE=true` strict `ALLOWED_MODEL_IDS` allowlist + guest caps, optional Upstash Redis distributed rate limiting.
 
@@ -162,17 +163,17 @@
 - **Pre-commit hook** (`.githooks/`, wired by `prepare`): `tools/sync-version.js --from-history` writes `APP_VERSION` in `js/config.js` **and** `version` in `package.json`, advances the `📌 Next version` line, then syntax + lint run; `.githooks/commit-msg` aborts when the subject's version disagrees.
 - **Bug registry:** `docs/BUGS-AND-FIXES.md` (49 unique B-ids and counting), `docs/COMMIT-HISTORY.md` (full versioned log), `AGENTS.md` (operating brief).
 - **Screenshots:** **8 committed captures** in `docs/screenshots/` — 5 product shots (chat light, chat dark, model selector, command palette, mobile chat; PNG, 1366×608 desktop and 706×1374 mobile) presented in the README, plus 3 auth-page captures (WebP) inside a collapsed `<details>` block so the product leads the page.
-- **CI:** `.github/workflows/ci.yml` runs the gate suite on push to `main` and `arena/01a03fe9-abot`. Caveat — GitHub only executes workflows on **public** repos, so while the repo stays private this is a ready-to-activate config, not a running pipeline.
+- **CI:** `.github/workflows/ci.yml` runs on push to `main` and `arena/01a03fe9-abot` (`bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites).
 
 ---
 
 ## 6. Scale metrics (quantifiables)
 
-- **293** git-tracked files (0 in `node_modules`).
+- **320** git-tracked files (0 in `node_modules`).
 - **2 Rust crates** (`crates/abot_core`, `crates/abot_wasm`) compiled to `vendor/wasm/abot_wasm_bg.wasm` (228 KB) + `abot_wasm.js` (13 KB) with 10 passing Cargo unit tests.
 - **14** `js/` ES modules (`app.js`, `auth-preview.js`, `auth.js`, `chat.js`, `config.js`, `dom.js`, `dotloader.js`, `haptics.js`, `palette.js`, `sparkles.js`, `state.js`, `ui.js`, `utils.js`, `wasm-engine.js`) + `server.js`, `api/chat.js`, `lib/chat-security.js`, `lib/chat-providers.js`.
 - **31 configured models** across **4 provider APIs**; **15** prompt presets (4 core + 6 build & work + 5 creative); **49** bug-registry ids.
-- **4 test suites** in `bun run test` + **10** Cargo unit tests (`bun run test:rust`); **32** service-worker precached assets; **7** self-hosted font files (all precached); **8** committed screenshots.
+- **4 test suites** in `bun run test` + **Cargo unit tests** (`bun run test:rust`); **32** service-worker precached assets (`abot-cache-v99`); **7** self-hosted app font files + **20** lazy KaTeX font files; **8** committed screenshots.
 - **60 s** serverless max duration with **55 s** upstream abort; **30 req/15 min** per-identity chat limit + **100 req/15 min** per-IP general limit.
 - **10 security issues (S1–S10)** remediated in Phase 1 (2026-08-27); favicon 380 KB → 1.2 KB in Phase 4.
 
@@ -206,7 +207,7 @@ ABot implements a **high-performance client-side Rust and WebAssembly dual-engin
 1. **`crates/abot_core` (Native Systems Core)**:
    - **`markdown.rs`**: High-performance single-pass tokenizer with custom AST generation, syntax fence detection, and rigorous XSS sanitization (drops forbidden elements, filters event attributes, validates safe URI schemes).
    - **`search.rs`**: In-memory inverted index engine combining BM25-style term frequency scoring with typo-tolerant fuzzy subsequence matching. Extracts match snippets with dynamic offsets across thousands of chat messages in sub-milliseconds.
-   - **`vault.rs`**: Zero-knowledge client-side encryption combining PBKDF2-HMAC-SHA256 (60,000 iterations) key derivation, 256-bit ChaCha20-Poly1305 authenticated encryption (AEAD), Deflate streaming compression, and SHA-256 payload checksums.
+   - **`vault.rs`**: Zero-knowledge client-side encryption (`abot-vault-v2`) combining CSPRNG random salt/nonce (`getrandom`), PBKDF2-HMAC-SHA256 (600,000 iterations), 256-bit ChaCha20-Poly1305 authenticated encryption (AEAD), Deflate streaming compression, and no plaintext checksum (legacy v1 decryptable).
 2. **`crates/abot_wasm` (Wasm32 Interop Layer)**:
    - Compiles with `wasm-bindgen` and `wasm-pack` to `wasm32-unknown-unknown` targeting `/vendor/wasm/`.
    - Exposes clean bindings: `wasm_version()`, `render_safe_markdown_wasm()`, `search_chats_wasm()`, `encrypt_vault_wasm()`, `decrypt_vault_wasm()`, `pack_archive_wasm()`, and `unpack_archive_wasm()`.

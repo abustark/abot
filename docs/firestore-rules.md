@@ -1,8 +1,10 @@
 # Firestore Rules — Deployment Guide (OWNER ACTION, ~2 minutes)
 
-`firestore.rules` at the repo root locks chat data to its owner:
-- `users/{uid}/chats/{chatId}` → readable/writable ONLY by the matching authenticated user
-- everything else → denied
+`firestore.rules` at the repo root locks chat data to its owner with schema/type/size validation:
+- `users/{uid}/chats/{chatId}` → readable/deletable/writable ONLY by the matching authenticated user (allowlisted fields, length/list caps)
+- `_rateLimits` and everything else → denied to all clients (Admin SDK only)
+
+> **Optional TTL (`_rateLimits.expiresAt`):** Firestore TTL policies live in Google Cloud Console (`Firestore → Databases → (default) → Time-to-live`) and require the **Blaze** plan. On the free **Spark** plan, skip TTL — each rate-limit doc is tiny (~100 bytes).
 
 Until you deploy this, your data is protected by app logic only — the database itself
 still allows any signed-in user to read any path. Deploy it once, forget it.

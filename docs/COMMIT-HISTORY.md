@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.3`** (current head is `3.2.2`)
+> - **`main` → `3.2.4`** (current head is `3.2.3`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.3 - Clean unused files, organize repo & update docs
+- **Date**: 2026-12-26
+- **Why**: owner asked to audit repo organization, remove unused files/docs, update `README.md`, `docs/PROJECT-INFO.md`, `js/README.md`, and `docs/firestore-rules.md`, then run full FAST + SLOW checks to confirm ready-to-post status.
+- **Changes (`README.md`, `docs/PROJECT-INFO.md`, `docs/firestore-rules.md`, `js/README.md`, `tools/syntax-check.js`, `.gitignore`, removed 9 obsolete files)**:
+  - Removed completed/obsolete docs (`docs/HANDOFF-code-blocks-haptics.md`, `docs/UI-WORK-ORDER.md`, `docs/SANDBOX-BROWSER-VISUAL-TESTS.md`, `docs/audits/perf-pwa.md`, `docs/audits/ui-baseline.md`, `docs/audits/ui-final.md`), retired Phase 2 scripts (`tools/build-split.js`, `tools/extract-inline.js`), and unused `.phcode.json`.
+  - Updated `tools/syntax-check.js` and added `docs/audits/visual-check-results.txt` to `.gitignore`.
+  - Refreshed `README.md`, `docs/PROJECT-INFO.md` (to `v3.2.3`, `320` tracked files, `bun.lock`, Vault v2, KaTeX/Mermaid, voice input, folders/bulk select, active CI), `js/README.md` (all 14 modules), and `docs/firestore-rules.md` (schema rules + Spark/Blaze TTL note).
 
 ### 3.2.2 - Unified specular glass rim across pills & inputs; remove voice × button
 - **Date**: 2026-12-26

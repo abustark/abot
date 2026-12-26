@@ -47,27 +47,29 @@
 
 **Chat experience**
 - SSE streaming with throttled rendering (~100 ms flushes — no UI-thread freeze on phones), stop-generation via `AbortController`, clean mid-stream chat-switch isolation, and live follow-scroll with jump-to-latest pill
-- Collapsible **Thinking** accordions (supports Gemini `includeThoughts`, Groq `reasoning`, NVIDIA `reasoning_content`, OpenRouter reasoning, and `<think>` tags) + collapsible **Web Search Sources** drawer (Gemini `google_search`, OpenRouter `:online` citations, Tavily / zero-key DuckDuckGo Instant + Wikipedia grounding)
-- Full markdown with lazy-loaded syntax highlighting, error cards with one-click retry
-- Optional timestamps, TTS (auto-read + per-message speak/stop), per-chat message search, draft leave-guard
+- Collapsible **Thinking** accordions (Gemini `includeThoughts`, Groq `reasoning`, NVIDIA `reasoning_content`, OpenRouter reasoning, and `<think>` tags) + collapsible single-line **Searched** bar above replies and clickable **Sources** drawer below replies (favicons inside expanded pills only)
+- Full markdown with lazy-loaded syntax highlighting (light/dark themes, **Lines** gutter toggle, **Wrap**, sandboxed HTML/SVG **Preview**, **Save** file download, **Copy**), lazy local **KaTeX** math (`vendor/katex/`) and **Mermaid** diagrams (`vendor/mermaid.min.js`, `securityLevel: 'strict'`), and error cards with **Retry** + **Switch model**
+- Optional timestamps, TTS (auto-read + per-message speak/stop), **manual continuous voice input** (Web Speech API, single red pulsing mic), composer **slash commands** (`/`), **prompt navigator** (3+ prompts), per-chat message search, draft leave-guard
 
 **Chat management**
-- New / inline-rename / delete-with-confirm, export to JSON, Markdown, **and Encrypted Vault**, **import chat** (auto-decrypts `.abot-vault` containers), sidebar search
-- Prompt library with 13 system-prompt presets per chat
+- New / pin / date-grouped sidebar (`Pinned`, `Today`, `Yesterday`, `Last 7 days`, `Older`), inline rename, reply fork/branch, delete-with-confirm, **folders** + filter chips, **Select / Deselect** bulk Vault export & bulk delete
+- Single lossless **Export chat** (`.json`) + **Export Vault** (encrypted `.vault.json`), **Settings → Import chat** (auto-decrypts `abot-vault-v1` and `abot-vault-v2` single/bundle backups), sidebar search
+- Prompt library with 15 built-in presets (Core, Build & Work, Creative) + **custom saved presets** (`localStorage`)
 
 **Auth & accounts**
-- Email/password (signup, login, forgot-password, email-verification gate), Google sign-in, and a **guest mode** (5-message limit + upgrade modal) so visitors can try it instantly
+- Email/password (signup, login, forgot-password, email-verification gate), Google sign-in (FedCM Active Mode + popup fallback), and a **guest mode** (5-message limit + upgrade modal) so visitors can try it instantly
 
 **Rust & WebAssembly Dual-Engine (Compiled to `/vendor/wasm/`)**
-- Compiled **Rust streaming markdown parser and AST HTML sanitizer** (`crates/abot_core/src/markdown.rs` → `vendor/wasm/abot_wasm_bg.wasm`) — single-pass rendering with quote-aware attribute sanitization and strict XSS defense
+- Compiled **Rust streaming markdown parser and HTML sanitizer** (`crates/abot_core/src/markdown.rs` → `vendor/wasm/abot_wasm_bg.wasm`) — single-pass rendering with quote-aware attributes, entity/control-char normalized URL allowlists, and strict XSS defense
 - Sub-millisecond **offline BM25 & typo-tolerant fuzzy search** (`crates/abot_core/src/search.rs`) indexing conversation histories with UTF-8 snippet highlight offsets
-- **Zero-knowledge chat vault** (`crates/abot_core/src/vault.rs`): 256-bit ChaCha20-Poly1305 AEAD authenticated encryption, PBKDF2-HMAC-SHA256 (60k iterations), Deflate compression, and SHA-256 payload integrity verification (wired into chat `⋮` menu & `Ctrl+K` palette)
-- **Dual-engine architecture**: runs compiled Wasm in modern browsers with 100% deterministic JavaScript fallback (`marked` + WebCrypto AES-GCM) everywhere else
+- **Zero-knowledge chat vault (`abot-vault-v2`)** (`crates/abot_core/src/vault.rs`): 256-bit ChaCha20-Poly1305 AEAD authenticated encryption, CSPRNG random salt/nonce (`getrandom`), 600,000 PBKDF2-HMAC-SHA256 iterations, Deflate compression, and no plaintext checksum (legacy `v1` decryptable)
+- **Dual-engine architecture**: native dynamic `import()` loads Wasm under strict CSP (`'wasm-unsafe-eval'`, no `'unsafe-eval'`) with deterministic JavaScript fallback (`marked` + WebCrypto AES-256-GCM)
 
 **Chrome & platform**
-- Command palette (`Ctrl+K`), keyboard shortcuts (`Alt+N`, `Alt+/`), dark/light theme with system-preference pre-paint (no flash)
-- Toast stack with swipe-dismiss, skeleton screens, tooltips
-- **Installable PWA**: manifest + service worker, safe-area insets, keyboard dock for mobile
+- Warm oxblood-and-bone design system with **Smoked Obsidian** dark-mode glass and unified specular rim highlights across modals, pills, chips, buttons, and inputs
+- Command palette (`Ctrl+K`), keyboard shortcuts (`Alt+N`, `Alt+/`, `?`), floating **Settings** card (import, Vault backup, haptics on touch, shortcuts on desktop, diagnostics)
+- Toast stack with swipe-dismiss, skeleton screens, tooltips, dark/light pre-paint theme guard
+- **Installable PWA**: manifest + service worker (`abot-cache-v99`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock
 
 ---
 
@@ -118,9 +120,10 @@ flowchart LR
 
 This is the part most portfolio projects skip.
 
-- **Hardened serverless proxy** (`api/chat.js`): IP-scoped guest limits, optional distributed **Upstash Redis** rate limiting (`UPSTASH_REDIS_REST_*`), verified-email enforcement (Firebase Admin), request size & output token caps (`MAX_OUTPUT_TOKENS`), generic error envelopes, and optional **`PAID_MODE=true`** guard (enforcing exact `ALLOWED_MODEL_IDS` allowlists and restricting costly features for anonymous guests without disturbing free-tier setups) — provider keys never reach the browser
-- **Strict CSP + security headers** in `vercel.json` (nosniff, frame-deny, HSTS, `'wasm-unsafe-eval'`, SHA-256 hash-pinned inline blocks, locked-down `connect-src`)
-- **Firestore rules**: per-user isolation (`users/{uid}` only, everything else denied) — [`firestore.rules`](firestore.rules)
+- **Hardened serverless proxy** (`api/chat.js` + `server.js`): IP-scoped guest limits (proxy headers trusted only with `VERCEL=1` or `TRUST_PROXY=1`), optional distributed **Upstash Redis** or Firestore Admin rate limiting, Firebase JWT + revocation check (`CHECK_REVOKED_TOKENS`), verified-email enforcement, `256kb` JSON payload & output-token caps (`MAX_OUTPUT_TOKENS`), generic error envelopes, and strict `ALLOWED_MODEL_IDS` allowlist (plus optional `PAID_MODE=true` guest restrictions) — provider keys never reach the browser
+- **Strict CSP + security headers** in `vercel.json` and `server.js` (nosniff, frame-deny, HSTS, `Permissions-Policy: microphone=(self)`, `'wasm-unsafe-eval'`, SHA-256 hash-pinned inline blocks, locked-down `connect-src`)
+- **Firestore rules**: per-user isolation with schema/type/size validation (`users/{uid}/chats/{chatId}` only; `_rateLimits` and everything else denied) — [`firestore.rules`](firestore.rules)
+- **Package manager & CI**: single committed **`bun.lock`** (`bun install --frozen-lockfile`), `.gitattributes` LF enforcement for Tailwind CSS builds, and active GitHub Actions CI (`.github/workflows/ci.yml`) running lint, syntax check, Rust `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on every push to `main`
 - **Test suite** (`bun run test`) — one entry point, `tools/test-runner.js`, running four suites and aggregating their results:
   - `tests/chat-security.test.js` — backend security, paid-mode policy & provider normalization contract
   - `tools/smoke-node.js` — jsdom runtime walk of logged-out/logged-in init paths
@@ -153,14 +156,14 @@ bun run watch:css       # in another terminal, if you're touching styles
 ```
 index.html            # app shell (single page)
 crates/               # Rust workspace (abot_core + abot_wasm Wasm bindings)
-vendor/wasm/          # compiled wasm-bindgen JS + release wasm32 binary
-js/                   # frontend ES modules (see js/README.md)
+vendor/               # marked, highlight.js, katex (woff2), mermaid, wasm/
+js/                   # 14 frontend ES modules (see js/README.md)
 api/chat.js           # Vercel serverless proxy (production)
 server.js             # local dev mirror of api/chat.js
 lib/                  # shared backend security (chat-security.js) & provider router (chat-providers.js)
 src/input.css         # Tailwind source + design tokens → dist/output.css
-tests/ tools/         # security tests, interaction/cycle/smoke/visual suites
-docs/                 # commit log, project info, bug registry, plans, paste-kits
+tests/ tools/         # security tests, interaction/cycle/smoke/visual/audit suites
+docs/                 # commit log, project info, bug registry, deployment guide, screenshots
 ```
 
 ## Docs worth reading
