@@ -722,7 +722,7 @@ function stubChain(label) {
         window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
         check('ArrowDown moves focus to Set folder', window.document.activeElement?.textContent === 'Set folder', window.document.activeElement?.textContent);
         window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-        check('ArrowDown moves focus to Export JSON', window.document.activeElement?.textContent === 'Export JSON', window.document.activeElement?.textContent);
+        check('ArrowDown moves focus to Export chat', window.document.activeElement?.textContent === 'Export chat', window.document.activeElement?.textContent);
         window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
         check('ArrowUp moves focus back to Set folder', window.document.activeElement?.textContent === 'Set folder', window.document.activeElement?.textContent);
         window.document.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));

@@ -12,7 +12,7 @@ import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
 import { isSidebarOpen, setSidebar, toggleSidebar } from './ui.js';
-import { createNewChat, exportAllChatsVault, exportChatHtml, exportSelectedChatsVault, isBulkSelectMode, requestDeleteBulkChats, saveChatDraft, setBulkSelectMode, setChatFolder } from './chat.js';
+import { clearSelectedChats, createNewChat, exportAllChatsVault, exportChat, exportSelectedChatsVault, getSelectedChatIds, isBulkSelectMode, requestDeleteBulkChats, saveChatDraft, setBulkSelectMode, setChatFolder } from './chat.js';
 import { dom } from './dom.js';
 import { importChat } from './chat.js';
 import { initDomExtras } from './dom.js';
@@ -448,11 +448,12 @@ function initApp() {
                 const right = document.createElement('span');
                 right.className = 'flex items-center gap-1 flex-shrink-0';
                 if (caps.alwaysThinks || caps.thinking) {
-                    const badge = document.createElement('span');
-                    badge.className = 'model-cap-badge';
-                    badge.textContent = caps.alwaysThinks ? 'Always' : 'Think';
-                    badge.title = caps.alwaysThinks ? 'Always uses extended thinking' : 'Supports extended thinking';
-                    right.appendChild(badge);
+                    const iconWrap = document.createElement('span');
+                    iconWrap.className = `inline-flex items-center flex-shrink-0 ${caps.alwaysThinks ? 'text-coral/85' : 'text-muted/70'}`;
+                    iconWrap.title = caps.alwaysThinks ? 'Always uses extended thinking' : 'Supports extended thinking';
+                    iconWrap.setAttribute('aria-label', iconWrap.title);
+                    iconWrap.innerHTML = `<svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" /></svg>`;
+                    right.appendChild(iconWrap);
                 }
                 if (isActive) {
                     const checkWrap = document.createElement('span');
@@ -787,7 +788,7 @@ function initApp() {
         { cmd: '/prompt', desc: 'Open system prompt library', run: () => openPromptModal() },
         { cmd: '/search', desc: 'Toggle web search chip', run: () => dom.webSearchChip?.click() },
         { cmd: '/think', desc: 'Toggle extended thinking chip', run: () => dom.thinkingChip?.click() },
-        { cmd: '/export', desc: 'Export current chat as HTML', run: () => state.activeChatId && exportChatHtml(state.activeChatId) },
+        { cmd: '/export', desc: 'Export current chat', run: () => state.activeChatId && exportChat(state.activeChatId) },
         { cmd: '/clear', desc: 'Clear composer text', run: () => { dom.messageInput.value = ''; dom.messageInput.style.height = 'auto'; saveChatDraft(state.activeChatId, ''); setUnsentDraft(false); updateComposerMeta(); } },
         { cmd: '/shortcuts', desc: 'View keyboard shortcuts', run: () => openShortcutsModal() },
     ];
@@ -902,7 +903,14 @@ function initApp() {
     });
 
     // --- Bulk select controls ---
-    dom.bulkSelectBtn?.addEventListener('click', () => setBulkSelectMode(!isBulkSelectMode()));
+    dom.bulkSelectBtn?.addEventListener('click', () => {
+        if (!isBulkSelectMode()) {
+            setBulkSelectMode(true);
+            return;
+        }
+        if (getSelectedChatIds().length > 0) clearSelectedChats();
+        else setBulkSelectMode(false);
+    });
     dom.bulkDoneBtn?.addEventListener('click', () => setBulkSelectMode(false));
     dom.bulkExportVaultBtn?.addEventListener('click', () => exportSelectedChatsVault());
     dom.bulkDeleteBtn?.addEventListener('click', () => requestDeleteBulkChats());

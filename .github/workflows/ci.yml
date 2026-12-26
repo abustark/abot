@@ -19,16 +19,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
 
-      # bun is the documented package manager (AGENTS.md §0); package-lock.json
-      # stays the committed lockfile, so `bun install` consumes it.
+      # bun is the single package manager and bun.lock is the sole committed
+      # lockfile (package-lock.json removed 2026-12-26).
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Lint
         run: bun run lint

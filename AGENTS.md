@@ -20,7 +20,7 @@ ABot is a **vanilla-JS, multi-model AI chat app** (no framework):
 - `bun run <script>` is the drop-in for `npm run <script>` — every `package.json` script keeps working unchanged.
 - `node <file>` is still correct for direct script runs (the gate scripts are plain Node).
 - `.githooks/pre-commit` prefers `bun` and falls back to `npm` when bun is absent, so the hook stays portable.
-- Do **not** introduce `bun.lock` alongside `package-lock.json` without agreeing on one lockfile with the owner first — two lockfiles is a real drift risk.
+- **`bun.lock` is the single committed lockfile** (`package-lock.json` removed by owner directive, 2026-12-26). Never reintroduce `package-lock.json` alongside `bun.lock`.
 
 ---
 

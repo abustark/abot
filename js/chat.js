@@ -864,14 +864,28 @@ export const exportSelectedChatsVault = async () => {
     }
 };
 
+export const clearSelectedChats = () => {
+    selectedChatIds.clear();
+    renderChatList(dom.searchChats?.value || '');
+};
+
 const syncBulkActionBar = () => {
     const bar = document.getElementById('bulkActionBar');
     const countEl = document.getElementById('bulkSelectedCount');
     const toggleBtn = document.getElementById('bulkSelectBtn');
-    if (toggleBtn) toggleBtn.setAttribute('aria-pressed', String(bulkSelectMode));
+    const vaultBtn = document.getElementById('bulkExportVaultBtn');
+    const delBtn = document.getElementById('bulkDeleteBtn');
+    const count = selectedChatIds.size;
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-pressed', String(bulkSelectMode));
+        toggleBtn.textContent = bulkSelectMode ? 'Deselect' : 'Select';
+        toggleBtn.setAttribute('aria-label', bulkSelectMode ? (count > 0 ? 'Deselect all chats' : 'Exit select mode') : 'Select multiple chats');
+    }
+    if (vaultBtn) vaultBtn.disabled = count === 0;
+    if (delBtn) delBtn.disabled = count === 0;
     if (!bar) return;
     bar.classList.toggle('hidden', !bulkSelectMode);
-    if (countEl) countEl.textContent = `${selectedChatIds.size} selected`;
+    if (countEl) countEl.textContent = `${count} selected`;
 };
 
 const renderFolderFilterBar = () => {
@@ -938,7 +952,7 @@ export const renderChatList = (searchTerm = '') => {
         const checkedAttr = selectedChatIds.has(chatKey) ? ' checked' : '';
         const chatItemContainer = document.createElement('div');
         chatItemContainer.className = `relative chat-list-item group ${String(chat.id) === String(state.activeChatId) ? 'active' : ''}${isNewRow ? ' chat-item-enter' : ''}`;
-        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}">${bulkSelectMode ? `<label class="pl-2.5 pr-1 flex items-center cursor-pointer"><input type="checkbox" class="bulk-chat-cb accent-coral w-4 h-4 rounded" aria-label="Select chat"${checkedAttr}></label>` : ''}<a href="#" class="flex-1 flex items-center gap-1.5 px-3 py-2.5 text-sm truncate min-w-0" data-chat-id="${safeChatKey}">${chat.pinned ? '<svg class="w-3 h-3 text-coral flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>' : ''}<span class="chat-name-span truncate"></span>${folderBadge}</a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors${bulkSelectMode ? ' hidden' : ''}" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-44 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="pin-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">${pinLabel}</button><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="folder-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Set folder</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export JSON</button><button type="button" role="menuitem" class="export-md-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Markdown</button><button type="button" role="menuitem" class="export-html-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export HTML</button><button type="button" role="menuitem" class="export-vault-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Vault</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
+        chatItemContainer.innerHTML = `<div class="flex items-center justify-between w-full rounded-xl ${String(chat.id) === String(state.activeChatId) ? '' : 'text-body hover:bg-card/70'}">${bulkSelectMode ? `<label class="pl-2.5 pr-1 flex items-center cursor-pointer"><input type="checkbox" class="bulk-chat-cb accent-coral w-4 h-4 rounded" aria-label="Select chat"${checkedAttr}></label>` : ''}<a href="#" class="flex-1 flex items-center gap-1.5 px-3 py-2.5 text-sm truncate min-w-0" data-chat-id="${safeChatKey}">${chat.pinned ? '<svg class="w-3 h-3 text-coral flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>' : ''}<span class="chat-name-span truncate"></span>${folderBadge}</a><input type="text" class="chat-rename-input hidden flex-1 mx-2 p-1 text-sm bg-surface dark:bg-card rounded" value=""><button type="button" class="chat-options-btn p-2 mr-1 rounded-lg hover:bg-card transition-colors${bulkSelectMode ? ' hidden' : ''}" aria-label="Chat options" aria-haspopup="menu" aria-expanded="false" data-tooltip="Chat options" data-tooltip-pos="bottom-right"><svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg></button></div><div role="menu" aria-label="Chat options" class="absolute right-0 top-full mt-1 w-40 bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-10 hidden chat-options-menu overflow-hidden"><button type="button" role="menuitem" class="pin-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">${pinLabel}</button><button type="button" role="menuitem" class="rename-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Rename</button><button type="button" role="menuitem" class="folder-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Set folder</button><button type="button" role="menuitem" class="export-chat-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export chat</button><button type="button" role="menuitem" class="export-vault-btn w-full text-left px-3 py-2 text-sm hover:bg-card">Export Vault</button><button type="button" role="menuitem" class="delete-chat-btn w-full text-left px-3 py-2 text-sm text-danger hover:bg-card">Delete</button></div>`;
         const nameSpan = chatItemContainer.querySelector('.chat-name-span');
         const renameInput = chatItemContainer.querySelector('.chat-rename-input');
         nameSpan.textContent = chat.name;
@@ -1006,8 +1020,6 @@ export const renderChatList = (searchTerm = '') => {
         chatItemContainer.querySelector('.rename-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); nameSpan.classList.add('hidden'); renameInput.classList.remove('hidden'); renameInput.focus(); renameInput.select(); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.folder-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); setOptionsMenuOpen(false); window.__abotOpenFolderModal?.(chat.id); });
         chatItemContainer.querySelector('.export-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChat(chat.id); setOptionsMenuOpen(false); });
-        chatItemContainer.querySelector('.export-md-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatMarkdown(chat.id); setOptionsMenuOpen(false); });
-        chatItemContainer.querySelector('.export-html-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatHtml(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.export-vault-btn').addEventListener('click', e => { e.stopPropagation(); tick(); exportChatVault(chat.id); setOptionsMenuOpen(false); });
         chatItemContainer.querySelector('.delete-chat-btn').addEventListener('click', e => { e.stopPropagation(); tick(); setOptionsMenuOpen(false); deleteChat(chat.id); });
         dom.chatList.appendChild(chatItemContainer);

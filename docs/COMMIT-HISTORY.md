@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.1.10`** (current head is `3.1.9`)
+> - **`main` → `3.2.0`** (current head is `3.1.10`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. No force-push unless the owner explicitly asks in chat
@@ -34,6 +34,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.1.10 - Switch to bun.lock, single Export chat, Deselect & clean model picker
+- **Date**: 2026-12-26
+- **Why**: owner directed switching exclusively to `bun.lock` (dropping `package-lock.json`), consolidating chat export to a single format (`.json`, matching `Settings → Import chat`), adding a `Deselect` toggle to bulk-select mode, and fixing truncated model names caused by wide `THINK` pills inside a narrow 2-column mobile picker.
+- **Changes (`bun.lock`, `package-lock.json`, `.github/workflows/ci.yml`, `AGENTS.md`, `index.html`, `dist/output.css`, `js/app.js`, `js/chat.js`, `js/palette.js`, `tools/interaction-test.js`)**:
+  - Removed `package-lock.json`, migrated to `bun.lock` via `bun pm migrate`, dropped stale `cors` entry, removed `cache: npm` from `.github/workflows/ci.yml`, and switched CI install to `bun install --frozen-lockfile`.
+  - Consolidated `⋮` menu, `Ctrl+K` palette, and `/export` to a single **Export chat** (`.json` — lossless round-trip with `Import chat`) alongside **Export Vault** for encrypted backups.
+  - Updated `#bulkSelectBtn` to toggle **Select** ↔ **Deselect** (clears selection when items are checked, exits select mode when 0 are checked) and disabled `Vault`/`Delete` buttons at 0 selected.
+  - Changed `#modelSelectorPanel` to single-column on mobile (`grid-cols-1 sm:grid-cols-2 max-w-[30rem]`) and replaced text `THINK` badges with compact brain icons so full model names fit cleanly without truncation or overlap.
 
 ### 3.1.9 - Fix gate checks from 3.1.8 verification
 - **Date**: 2026-12-26
