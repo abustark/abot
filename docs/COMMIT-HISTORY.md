@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.6`** (current head is `3.2.5`)
+> - **`main` → `3.2.7`** (current head is `3.2.6`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.6 - Remove unused bug-fix-protocol docs & sync file count
+- **Date**: 2026-12-26
+- **Why**: drop unused paste-kit markdown templates no longer referenced by the app or docs, and update the tracked file count in `docs/PROJECT-INFO.md`.
+- **Changes (removed `docs/bug-fix-protocol/*`, updated `docs/PROJECT-INFO.md`)**:
+  - Removed `docs/bug-fix-protocol/BUG-FIX-PROTOCOL.md`, `docs/bug-fix-protocol/BUGS-AND-FIXES.template.md`, and `docs/bug-fix-protocol/README.md`.
+  - Updated `docs/PROJECT-INFO.md` to `v3.2.6` and `124` tracked files.
 
 ### 3.2.5 - Untrack local editor configuration directories
 - **Date**: 2026-12-26

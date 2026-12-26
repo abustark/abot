@@ -3,7 +3,7 @@
 > **Purpose:** a concise, factual reference sheet for writing a resume "Projects"
 > entry, a portfolio summary, a LinkedIn post, or interview talking points for
 > ABot — without reading the code.
-> **Current as of:** **v3.2.4** · 2026-12-26 · branch `main`.
+> **Current as of:** **v3.2.6** · 2026-12-26 · branch `main`.
 
 ---
 
@@ -61,7 +61,7 @@
 | Live site | https://abot-ai.vercel.app/ |
 | Source | private GitHub repo `abustark/abot` (access on request) |
 | License | private, all rights reserved (`"license": "UNLICENSED"`); site footer © 2026 ABu |
-| Version | **3.2.4** (2026-12-26) |
+| Version | **3.2.6** (2026-12-26) |
 | Status | Actively maintained. Features live 31-model routing, compiled Rust Wasm subsystem, Thinking/Web Search drawers, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, and optional paid-tier production security (`PAID_MODE`) |
 | Stack | Vanilla ES modules · Tailwind 3.4 (compiled) · Rust (Wasm32) Systems Engine · Vercel serverless + Express mirror · Firebase Auth/Firestore · 4 AI providers |
 
@@ -113,7 +113,7 @@
 | Types | TypeScript (check-only) | ^5.9.3 | `tsc -p jsconfig.json` (`allowJs`) |
 | Lint | ESLint | ^9.39.5 + `@eslint/js` + `globals` | `bun run lint`, pre-commit hook |
 | Hosting (prod) | Vercel Serverless | `api/chat.js`, `maxDuration 60` | Production deployment |
-| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.2.4 head |
+| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.2.6 head |
 | CI | GitHub Actions | `.github/workflows/ci.yml` | Runs `bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on pushes to `main` |
 
 ---
@@ -169,7 +169,7 @@
 
 ## 6. Scale metrics (quantifiables)
 
-- **320** git-tracked files (0 in `node_modules`).
+- **124** git-tracked files (0 in `node_modules`).
 - **2 Rust crates** (`crates/abot_core`, `crates/abot_wasm`) compiled to `vendor/wasm/abot_wasm_bg.wasm` (228 KB) + `abot_wasm.js` (13 KB) with 10 passing Cargo unit tests.
 - **14** `js/` ES modules (`app.js`, `auth-preview.js`, `auth.js`, `chat.js`, `config.js`, `dom.js`, `dotloader.js`, `haptics.js`, `palette.js`, `sparkles.js`, `state.js`, `ui.js`, `utils.js`, `wasm-engine.js`) + `server.js`, `api/chat.js`, `lib/chat-security.js`, `lib/chat-providers.js`.
 - **31 configured models** across **4 provider APIs**; **15** prompt presets (4 core + 6 build & work + 5 creative); **49** bug-registry ids.
