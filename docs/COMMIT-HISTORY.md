@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.0`** (current head is `3.2.10`)
+> - **`main` → `3.3.1`** (current head is `3.3.0`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,12 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.0 - Remove bottom edge shadow on Continue with Google button
+- **Date**: 2026-12-26
+- **Why**: match light mode and keep `.dark .auth-secondary` (`#google-signin-btn`) clean with a top specular highlight only and no heavy dark bottom bevel/edge.
+- **Changes (`src/input.css`, `dist/output.css`)**:
+  - Removed `inset 0 -1px 0 rgb(0 0 0 / 0.35)`, the outer `0 0 0 0.5px` shadow, and the bottom dark gradient stop from `.dark .auth-secondary`.
 
 ### 3.2.10 - Lock static viewport zoom & refine round button edges
 - **Date**: 2026-12-26
