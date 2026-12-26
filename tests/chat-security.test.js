@@ -220,6 +220,13 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   assert(miniMaxPayload.chat_template_kwargs && miniMaxPayload.chat_template_kwargs.thinking_mode === 'enabled', 'nvidia minimax passes chat_template_kwargs.thinking_mode');
 
   assert(V({ model: 'z-ai/glm-5.3:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'z-ai/glm-5.3:free accepted');
+  assert(V({ model: 'prime-intellect/intellect-4:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'prime-intellect/intellect-4:free accepted');
+  assert(V({ model: 'particle-ai/particle-1:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'particle-ai/particle-1:free accepted');
+  assert(V({ model: 'nvidia/google/gemma-3-4b-it', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/google/gemma-3-4b-it accepted');
+  assert(V({ model: 'nvidia/thinkingmachines/inkling-2-mini', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/thinkingmachines/inkling-2-mini accepted');
+  assert(V({ model: 'google/gemini-3.7-flash', messages: [{ role: 'user', content: 'a' }] }).ok, 'google/gemini-3.7-flash accepted');
+  const glmOff = prov.buildOpenAICompatPayload({ leg: 'openrouter', upstreamModel: 'z-ai/glm-5.3:free', messages: [], chatOptions: { thinking: false }, maxOutputTokens: 8192, isOpenRouterFree: true });
+  assert(glmOff.reasoning && glmOff.reasoning.exclude === true && !('enabled' in glmOff.reasoning), 'mandatory-reasoning openrouter model omits enabled:false to avoid HTTP 400');
   assert(V({ model: 'recursive/flint-v1.1:free', messages: [{ role: 'user', content: 'a' }] }).ok, 'recursive/flint-v1.1:free accepted');
   assert(V({ model: 'nvidia/qwen/qwen4-35b-a3b', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/qwen/qwen4-35b-a3b accepted');
   assert(V({ model: 'nvidia/thinkingmachines/inkling-2-small', messages: [{ role: 'user', content: 'a' }] }).ok, 'nvidia/thinkingmachines/inkling-2-small accepted');

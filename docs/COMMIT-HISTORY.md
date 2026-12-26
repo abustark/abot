@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.2.8`** (current head is `3.2.7`)
+> - **`main` → `3.2.9`** (current head is `3.2.8`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.2.8 - Refresh free model catalog (39 models) & fix GLM 5.3 400
+- **Date**: 2026-12-26
+- **Why**: audit live free-tier chat endpoints across Groq, Google Gemini, NVIDIA NIM, and OpenRouter, update all model-count references (`31` → `39`), and fix `z-ai/glm-5.3:free` HTTP 400 caused by sending `reasoning.enabled: false` to a mandatory-reasoning endpoint.
+- **Changes (`js/config.js`, `js/chat.js`, `lib/chat-security.js`, `lib/chat-providers.js`, `tests/chat-security.test.js`, `index.html`, `README.md`, `docs/PROJECT-INFO.md`)**:
+  - Updated `MODEL_CONFIG` and `ALLOWED_MODEL_IDS` to `39` live free chat models: `3` Groq, `9` Google Gemini (`+gemini-3.7-flash`, `+gemini-3.5-flash`, `+gemini-3.1-flash-lite`, `+gemini-2.5-flash-lite`), `15` NVIDIA NIM (`+thinkingmachines/inkling-2-mini`, `+google/gemma-3-4b-it`), and `12` OpenRouter `:free` (`+prime-intellect/intellect-4:free`, `+particle-ai/particle-1:free`).
+  - Excluded non-chat, safety, completion, audio, image, alias (`~*`), and constrained tool-call-only endpoints (`scaledown/toolcall:free`).
+  - Fixed OpenRouter mandatory-reasoning HTTP 400 by omitting `enabled: false` (sending `{ exclude: true }`) when thinking is off on `z-ai/glm-5.3:free`, `nemotron-3-nano-omni-30b-a3b-reasoning:free`, `intellect-4:free`, and `particle-1:free`; locked `z-ai/glm-5.3:free` in `ALWAYS_THINKING_MODELS` and excluded `gemini-2.5-flash-lite` / `gemma-3-4b-it` from thinking toggles.
+  - Updated all `31` model-count references to `39` across `index.html`, `README.md`, and `docs/PROJECT-INFO.md`, added avatar badges, and added drift/payload unit assertions.
 
 ### 3.2.7 - Scope double-edge glass rim to prompt options only
 - **Date**: 2026-12-26

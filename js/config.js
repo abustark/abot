@@ -10,7 +10,7 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.2.7';
+export const APP_VERSION = '3.2.8';
 
 // --- Provider identity colors (OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
@@ -39,6 +39,7 @@ export const PROVIDER_COLORS = {
     liquid:               { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter · LiquidAI' },
     baidu:                { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter · Baidu' },
     'particle-ai':        { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter · Particle' },
+    'prime-intellect':    { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter · Prime Intellect' },
     mistralai:            { dot: 'bg-provider-nvidia',     text: 'text-provider-nvidia',     label: 'NVIDIA · Mistral' },
     'stepfun-ai':         { dot: 'bg-provider-nvidia',     text: 'text-provider-nvidia',     label: 'NVIDIA · StepFun' },
     moonshotai:           { dot: 'bg-provider-nvidia',     text: 'text-provider-nvidia',     label: 'NVIDIA · Moonshot' },
@@ -55,19 +56,23 @@ export const getProviderColor = (model) => {
 };
 
 export const MODEL_CONFIG = {
-    // --- GROQ (verified active free-plan production models, 2026-11-28) ---
+    // --- GROQ (3 active free-tier chat models, verified 2026-12-26) ---
     'groq/openai/gpt-oss-120b': { name: 'GPT-OSS 120B', color: 'groq-yellow' },
     'groq/openai/gpt-oss-20b': { name: 'GPT-OSS 20B', color: 'groq-yellow' },
     'groq/qwen/qwen3.8-27b': { name: 'Qwen 3.8 27B', color: 'groq-yellow' },
 
-    // --- GOOGLE (GEMINI — verified free-tier endpoints, 2026-11-28) ---
-    'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash', color: 'gemini' },
-    'google/gemini-3.6-flash': { name: 'Gemini 3.6 Flash', color: 'gemini' },
+    // --- GOOGLE (GEMINI — 9 free-tier Flash / Flash-Lite / Hydrogen models, verified 2026-12-26) ---
     'google/gemini-4-hydrogen': { name: 'Gemini 4 Hydrogen', color: 'gemini' },
-    'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash', color: 'gemini' },
+    'google/gemini-3.8-flash': { name: 'Gemini 3.8 Flash', color: 'gemini' },
+    'google/gemini-3.7-flash': { name: 'Gemini 3.7 Flash', color: 'gemini' },
+    'google/gemini-3.6-flash': { name: 'Gemini 3.6 Flash', color: 'gemini' },
+    'google/gemini-3.5-flash': { name: 'Gemini 3.5 Flash', color: 'gemini' },
     'google/gemini-3.5-flash-lite': { name: 'Gemini 3.5 Flash Lite', color: 'gemini-pro' },
+    'google/gemini-3.1-flash-lite': { name: 'Gemini 3.1 Flash Lite', color: 'gemini-pro' },
+    'google/gemini-2.5-flash': { name: 'Gemini 2.5 Flash', color: 'gemini' },
+    'google/gemini-2.5-flash-lite': { name: 'Gemini 2.5 Flash Lite', color: 'gemini-pro' },
 
-    // --- NVIDIA NIM (verified live from integrate.api.nvidia.com/v1/models, 2026-12-17) ---
+    // --- NVIDIA NIM (15 live chat endpoints from integrate.api.nvidia.com/v1/models, 2026-12-26) ---
     'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b': { name: 'Nemotron 3.5 Super VL', color: 'nvidia-green' },
     'nvidia/nvidia/nemotron-3-ultra-550b-a55b': { name: 'Nemotron 3 Ultra 550B', color: 'nvidia-green' },
     'nvidia/nvidia/nemotron-3.5-lightning-30b-a3b': { name: 'Nemotron 3.5 Lightning', color: 'nvidia-green' },
@@ -77,12 +82,14 @@ export const MODEL_CONFIG = {
     'nvidia/z-ai/glm-5.3-flash': { name: 'GLM 5.3 Flash', color: 'nvidia-green' },
     'nvidia/qwen/qwen4-35b-a3b': { name: 'Qwen 4 35B A3B', color: 'nvidia-green' },
     'nvidia/thinkingmachines/inkling-2-small': { name: 'Inkling 2 Small', color: 'nvidia-green' },
+    'nvidia/thinkingmachines/inkling-2-mini': { name: 'Inkling 2 Mini', color: 'nvidia-green' },
     'nvidia/stepfun-ai/step-5-preview': { name: 'Step 5 Preview', color: 'nvidia-green' },
     'nvidia/minimaxai/minimax-m3.1-flash': { name: 'MiniMax M3.1 Flash', color: 'nvidia-green' },
     'nvidia/poolside/laguna-xs-2.1': { name: 'Poolside Laguna XS 2.1', color: 'nvidia-green' },
     'nvidia/google/gemma-3-12b-it': { name: 'Gemma 3 12B', color: 'nvidia-green' },
+    'nvidia/google/gemma-3-4b-it': { name: 'Gemma 3 4B', color: 'nvidia-green' },
 
-    // --- OPENROUTER (:free — verified live from openrouter.ai/api/v1/models, 2026-12-17) ---
+    // --- OPENROUTER (:free — 12 live chat models from openrouter.ai/api/v1/models, 2026-12-26) ---
     'openrouter/free': { name: 'OpenRouter Auto (Free)', color: 'openrouter-free' },
     'nvidia/nemotron-3-ultra-550b-a55b:free': { name: 'Nemotron 3 Ultra', color: 'openrouter-free' },
     'nvidia/nemotron-3.5-lightning:free': { name: 'Nemotron 3.5 Lightning', color: 'openrouter-free' },
@@ -91,6 +98,8 @@ export const MODEL_CONFIG = {
     'google/gemma-4-31b-it:free': { name: 'Gemma 4 31B', color: 'openrouter-free' },
     'google/gemma-4-26b-a4b-it:free': { name: 'Gemma 4 26B A4B', color: 'openrouter-free' },
     'z-ai/glm-5.3:free': { name: 'GLM 5.3', color: 'openrouter-free' },
+    'prime-intellect/intellect-4:free': { name: 'INTELLECT-4', color: 'openrouter-free' },
+    'particle-ai/particle-1:free': { name: 'Particle-1', color: 'openrouter-free' },
     'liquid/lfm-3-1.7b:free': { name: 'Liquid LFM3 1.7B', color: 'openrouter-free' },
     'recursive/flint-v1.1:free': { name: 'Recursive Flint 1.1', color: 'openrouter-free' },
 };
@@ -109,14 +118,17 @@ export const GUEST_MESSAGE_LIMIT = 5;
 const ALWAYS_THINKING_MODELS = new Set([
     'nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
     'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'z-ai/glm-5.3:free',
 ]);
 
 const ALWAYS_WEB_SEARCH_MODELS = new Set([]);
 
 const NON_THINKING_MODELS = new Set([
     'google/gemini-3.5-flash-lite',
+    'google/gemini-2.5-flash-lite',
     'nvidia/poolside/laguna-xs-2.1',
     'nvidia/google/gemma-3-12b-it',
+    'nvidia/google/gemma-3-4b-it',
 ]);
 
 export const modelCapabilities = (model) => {

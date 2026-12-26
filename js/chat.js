@@ -1580,13 +1580,15 @@ const getModelMonogram = (name, modelId = '') => {
     const map = [
         ['gpt-oss-120b', 'G1'], ['gpt-oss-20b', 'G2'],
         ['qwen3.8', 'Q3'], ['qwen4', 'Q4'],
-        ['gemini-3.8', '38'], ['gemini-3.6', '36'], ['gemini-4-hydrogen', '4H'],
-        ['gemini-2.5', '25'], ['gemini-3.5-flash-lite', 'FL'],
+        ['gemini-3.8', '38'], ['gemini-3.7', '37'], ['gemini-3.6', '36'], ['gemini-4-hydrogen', '4H'],
+        ['gemini-3.5-flash-lite', 'FL'], ['gemini-3.5-flash', '35'],
+        ['gemini-3.1-flash-lite', '3L'], ['gemini-2.5-flash-lite', '2L'], ['gemini-2.5', '25'],
         ['super-vl', 'SV'], ['nemotron-3-ultra', 'NU'], ['lightning', 'NL'],
         ['bolt', 'NB'], ['nano-omni', 'NO'],
         ['kimi', 'K3'], ['glm-5.3-flash', 'GF'], ['glm-5.3', 'GL'],
-        ['inkling-2', 'I2'], ['step-5', 'S5'], ['minimax', 'MM'],
-        ['laguna', 'LX'], ['gemma-3', 'G3'], ['gemma-4-31b', '4A'], ['gemma-4-26b', '4B'],
+        ['inkling-2-mini', 'IM'], ['inkling-2', 'I2'], ['step-5', 'S5'], ['minimax', 'MM'],
+        ['laguna', 'LX'], ['gemma-3-4b', 'G4'], ['gemma-3', 'G3'], ['gemma-4-31b', '4A'], ['gemma-4-26b', '4B'],
+        ['intellect-4', 'I4'], ['particle-1', 'P1'],
         ['openrouter/free', 'OR'], ['lfm-3', 'LF'], ['flint-v1.1', 'F1'],
     ];
     for (const [needle, code] of map) {
