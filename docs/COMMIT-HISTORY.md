@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.4`** (current head is `3.3.3`)
+> - **`main` → `3.3.5`** (current head is `3.3.4`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.4 - Sync README, PROJECT-INFO, and js/README to v3.3.4
+- **Date**: 2026-12-26
+- **Why**: bring all active repository documentation up to date with the `3.2.10`–`3.3.3` changes (static zoom lock, circular floating-button rims, FedCM preconnect, prompt hygiene, formatted thinking accordions, per-model toggle reset, locked-chip touch toasts, derived code-block filenames, and dark/light syntax cards).
+- **Changes (`README.md`, `docs/PROJECT-INFO.md`, `js/README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Updated feature descriptions in `README.md` and `docs/PROJECT-INFO.md` (bumped to `v3.3.4`, fixed historical module count phrasing to `14` current / `8` initial).
+  - Updated module summaries in `js/README.md` for `config.js`, `ui.js`, `chat.js`, and `app.js`.
 
 ### 3.3.3 - Show toast when tapping locked Thinking or Web Search chip
 - **Date**: 2026-12-26

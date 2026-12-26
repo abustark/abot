@@ -47,8 +47,8 @@
 
 **Chat experience**
 - SSE streaming with throttled rendering (~100 ms flushes — no UI-thread freeze on phones), stop-generation via `AbortController`, clean mid-stream chat-switch isolation, and live follow-scroll with jump-to-latest pill
-- Collapsible **Thinking** accordions (Gemini `includeThoughts`, Groq `reasoning`, NVIDIA `reasoning_content`, OpenRouter reasoning, and `<think>` tags) + collapsible single-line **Searched** bar above replies and clickable **Sources** drawer below replies (favicons inside expanded pills only)
-- Full markdown with lazy-loaded syntax highlighting (light/dark themes, **Lines** gutter toggle, **Wrap**, sandboxed HTML/SVG **Preview**, **Save** file download, **Copy**), lazy local **KaTeX** math (`vendor/katex/`) and **Mermaid** diagrams (`vendor/mermaid.min.js`, `securityLevel: 'strict'`), and error cards with **Retry** + **Switch model**
+- Collapsible **Thinking** accordions (Gemini `includeThoughts`, Groq `reasoning`, NVIDIA `reasoning_content`, OpenRouter reasoning with `{ exclude: true }` support for mandatory-reasoning `:free` models, and `<think>` tags) with auto-formatted paragraph spacing, timeline guide styling, per-model toggle reset, and touch tap toasts on locked chips + collapsible single-line **Searched** bar above replies and clickable **Sources** drawer below replies (favicons inside expanded pills only)
+- Full markdown with lazy-loaded syntax highlighting (elevated warm light & charcoal dark code cards inspired by modern chat labs, **Lines** gutter toggle, **Wrap**, sandboxed HTML/SVG **Preview**, **Save** with derived per-block filenames, **Copy**), lazy local **KaTeX** math (`vendor/katex/`) and **Mermaid** diagrams (`vendor/mermaid.min.js`, `securityLevel: 'strict'`), and error cards with **Retry** + **Switch model**
 - Optional timestamps, TTS (auto-read + per-message speak/stop), **manual continuous voice input** (Web Speech API, single red pulsing mic), composer **slash commands** (`/`), **prompt navigator** (3+ prompts), per-chat message search, draft leave-guard
 
 **Chat management**
@@ -57,7 +57,7 @@
 - Prompt library with 15 built-in presets (Core, Build & Work, Creative) + **custom saved presets** (`localStorage`)
 
 **Auth & accounts**
-- Email/password (signup, login, forgot-password, email-verification gate), Google sign-in (FedCM Active Mode + popup fallback), and a **guest mode** (5-message limit + upgrade modal) so visitors can try it instantly
+- Email/password (signup, login, forgot-password, email-verification gate), Google sign-in (FedCM Active Mode with `accounts.google.com` / `lh3.googleusercontent.com` preconnect + popup fallback), and a **guest mode** (5-message limit + upgrade modal) so visitors can try it instantly
 
 **Rust & WebAssembly Dual-Engine (Compiled to `/vendor/wasm/`)**
 - Compiled **Rust streaming markdown parser and HTML sanitizer** (`crates/abot_core/src/markdown.rs` → `vendor/wasm/abot_wasm_bg.wasm`) — single-pass rendering with quote-aware attributes, entity/control-char normalized URL allowlists, and strict XSS defense
@@ -66,7 +66,7 @@
 - **Dual-engine architecture**: native dynamic `import()` loads Wasm under strict CSP (`'wasm-unsafe-eval'`, no `'unsafe-eval'`) with deterministic JavaScript fallback (`marked` + WebCrypto AES-256-GCM)
 
 **Chrome & platform**
-- Warm oxblood-and-bone design system with **Smoked Obsidian** dark-mode glass and unified specular rim highlights across modals, pills, chips, buttons, and inputs
+- Warm oxblood-and-bone design system with **Smoked Obsidian** dark-mode glass, double-edge specular rim on prompt preset chips, clean 360° circular rims on floating round buttons, and static mobile zoom handling (`--kb-h` zoom guard + viewport lock)
 - Command palette (`Ctrl+K`), keyboard shortcuts (`Alt+N`, `Alt+/`, `?`), floating **Settings** card (import, Vault backup, haptics on touch, shortcuts on desktop, diagnostics)
 - Toast stack with swipe-dismiss, skeleton screens, tooltips, dark/light pre-paint theme guard
 - **Installable PWA**: manifest + service worker (`abot-cache-v99`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock
