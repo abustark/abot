@@ -1250,10 +1250,13 @@ function stubChain(label) {
             check('searchChatsDual matches inside sources metadata', sourceHits.some((h) => h.matchField === 'sources'));
 
             // Per-chat draft persistence (real user flow: type in active chat, switch away, switch back)
+            $('messageInput').blur();
             $('messageInput').focus();
+            $('messageInput').dispatchEvent(new window.Event('focus'));
             check('composer glow activates when textarea is focused',
                 !!$('messageInput').closest('.composer-glass')?.classList.contains('composer-focused'));
             $('messageInput').blur();
+            $('messageInput').dispatchEvent(new window.Event('blur'));
             check('composer glow clears when textarea blurs',
                 !$('messageInput').closest('.composer-glass')?.classList.contains('composer-focused'));
             $('messageInput').value = 'draft for 7777';
