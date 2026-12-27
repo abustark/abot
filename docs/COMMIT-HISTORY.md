@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.7`** (current head is `3.4.6`)
+> - **`main` → `3.4.8`** (current head is `3.4.7`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.7 - Even composer button spacing and safe mic/send clearance
+- **Date**: 2026-12-27
+- **Why**: eliminate the uneven visual gap between attach and model pill, widen the spacing between Web search and Think so they are harder to mistap, and separate the Mic and Send controls with comfortable right-edge margin.
+- **Changes (`index.html`, `src/input.css`, `dist/output.css`, `service-worker.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Grouped `[Attach]`, `[Model pill]`, `[Web]`, and `[Think]` inside one left flex row with uniform `7px` (`md:gap-2`) gaps and matching `30px` hairline-bordered circles/pill (`#attachBtn` now matches `.composer-chip` visually, removing optical slack).
+  - Removed the negative `-ml-1.5` overlap next to `#sendBtn`, added `gap-1` between `#voiceInputBtn` and `#sendBtn`'s `44px` hit box, and set symmetrical horizontal breathing room (`px-0.5` on the row, `-mr-1 md:mr-0` on `#sendBtn`) so Send sits comfortably off the composer border without overlapping Mic.
+  - Bumped service worker cache to `abot-cache-v104`.
 
 ### 3.4.6 - Single-row composer with attach first and uniform compact buttons
 - **Date**: 2026-12-27

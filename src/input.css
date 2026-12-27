@@ -1727,12 +1727,12 @@ mark {
    slightly larger glyph (labels are hidden below md, the icon carries it). */
 @media (max-width: 767px) {
     .composer-chip {
-        width: 1.95rem;
-        height: 1.95rem;
+        width: 30px;
+        height: 30px;
         padding: 0;
         justify-content: center;
     }
-    .composer-chip svg { width: 0.9rem; height: 0.9rem; }
+    .composer-chip svg { width: 14px; height: 14px; }
     .composer-chip::before { top: -8px; bottom: -8px; }
 }
 

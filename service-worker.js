@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v103'; // 3.4.6: single-row composer with attach first & compact chips
+const CACHE_NAME = 'abot-cache-v104'; // 3.4.7: uniform composer spacing + safe mic/send clearance
 const STATIC_ASSETS = [
     '/',
     '/index.html',
