@@ -307,3 +307,66 @@ export function renderSafeMarkdown(markdown) {
         : String(markdown);
     return sanitizeHtml(rawHtml);
 }
+
+// ---------------------------------------------------------------------------
+// Passive model health/latency & opt-in response stats (zero extra API calls)
+// ---------------------------------------------------------------------------
+const MODEL_HEALTH_KEY = 'abot-model-health-v1';
+const RESPONSE_STATS_KEY = 'abot-show-response-stats';
+const HEALTH_ERROR_TTL_MS = 30 * 60 * 1000;
+const HEALTH_MAX_ENTRIES = 100;
+
+export const readResponseStatsPref = () => {
+    try { return localStorage.getItem(RESPONSE_STATS_KEY) === 'true'; } catch { return false; }
+};
+
+export const setResponseStatsPref = (enabled) => {
+    try { localStorage.setItem(RESPONSE_STATS_KEY, enabled ? 'true' : 'false'); } catch { }
+};
+
+export const formatResponseStats = ({ durationSec = null, chars = 0, tokens = null } = {}) => {
+    const parts = [];
+    if (Number.isFinite(durationSec) && durationSec > 0) parts.push(`${durationSec.toFixed(durationSec < 10 ? 1 : 0)}s`);
+    if (Number.isFinite(tokens) && tokens > 0) parts.push(`${tokens.toLocaleString()} tok`);
+    else if (Number.isFinite(chars) && chars > 0) parts.push(`${chars.toLocaleString()} chars`);
+    return parts.join(' · ');
+};
+
+const readHealthMap = () => {
+    try {
+        const raw = JSON.parse(localStorage.getItem(MODEL_HEALTH_KEY) || '{}');
+        return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    } catch {
+        return {};
+    }
+};
+
+export const recordModelHealth = (modelId, { latencyMs = null, status = 'ok' } = {}) => {
+    if (!modelId || typeof modelId !== 'string') return;
+    const map = readHealthMap();
+    const prev = map[modelId] || {};
+    map[modelId] = {
+        latencyMs: Number.isFinite(latencyMs) && latencyMs > 0 ? Math.round(latencyMs) : (prev.latencyMs || null),
+        status: status === 'rate_limited' || status === 'model_unavailable' ? status : 'ok',
+        ts: Date.now(),
+    };
+    const keys = Object.keys(map);
+    if (keys.length > HEALTH_MAX_ENTRIES) {
+        keys.sort((a, b) => (map[a]?.ts || 0) - (map[b]?.ts || 0))
+            .slice(0, keys.length - HEALTH_MAX_ENTRIES)
+            .forEach((k) => { delete map[k]; });
+    }
+    try { localStorage.setItem(MODEL_HEALTH_KEY, JSON.stringify(map)); } catch { }
+};
+
+export const getModelHealth = (modelId) => {
+    if (!modelId) return null;
+    const entry = readHealthMap()[modelId];
+    if (!entry || typeof entry !== 'object') return null;
+    const isStaleError = entry.status !== 'ok' && (Date.now() - (entry.ts || 0) > HEALTH_ERROR_TTL_MS);
+    return {
+        latencyMs: Number.isFinite(entry.latencyMs) ? entry.latencyMs : null,
+        status: isStaleError ? 'ok' : (entry.status || 'ok'),
+        ts: entry.ts || 0,
+    };
+};

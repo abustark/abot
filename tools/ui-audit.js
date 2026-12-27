@@ -243,7 +243,6 @@ async function runViewport(browser, { w, h, label, mobile }) {
             const p = m[1].split(/[,/ ]+/).filter(Boolean).map(Number);
             return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
         };
-        const toHex = ({ r, g, b, a }) => `rgba(${r}, ${g}, ${b}, ${a})`;
         const tokenSet = () => {
             const cs = getComputedStyle(document.documentElement);
             const names = ['--c-canvas', '--c-card', '--c-raised', '--c-hairline', '--c-ink', '--c-body', '--c-muted', '--c-coral', '--c-coral-active', '--c-coral-soft'];
@@ -260,11 +259,6 @@ async function runViewport(browser, { w, h, label, mobile }) {
             return set;
         };
         const out = [];
-        const probe = (sel, prop, tokenHint) => {
-            const el = document.querySelector(sel);
-            if (!el) return;
-            out.push({ sel, prop, value: getComputedStyle(el)[prop], tokenHint });
-        };
         for (const theme of ['light', 'dark']) {
             document.documentElement.classList.toggle('dark', theme === 'dark');
             await new Promise((r) => setTimeout(r, 60));

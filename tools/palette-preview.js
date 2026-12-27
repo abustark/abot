@@ -80,7 +80,7 @@ function cssFor(vars) {
     return Object.entries(map).map(([k, v]) => `${k}: ${v};`).join(' ');
 }
 
-async function shoot(browser, { id, label, mode, view, dark }) {
+async function shoot(browser, { id, mode, view, dark }) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 820, deviceScaleFactor: 1 });
 
@@ -134,7 +134,6 @@ async function shoot(browser, { id, label, mode, view, dark }) {
             const hist = document.getElementById('chatHistory');
             if (!hist) return;
             document.body.classList.remove('chat-empty');
-            const avatar = document.querySelector('.provider-dot, [class*="w-7"][class*="h-7"]');
             hist.innerHTML = `
               <div class="message-container w-full flex flex-col mb-8">
                 <div class="flex items-center gap-3 mb-2 select-none">

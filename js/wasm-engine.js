@@ -54,7 +54,7 @@ export async function initWasmEngine() {
             };
             return wasmInstance;
         }
-    } catch (_err) {
+    } catch {
         // Fall back gracefully to JavaScript implementations
         wasmEngineInfo = {
             available: false,
@@ -82,7 +82,7 @@ export function renderMarkdownDual(markdownText) {
     if (wasmInstance && typeof wasmInstance.render_safe_markdown_wasm === 'function') {
         try {
             return wasmInstance.render_safe_markdown_wasm(markdownText);
-        } catch (_err) {
+        } catch {
             // Fall back to JS renderer
         }
     }
@@ -121,7 +121,7 @@ export function searchChatsDual(chatsMap, query, maxResults = 30) {
                 score: hit.score,
                 engine: 'Rust Wasm (Accelerated)',
             }));
-        } catch (_err) {
+        } catch {
             // Fall through to fallback
         }
     }

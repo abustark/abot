@@ -93,7 +93,7 @@ assert(E(anonUser).allowed === true, 'anonymous guest user allowed');
 // api/chat.js + server.js destructure these names from the lib; if the lib
 // loses one (sandbox resets have done exactly this), production 500s with
 // "X is not a function" on every provider error. Verify presence + behavior.
-const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'sanitizeProviderKey', 'sanitizeByokProvider', 'resolveCatalogProvider', 'isValidCustomOpenRouterModelId', 'isValidCustomEndpointModel', 'isPrivateOrReservedIp', 'validateCustomBaseUrl', 'BYOK_PROVIDERS', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
+const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'sanitizeProviderKey', 'sanitizeByokProvider', 'resolveCatalogProvider', 'isValidCustomOpenRouterModelId', 'isValidCustomEndpointModel', 'isPrivateOrReservedIp', 'validateCustomBaseUrl', 'sanitizeChatParams', 'BYOK_PROVIDERS', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
 for (const name of REQUIRED_API) {
   assert(sec[name] !== undefined, `lib export drift: ${name} missing`);
 }
@@ -183,6 +183,17 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
     assert(!V({ model: 'custom/../secret', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomEndpoint: true }).ok, 'custom endpoint blocks path traversal');
     const ssrfProbe = await prov.testProviderKey({ provider: 'custom', apiKey: 'sk-test1234567890', customBaseUrl: 'https://127.0.0.1/v1' });
     assert(!ssrfProbe.ok && ssrfProbe.status === 400, 'testProviderKey blocks loopback custom endpoint');
+
+    // --- 3.4.3: BYOK-only params, multi-custom provider prefix, listModels SSRF guard ---
+    assert(sec.sanitizeChatParams({ temperature: 0.7, maxTokens: 4096 }, false) === null, 'params stripped without BYOK key');
+    const okParams = sec.sanitizeChatParams({ temperature: 0.7, topP: 0.9, maxTokens: 4096, reasoningEffort: 'high' }, true);
+    assert(okParams && okParams.temperature === 0.7 && okParams.topP === 0.9 && okParams.maxTokens === 4096 && okParams.reasoningEffort === 'high', 'valid BYOK params accepted');
+    assert(sec.sanitizeChatParams({ temperature: 9, topP: -1, maxTokens: 999999, reasoningEffort: 'max' }, true) === null, 'out-of-range params dropped safely');
+    const reqNoByok = V({ model: 'groq/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'hi' }], params: { maxTokens: 16000 } }, { hasByokKey: false });
+    assert(reqNoByok.ok && reqNoByok.chatParams === null, 'validateChatRequest strips params without BYOK');
+    assert(V({ model: 'custom/deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomEndpoint: true }).ok, 'multi-custom provider prefix model ID accepted');
+    const badList = await prov.listProviderModels({ provider: 'custom', apiKey: 'sk-test1234567890', customBaseUrl: 'https://169.254.169.254/v1' });
+    assert(!badList.ok && badList.status === 400, 'listProviderModels blocks metadata endpoint');
   }
 
   const brokenFirestore = { collection: () => ({ doc: () => ({}) }), runTransaction: async () => { throw new Error('offline'); } };

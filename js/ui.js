@@ -5,7 +5,7 @@
  */
 
 import { DEFAULT_SYSTEM_PROMPT, SYSTEM_PROMPTS, WORK_PROMPTS, FUN_PROMPTS, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
-import { getActiveByokCount, readByokState } from './byok.js';
+import { getActiveByokCount, hasByokKeyForModel, readByokState } from './byok.js';
 import { dom } from './dom.js';
 import { state } from './state.js';
 // Single source of truth for the sidebar. Two regimes:
@@ -258,6 +258,30 @@ export { closeGuestLimitModal, showGuestLimitModal };
 export const CONTEXT_WINDOW_MESSAGES = 10;
 export const COMPOSER_MAX_CHARS = 8000;
 
+export const openModelParamsModal = () => {
+    if (!dom.modelParamsModal) return;
+    const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+    const params = (chat && chat.params && typeof chat.params === 'object') ? chat.params : {};
+    if (dom.paramTempInput) dom.paramTempInput.value = params.temperature ?? '';
+    if (dom.paramTopPInput) dom.paramTopPInput.value = params.topP ?? '';
+    if (dom.paramMaxTokensInput) dom.paramMaxTokensInput.value = params.maxTokens ?? '';
+    if (dom.paramEffortSelect) dom.paramEffortSelect.value = params.reasoningEffort || '';
+    dom.modelParamsModal.classList.remove('hidden');
+    setTimeout(() => dom.modelParamsCloseBtn?.focus(), 10);
+};
+export const closeModelParamsModal = () => {
+    dom.modelParamsModal?.classList.add('hidden');
+};
+
+const resolvePersonaLabel = (systemPrompt) => {
+    const resolved = resolveSystemPrompt(systemPrompt).trim();
+    if (!resolved || resolved === DEFAULT_SYSTEM_PROMPT.trim()) return '';
+    const builtIn = [...SYSTEM_PROMPTS, ...WORK_PROMPTS, ...FUN_PROMPTS].find((p) => p.prompt.trim() === resolved);
+    if (builtIn) return builtIn.title;
+    const custom = readCustomPrompts().find((p) => p.prompt.trim() === resolved);
+    return custom ? custom.title : 'Custom persona';
+};
+
 export const updateComposerMeta = () => {
     if (!dom.composerMeta) return;
     const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
@@ -265,11 +289,31 @@ export const updateComposerMeta = () => {
     const len = (dom.messageInput?.value || '').length;
     const showCtx = totalMsgs > CONTEXT_WINDOW_MESSAGES;
     const showLen = len >= 1000;
+    const personaLabel = chat ? resolvePersonaLabel(chat.systemPrompt) : '';
+    const byokActive = !!(chat && hasByokKeyForModel(chat.model));
+    const showParams = !!(chat && chat.params && Object.keys(chat.params).length);
 
     if (dom.contextWindowHint) {
         dom.contextWindowHint.textContent = showCtx
             ? `Context: last ${CONTEXT_WINDOW_MESSAGES} of ${totalMsgs} messages`
             : '';
+    }
+    if (dom.composerPersonaChip) {
+        if (personaLabel) {
+            dom.composerPersonaChip.textContent = `Persona: ${personaLabel}`;
+            dom.composerPersonaChip.classList.remove('hidden');
+        } else {
+            dom.composerPersonaChip.textContent = '';
+            dom.composerPersonaChip.classList.add('hidden');
+        }
+    }
+    if (dom.modelParamsBtn) {
+        dom.modelParamsBtn.classList.toggle('hidden', !byokActive && !showParams);
+        dom.modelParamsBtn.textContent = showParams ? 'Tune ●' : 'Tune';
+    }
+    if (dom.compareToggleBtn) {
+        dom.compareToggleBtn.classList.toggle('hidden', getActiveByokCount() === 0 && !state.compareEnabled);
+        dom.compareToggleBtn.setAttribute('aria-pressed', String(!!state.compareEnabled));
     }
     if (dom.composerCharCount) {
         dom.composerCharCount.textContent = showLen
@@ -277,7 +321,8 @@ export const updateComposerMeta = () => {
             : '';
         dom.composerCharCount.classList.toggle('composer-char-warn', len >= COMPOSER_MAX_CHARS - 400);
     }
-    dom.composerMeta.classList.toggle('hidden', !showCtx && !showLen);
+    const anyVisible = showCtx || showLen || !!personaLabel || byokActive || showParams || getActiveByokCount() > 0 || !!state.compareEnabled;
+    dom.composerMeta.classList.toggle('hidden', !anyVisible);
 };
 
 // --- In-app encrypted Vault passphrase dialog (never plaintext window.prompt) ---

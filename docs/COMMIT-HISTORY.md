@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.3`** (current head is `3.4.2`)
+> - **`main` → `3.4.4`** (current head is `3.4.3`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,17 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.3 - BYOK power suite, zero-cost UX polish, ESLint & CI v7 cleanup
+- **Date**: 2026-12-27
+- **Why**: clear remaining ESLint warnings and Node 20 GitHub Actions deprecations, add passive model-health/persona/response-stats UX at zero extra API cost, and upgrade BYOK with multiple saved custom endpoints, read-only model fetching, per-chat parameter tuning, and side-by-side 2-model comparison.
+- **Changes (`.github/workflows/ci.yml`, `js/wasm-engine.js`, `tools/palette-preview.js`, `tools/sync-version.js`, `tools/ui-audit.js`, `js/utils.js`, `js/byok.js`, `js/dom.js`, `js/ui.js`, `js/auth.js`, `js/chat.js`, `js/app.js`, `index.html`, `src/input.css`, `dist/output.css`, `lib/chat-security.js`, `lib/chat-providers.js`, `api/chat.js`, `server.js`, `tests/chat-security.test.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Cleared all 9 pre-existing ESLint warnings and bumped `actions/checkout` and `actions/setup-node` in `.github/workflows/ci.yml` to `v7`.
+  - Added active-persona pill (`#composerPersonaChip`), opt-in **Response stats** toggle (`#responseStatsToggle`), and passive local model latency/health indicators (`429`, `404`, last reply duration) in `#modelSelectorPanel`.
+  - Upgraded custom OpenAI-compatible BYOK endpoints to multiple saved providers (`customProviders[]` with backward-compatible migration and `custom/<providerId>:<modelId>` routing).
+  - Added read-only `POST /api/chat` `{ action: 'listModels', provider }` fetching with searchable filter pickers for OpenRouter and custom providers (SSRF-hardened).
+  - Added BYOK-only per-chat parameter tuning (`#modelParamsModal`: temperature, `topP`, max tokens, reasoning effort) strictly stripped on free-tier requests.
+  - Added BYOK-only side-by-side 2-model compare mode (`#compareToggleBtn`, `#compareBar`, `.compare-grid`) streaming both replies in parallel.
 
 ### 3.4.2 - Restore spectrum underline beneath auth ABot lockup
 - **Date**: 2026-12-27

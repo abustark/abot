@@ -21,7 +21,7 @@ const {
     checkDistributedRateLimit,
     enforcePaidGuestPolicy,
 } = chatSecurity;
-const { handleUpstreamChatStream, testProviderKey } = chatProviders;
+const { handleUpstreamChatStream, testProviderKey, listProviderModels } = chatProviders;
 
 // Initialize Firebase Admin SDK
 let serviceAccount;
@@ -241,8 +241,8 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });
     }
 
-    // Lightweight read-only BYOK verification (zero AI token generation)
-    if (req.body && req.body.action === 'testKey') {
+    // Lightweight read-only BYOK verification & model list (zero AI token generation)
+    if (req.body && (req.body.action === 'testKey' || req.body.action === 'listModels')) {
         const provider = sanitizeByokProvider(req.body.provider);
         if (!provider) {
             return res.status(400).json({ error: 'Unsupported provider.' });
@@ -250,8 +250,10 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         if (!byokKey) {
             return res.status(400).json({ error: 'API key is required in X-Provider-Key header.' });
         }
-        const testResult = await testProviderKey({ provider, apiKey: byokKey, customBaseUrl: customBaseUrlHeader });
-        return res.status(200).json(testResult);
+        const result = req.body.action === 'listModels'
+            ? await listProviderModels({ provider, apiKey: byokKey, customBaseUrl: customBaseUrlHeader })
+            : await testProviderKey({ provider, apiKey: byokKey, customBaseUrl: customBaseUrlHeader });
+        return res.status(200).json(result);
     }
 
     // Shared validation & limits
@@ -271,6 +273,7 @@ app.post('/api/chat', checkAuth, async (req, res) => {
     const v = validateChatRequest(req.body, {
         allowCustomOpenRouter,
         allowCustomEndpoint: isCustomEndpointReq && !!validatedCustomBaseUrl,
+        hasByokKey: !!byokKey,
     });
     if (!v.ok) {
         return res.status(v.code).json({ error: v.message });
@@ -305,11 +308,13 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         model: v.model,
         cleanedMessages: v.cleanedMessages,
         chatOptions: guestPolicy.chatOptions,
+        chatParams: v.chatParams,
         res,
         overrideApiKey: byokKey,
         allowServerFallback: !byokOnly,
         forceOpenRouter,
         customBaseUrl: validatedCustomBaseUrl,
+        stripCustomProviderPrefix: req.headers['x-byok-strip-prefix'] === '1',
     });
 });
 

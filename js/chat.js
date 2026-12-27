@@ -6,10 +6,10 @@
 
 import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
 import { MODEL_CONFIG } from './config.js';
-import { formatCustomModelName, getByokProviderLabel, getProviderForModel, isConfiguredCustomEndpointModel, isCustomEndpointModel, isCustomOpenRouterModel, readByokState, stripCustomEndpointPrefix } from './byok.js';
+import { formatCustomModelName, getByokProviderLabel, getProviderForModel, hasByokKeyForModel, isConfiguredCustomEndpointModel, isCustomEndpointModel, isCustomOpenRouterModel, readByokState, resolveCustomProviderForModel, stripCustomEndpointPrefix } from './byok.js';
 import { CONTEXT_WINDOW_MESSAGES, applyModelColorTheme, closeSidebar, requestVaultPassphrase, showGuestLimitModal, syncComposerChips, updateComposerMeta } from './ui.js';
 import { dom } from './dom.js';
-import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
+import { formatRelativeTime, formatResponseStats, isSpeaking, readResponseStatsPref, recordModelHealth, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
 import { renderMarkdownDual, searchChatsDual, decryptVaultDual, encryptVaultDual } from './wasm-engine.js';
 import { tick } from './haptics.js';
 import { state } from './state.js';
@@ -1840,7 +1840,48 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     if (typeof options.index === 'number') messageEl.dataset.msgIndex = String(options.index);
     if (!isHistory) messageEl.classList.add('message-enter');
 
-    if (isUser) {
+    const statsText = !message.isError && readResponseStatsPref()
+        ? formatResponseStats({ durationSec: message.durationSec, chars: message.chars || (typeof text === 'string' ? text.length : 0), tokens: message.tokens })
+        : '';
+    let compareHtml = '';
+    if (!isUser && !message.isError && message.compare && typeof message.compare === 'object' && message.compare.model) {
+        const cmpModelId = message.compare.model;
+        const cmpLabel = MODEL_CONFIG[cmpModelId]?.name
+            || (isCustomEndpointModel(cmpModelId)
+                ? formatCustomModelName(stripCustomEndpointPrefix(cmpModelId))
+                : formatCustomModelName(cmpModelId));
+        const cmpBody = message.compare.isError
+            ? `<div class="text-sm text-danger">⚠️ ${escapeHtmlStr(message.compare.content || 'Compare request failed.')}</div>`
+            : renderMarkdownDual(String(message.compare.content || ''));
+        compareHtml = `<div class="compare-grid"><div class="compare-col">${messageContent}</div><div class="compare-col"><div class="text-[11px] font-semibold text-muted mb-1.5">${escapeHtmlStr(cmpLabel)}</div><div class="compare-reply-body">${cmpBody}</div></div></div>`;
+    }
+    const renderedBody = compareHtml || messageContent;
+    if (!isUser) {
+        // --- AI MESSAGE: full-width clean text + quiet model label (Claude/ChatGPT
+        // pattern) — no bubble box, model identity is a small avatar + muted
+        // label, content is the star. ---
+        messageEl.innerHTML = `
+                            <div class="message-container w-full flex flex-col mb-8 group">
+                                <div class="flex items-center gap-2.5 mb-1.5 select-none">
+                                    <div class="w-5 h-5 rounded-md ${providerColor.dot} flex items-center justify-center flex-shrink-0">
+                                         <span class="text-white text-[9.5px] font-semibold leading-none">${getModelMonogram(modelConf.name, messageModel || currentChat.model)}</span>
+                                    </div>
+                                    <span class="text-xs font-semibold ${providerColor.text}">${escapeHtmlStr(modelConf.name)}</span>
+                                    ${showTs ? `<span class="text-[11px] text-muted msg-timestamp">${formatRelativeTime(message.ts)}</span>` : ''}
+                                    ${statsText ? `<span class="response-stats-chip">${escapeHtmlStr(statsText)}</span>` : ''}
+                                    <div class="ml-auto flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                                        ${aiActionsHtml}
+                                    </div>
+                                </div>
+                                <div class="w-full">
+                                    <div class="prose dark:prose-invert max-w-none text-body text-[15px] leading-7">
+                                        ${renderedBody}
+                                    </div>
+                                </div>
+                                ${showEndActions ? END_ACTIONS_HTML : ''}
+                            </div>
+                        `;
+    } else {
         // --- USER MESSAGE: right-aligned soft-coral bubble (Gemini pattern) ---
         messageEl.innerHTML = `
                             <div class="message-container user-msg w-full flex justify-end mb-9 group">
@@ -1853,30 +1894,6 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                                        <div class="prose dark:prose-invert max-w-none whitespace-pre-wrap">${messageContent}</div>
                                     </div>
                                 </div>
-                            </div>
-                        `;
-    } else {
-        // --- AI MESSAGE: full-width clean text + quiet model label (Claude/ChatGPT
-        // pattern) — no bubble box, model identity is a small avatar + muted
-        // label, content is the star. ---
-        messageEl.innerHTML = `
-                            <div class="message-container w-full flex flex-col mb-8 group">
-                                <div class="flex items-center gap-2.5 mb-1.5 select-none">
-                                    <div class="w-5 h-5 rounded-md ${providerColor.dot} flex items-center justify-center flex-shrink-0">
-                                         <span class="text-white text-[9.5px] font-semibold leading-none">${getModelMonogram(modelConf.name, messageModel || currentChat.model)}</span>
-                                    </div>
-                                    <span class="text-xs font-semibold ${providerColor.text}">${escapeHtmlStr(modelConf.name)}</span>
-                                    ${showTs ? `<span class="text-[11px] text-muted msg-timestamp">${formatRelativeTime(message.ts)}</span>` : ''}
-                                    <div class="ml-auto flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                                        ${aiActionsHtml}
-                                    </div>
-                                </div>
-                                <div class="w-full">
-                                    <div class="prose dark:prose-invert max-w-none text-body text-[15px] leading-7">
-                                        ${messageContent}
-                                    </div>
-                                </div>
-                                ${showEndActions ? END_ACTIONS_HTML : ''}
                             </div>
                         `;
     }
@@ -2028,10 +2045,19 @@ export const sendMessage = async () => {
     const isCustomOR = !isCustomEndpoint && !MODEL_CONFIG[currentChat.model] && isCustomOpenRouterModel(currentChat.model);
     const byokState = readByokState();
     const byokProvider = getProviderForModel(currentChat.model, isCustomOR);
+    const resolvedCustom = isCustomEndpoint ? resolveCustomProviderForModel(currentChat.model) : null;
     const byokKey = isCustomEndpoint
-        ? (byokState.customProvider.apiKey || '')
+        ? (resolvedCustom?.provider?.apiKey || '')
         : (byokState.keys[byokProvider] || '');
-    const byokBaseUrl = isCustomEndpoint ? (byokState.customProvider.baseUrl || '') : '';
+    const byokBaseUrl = isCustomEndpoint ? (resolvedCustom?.provider?.baseUrl || '') : '';
+    const byokStripPrefix = !!(resolvedCustom && resolvedCustom.stripPrefix);
+    const compareModelId = (state.compareEnabled && state.compareModel && state.compareModel !== currentChat.model && byokKey && hasByokKeyForModel(state.compareModel))
+        ? state.compareModel
+        : '';
+    let comparePromise = null;
+    let compareResult = null;
+    const requestStartedAt = Date.now();
+    let usageTokens = null;
     if (isCustomEndpoint && (!byokKey || !byokBaseUrl)) {
         showToast('Configure your custom provider endpoint & API key in Account → API keys (BYOK).', 'error');
         return;
@@ -2302,18 +2328,125 @@ export const sendMessage = async () => {
         if (isCustomEndpoint) {
             reqHeaders['X-BYOK-Provider'] = 'custom';
             reqHeaders['X-BYOK-Base-Url'] = byokBaseUrl;
+            if (byokStripPrefix) reqHeaders['X-BYOK-Strip-Prefix'] = '1';
         } else if (isCustomOR) {
             reqHeaders['X-BYOK-Provider'] = 'openrouter';
+        }
+
+        const reqBody = {
+            model: currentChat.model,
+            messages: cleanedMessages,
+            options: { webSearch: effectiveWebSearch, thinking: effectiveThinking },
+        };
+        if (byokKey && currentChat.params && typeof currentChat.params === 'object' && Object.keys(currentChat.params).length) {
+            reqBody.params = currentChat.params;
+        }
+
+        // Launch optional parallel BYOK-only compare stream right beside the primary reply.
+        if (compareModelId) {
+            const primarySpan = getLiveBotSpan();
+            const proseEl = primarySpan?.closest('.prose');
+            let cmpColBody = null;
+            if (proseEl && !proseEl.querySelector('.compare-grid')) {
+                const grid = document.createElement('div');
+                grid.className = 'compare-grid';
+                const col1 = document.createElement('div');
+                col1.className = 'compare-col';
+                const col2 = document.createElement('div');
+                col2.className = 'compare-col';
+                const cmpLabel = MODEL_CONFIG[compareModelId]?.name
+                    || formatCustomModelName(isCustomEndpointModel(compareModelId) ? stripCustomEndpointPrefix(compareModelId) : compareModelId);
+                const hdr = document.createElement('div');
+                hdr.className = 'text-[11px] font-semibold text-muted mb-1.5';
+                hdr.textContent = cmpLabel;
+                cmpColBody = document.createElement('div');
+                cmpColBody.className = 'compare-reply-body';
+                cmpColBody.innerHTML = TYPING_INDICATOR_HTML;
+                col2.append(hdr, cmpColBody);
+                col1.appendChild(primarySpan);
+                grid.append(col1, col2);
+                proseEl.appendChild(grid);
+            }
+            const cmpCustomEp = isCustomEndpointModel(compareModelId);
+            const cmpCustomOR = !cmpCustomEp && !MODEL_CONFIG[compareModelId] && isCustomOpenRouterModel(compareModelId);
+            const cmpResolved = cmpCustomEp ? resolveCustomProviderForModel(compareModelId) : null;
+            const cmpProv = getProviderForModel(compareModelId, cmpCustomOR);
+            const cmpKey = cmpCustomEp ? (cmpResolved?.provider?.apiKey || '') : (byokState.keys[cmpProv] || '');
+            const cmpHeaders = {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${idToken}`,
+                'X-Provider-Key': cmpKey,
+            };
+            if (byokState.byokOnly) cmpHeaders['X-BYOK-Only'] = 'true';
+            if (cmpCustomEp && cmpResolved?.provider?.baseUrl) {
+                cmpHeaders['X-BYOK-Provider'] = 'custom';
+                cmpHeaders['X-BYOK-Base-Url'] = cmpResolved.provider.baseUrl;
+                if (cmpResolved.stripPrefix) cmpHeaders['X-BYOK-Strip-Prefix'] = '1';
+            } else if (cmpCustomOR) {
+                cmpHeaders['X-BYOK-Provider'] = 'openrouter';
+            }
+            const cmpStart = Date.now();
+            comparePromise = (async () => {
+                let cmpText = '';
+                try {
+                    const cmpResp = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: cmpHeaders,
+                        body: JSON.stringify({
+                            model: compareModelId,
+                            messages: cleanedMessages,
+                            options: { webSearch: false, thinking: false },
+                            ...(currentChat.params && Object.keys(currentChat.params).length ? { params: currentChat.params } : {}),
+                        }),
+                        signal: currentAbortController.signal,
+                    });
+                    if (!cmpResp.ok || !cmpResp.body) {
+                        compareResult = { model: compareModelId, content: `Compare failed (HTTP ${cmpResp.status}).`, isError: true };
+                        if (cmpColBody) cmpColBody.innerHTML = `<div class="text-sm text-danger">⚠️ ${escapeHtmlStr(compareResult.content)}</div>`;
+                        return;
+                    }
+                    const cmpReader = cmpResp.body.getReader();
+                    const cmpDecoder = new TextDecoder();
+                    let cmpBuf = '';
+                    while (true) {
+                        const { done, value } = await cmpReader.read();
+                        if (done) break;
+                        cmpBuf += cmpDecoder.decode(value, { stream: true });
+                        while (cmpBuf.includes('\n\n')) {
+                            const idx = cmpBuf.indexOf('\n\n');
+                            const cChunk = cmpBuf.slice(0, idx).trim();
+                            cmpBuf = cmpBuf.slice(idx + 2);
+                            if (cChunk.startsWith('data: ')) {
+                                const j = cChunk.slice(6).trim();
+                                if (j === '[DONE]') continue;
+                                try {
+                                    const p = JSON.parse(j);
+                                    const d = p.choices?.[0]?.delta?.content || p.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                                    if (typeof d === 'string' && d) {
+                                        cmpText += d;
+                                        if (cmpColBody) cmpColBody.innerHTML = renderMarkdownDual(cmpText);
+                                    }
+                                } catch { }
+                            }
+                        }
+                    }
+                    compareResult = {
+                        model: compareModelId,
+                        content: cmpText,
+                        durationSec: Math.max(0.1, Math.round((Date.now() - cmpStart) / 100) / 10),
+                    };
+                    recordModelHealth(compareModelId, { latencyMs: Date.now() - cmpStart, status: 'ok' });
+                } catch {
+                    compareResult = { model: compareModelId, content: cmpText || 'Compare stream interrupted.', isError: !cmpText };
+                    if (cmpColBody && !cmpText) cmpColBody.innerHTML = `<div class="text-sm text-danger">⚠️ Compare stream interrupted.</div>`;
+                }
+            })();
         }
 
         const response = await fetch('/api/chat', {
             method: 'POST',
             headers: reqHeaders,
-            body: JSON.stringify({
-                model: currentChat.model,
-                messages: cleanedMessages,
-                options: { webSearch: effectiveWebSearch, thinking: effectiveThinking },
-            }),
+            body: JSON.stringify(reqBody),
             signal: currentAbortController.signal
         });
 
@@ -2357,6 +2490,9 @@ export const sendMessage = async () => {
                     try {
                         const errorPayload = dataLine ? JSON.parse(dataLine.substring(6)) : {};
                         errMsg = errorPayload.message || errMsg;
+                        if (errorPayload.code === 'rate_limited' || errorPayload.code === 'model_unavailable') {
+                            recordModelHealth(currentChat.model, { status: errorPayload.code });
+                        }
                         console.error('[ABot] stream error:', errorPayload.code || 'unknown', '-', errMsg);
                     } catch { }
                     streamFailed = true;
@@ -2391,6 +2527,11 @@ export const sendMessage = async () => {
                     if (jsonStr === '[DONE]') continue;
                     try {
                         const parsed = JSON.parse(jsonStr);
+                        if (parsed.abot_usage && Number.isFinite(parsed.abot_usage.totalTokens)) {
+                            usageTokens = parsed.abot_usage.totalTokens;
+                        } else if (parsed.usage && Number.isFinite(parsed.usage.total_tokens)) {
+                            usageTokens = parsed.usage.total_tokens;
+                        }
 
                         const syncThinkingDom = (live) => {
                             if (!fullThinking) return;
@@ -2598,7 +2739,22 @@ export const sendMessage = async () => {
         }
         isSearchingLive = false;
 
-        const assistantMsg = { role: 'assistant', content: fullReply, model: currentChat.model, ts: Date.now() };
+        const elapsedMs = Math.max(1, Date.now() - requestStartedAt);
+        const durationSec = Math.max(0.1, Math.round(elapsedMs / 100) / 10);
+        recordModelHealth(currentChat.model, { latencyMs: elapsedMs, status: 'ok' });
+        if (comparePromise) {
+            await comparePromise.catch(() => {});
+        }
+        const assistantMsg = {
+            role: 'assistant',
+            content: fullReply,
+            model: currentChat.model,
+            ts: Date.now(),
+            durationSec,
+            chars: fullReply.length,
+        };
+        if (Number.isFinite(usageTokens) && usageTokens > 0) assistantMsg.tokens = usageTokens;
+        if (compareResult) assistantMsg.compare = compareResult;
         if (fullThinking) assistantMsg.thinking = fullThinking;
         if (Number.isFinite(thinkingDurationSec)) assistantMsg.thinkingDurationSec = thinkingDurationSec;
         if (didWebSearch) assistantMsg.searched = true;
@@ -2608,6 +2764,18 @@ export const sendMessage = async () => {
         currentChat.messages.push(assistantMsg);
 
         const finalSpan = getLiveBotSpan();
+        if (finalSpan && readResponseStatsPref()) {
+            const hdrRow = finalSpan.closest('.message-container')?.querySelector('.msg-timestamp')?.parentElement;
+            if (hdrRow && !hdrRow.querySelector('.response-stats-chip')) {
+                const chip = document.createElement('span');
+                chip.className = 'response-stats-chip';
+                chip.textContent = formatResponseStats({ durationSec, chars: fullReply.length, tokens: usageTokens });
+                const actionsBox = hdrRow.querySelector('.ml-auto');
+                if (actionsBox) hdrRow.insertBefore(chip, actionsBox);
+                else hdrRow.appendChild(chip);
+            }
+        }
+
         if (finalSpan) {
             if (!finalSpan.querySelector('.content-span') && (fullThinking || fullReply || didWebSearch || collectedSources.length)) {
                 finalSpan.innerHTML = '<span class="thinking-slot"></span><span class="sources-slot"></span><span class="content-span"></span><span class="sources-footer-slot"></span>';

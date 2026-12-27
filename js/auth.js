@@ -141,7 +141,7 @@ const resetShellOverlays = () => {
     dom.sidebarToggle?.setAttribute('aria-expanded', 'false');
     if (dom.profileMenu) dom.profileMenu.classList.add('hidden');
     dom.profileMenuBtn?.setAttribute('aria-expanded', 'false');
-    for (const modal of [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.vaultModal, dom.folderModal, dom.settingsModal, dom.byokModal, dom.shortcutsModal, dom.diagModal]) {
+    for (const modal of [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.vaultModal, dom.folderModal, dom.settingsModal, dom.byokModal, dom.modelParamsModal, dom.shortcutsModal, dom.diagModal]) {
         modal?.classList.add('hidden');
     }
 };

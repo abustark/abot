@@ -1387,7 +1387,7 @@ function stubChain(label) {
                 click($('modelSelectorBtn'));
                 await sleep(40);
                 const customBtn = $('modelSelectorPanel').querySelector('button[data-model-key="anthropic/claude-sonnet-4"]');
-                const dsBtn = $('modelSelectorPanel').querySelector('button[data-model-key="custom/deepseek-chat"]');
+                const dsBtn = $('modelSelectorPanel').querySelector('button[data-model-key="custom/deepseek:deepseek-chat"]');
                 check('custom OpenRouter model appears when OpenRouter BYOK key is saved',
                     !!customBtn && $('modelSelectorPanel').textContent.includes('Custom · OpenRouter'));
                 check('5th custom endpoint model appears in model selector',

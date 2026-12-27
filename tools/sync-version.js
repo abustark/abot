@@ -51,7 +51,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
     process.exit(1);
 }
 
-const [major, minor, patch] = version.split('.').map(Number);
+const [, , patch] = version.split('.').map(Number);
 
 // Roll-over rule: the third number never exceeds .10, and the SECOND
 // number never exceeds .9 — so 2.9.10 closes the 2.x line at 3.0.0.

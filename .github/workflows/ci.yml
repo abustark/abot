@@ -10,13 +10,13 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Node 22, not 20: jsdom now depends on undici, whose CacheStorage uses
       # webidl.util.markAsUncloneable — added in Node 22. On Node 20 every jsdom
       # suite crashes at import ("markAsUncloneable is not a function") even
       # though it passes locally, where Node 22 is installed.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 

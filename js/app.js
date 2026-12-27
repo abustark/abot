@@ -7,8 +7,8 @@
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
-import { BYOK_PROVIDERS, CUSTOM_MODEL_PREFIX, CUSTOM_PROVIDER_PRESETS, addCustomEndpointModel, addCustomOpenRouterModel, clearAllByokKeys, clearByokKey, clearCustomProviderKey, formatCustomModelName, getActiveByokCount, getProviderForModel, isCustomEndpointModel, maskApiKey, readByokState, removeCustomEndpointModel, removeCustomOpenRouterModel, setByokKey, setByokPref, setCustomProviderConfig, stripCustomEndpointPrefix } from './byok.js';
-import { closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, syncByokBadge, updateComposerMeta } from './ui.js';
+import { BYOK_PROVIDERS, CUSTOM_PROVIDER_PRESETS, addCustomOpenRouterModel, addCustomProviderModel, buildCustomEndpointModelId, clearAllByokKeys, clearByokKey, clearCustomProviderKeyById, formatCustomModelName, getActiveByokCount, getProviderForModel, hasByokKeyForModel, isCustomEndpointModel, maskApiKey, readByokState, removeCustomOpenRouterModel, removeCustomProvider, removeCustomProviderModel, setByokKey, setByokPref, stripCustomEndpointPrefix, upsertCustomProvider } from './byok.js';
+import { closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeModelParamsModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openModelParamsModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, syncByokBadge, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
@@ -31,7 +31,7 @@ import { renderActiveChat } from './chat.js';
 import { renderChatList } from './chat.js';
 import { saveSystemPrompt } from './ui.js';
 import { sendMessage } from './chat.js';
-import { showToast, stopSpeaking, installDraftLeaveGuard, setUnsentDraft } from './utils.js';
+import { getModelHealth, installDraftLeaveGuard, readResponseStatsPref, setResponseStatsPref, setUnsentDraft, showToast, stopSpeaking } from './utils.js';
 import { signOutUser } from './auth.js';
 import { state } from './state.js';
 import { switchChat } from './chat.js';
@@ -452,12 +452,12 @@ function initApp() {
             });
         }
 
-        // 5th BYOK provider: any OpenAI-compatible HTTPS endpoint (DeepSeek, Qwen, Kimi, OpenCode, Cline, etc.)
-        const cp = byokState.customProvider;
-        if (cp && cp.baseUrl && cp.apiKey && cp.models.length > 0) {
+        // 5th BYOK tier: multiple saved OpenAI-compatible HTTPS endpoints (DeepSeek, Qwen, Kimi, OpenCode, Cline, etc.)
+        (byokState.customProviders || []).forEach((cp) => {
+            if (!cp || !cp.baseUrl || !cp.apiKey || !cp.models.length) return;
             const cpLabel = cp.name || 'Custom API';
             cp.models.forEach((rawId) => {
-                const key = `${CUSTOM_MODEL_PREFIX}${rawId}`;
+                const key = buildCustomEndpointModelId(cp.id, rawId);
                 const displayName = formatCustomModelName(rawId);
                 if (query) {
                     const hay = `${displayName} ${cpLabel} custom ${rawId}`.toLowerCase();
@@ -466,11 +466,11 @@ function initApp() {
                 if (favs.has(key)) favKeys.push(key);
                 if (!groups.has(cpLabel)) {
                     groups.set(cpLabel, []);
-                    groupProviders.set(cpLabel, 'custom');
+                    groupProviders.set(cpLabel, `custom:${cp.id}`);
                 }
                 groups.get(cpLabel).push(key);
             });
-        }
+        });
 
         const appendGroup = (label, keys) => {
             const groupEl = document.createElement('div');
@@ -482,8 +482,8 @@ function initApp() {
             const headingLabel = document.createElement('span');
             headingLabel.textContent = label;
             heading.appendChild(headingLabel);
-            const hasGroupKey = groupProviderId === 'custom'
-                ? !!(byokState.customProvider.baseUrl && byokState.customProvider.apiKey)
+            const hasGroupKey = groupProviderId && groupProviderId.startsWith('custom:')
+                ? true
                 : !!(groupProviderId && byokState.keys[groupProviderId]);
             if (hasGroupKey) {
                 const keyBadge = document.createElement('span');
@@ -525,6 +525,25 @@ function initApp() {
 
                 const right = document.createElement('span');
                 right.className = 'flex items-center gap-1 flex-shrink-0';
+                const health = getModelHealth(key);
+                if (health) {
+                    const hPill = document.createElement('span');
+                    if (health.status === 'rate_limited') {
+                        hPill.className = 'model-health-pill model-health-warn';
+                        hPill.textContent = '429';
+                        hPill.title = 'Recently rate-limited';
+                    } else if (health.status === 'model_unavailable') {
+                        hPill.className = 'model-health-pill model-health-bad';
+                        hPill.textContent = '404';
+                        hPill.title = 'Recently unavailable';
+                    } else if (health.latencyMs) {
+                        const sec = health.latencyMs / 1000;
+                        hPill.className = 'model-health-pill';
+                        hPill.textContent = `${sec < 10 ? sec.toFixed(1) : Math.round(sec)}s`;
+                        hPill.title = `Last reply: ${hPill.textContent}`;
+                    }
+                    if (hPill.textContent) right.appendChild(hPill);
+                }
                 if (caps.alwaysThinks || caps.thinking) {
                     const iconWrap = document.createElement('span');
                     iconWrap.className = `inline-flex items-center flex-shrink-0 ${caps.alwaysThinks ? 'text-coral/85' : 'text-muted/70'}`;
@@ -1426,6 +1445,10 @@ function initApp() {
                 closeDiagModal();
                 return;
             }
+            if (dom.modelParamsModal && !dom.modelParamsModal.classList.contains('hidden')) {
+                closeModelParamsModal();
+                return;
+            }
             if (dom.byokModal && !dom.byokModal.classList.contains('hidden')) {
                 closeByokModal();
                 return;
@@ -1530,6 +1553,49 @@ function initApp() {
     dom.settingsCloseBtn?.addEventListener('click', closeSettingsModal);
 
     // --- Bring Your Own Key (BYOK) modal & read-only key probe ---
+    const getByokCapableModels = () => {
+        const st = readByokState();
+        const items = [];
+        Object.keys(MODEL_CONFIG).forEach((key) => {
+            if (hasByokKeyForModel(key)) items.push({ key, name: MODEL_CONFIG[key].name });
+        });
+        if (st.keys.openrouter) {
+            st.customOpenRouterModels.forEach((key) => {
+                if (!MODEL_CONFIG[key]) items.push({ key, name: formatCustomModelName(key) });
+            });
+        }
+        (st.customProviders || []).forEach((cp) => {
+            if (!cp.baseUrl || !cp.apiKey) return;
+            (cp.models || []).forEach((rawId) => {
+                items.push({ key: buildCustomEndpointModelId(cp.id, rawId), name: `${cp.name || 'Custom'} · ${formatCustomModelName(rawId)}` });
+            });
+        });
+        return items;
+    };
+
+    const syncCompareSelect = () => {
+        if (!dom.compareModelSelect) return;
+        const models = getByokCapableModels();
+        const activeModel = state.chats[state.activeChatId]?.model || '';
+        const candidates = models.filter((m) => m.key !== activeModel);
+        dom.compareModelSelect.innerHTML = '';
+        candidates.forEach((m) => {
+            const opt = document.createElement('option');
+            opt.value = m.key;
+            opt.textContent = m.name;
+            dom.compareModelSelect.appendChild(opt);
+        });
+        if (candidates.length && (!state.compareModel || !candidates.some((m) => m.key === state.compareModel))) {
+            state.compareModel = candidates[0].key;
+        }
+        if (state.compareModel) dom.compareModelSelect.value = state.compareModel;
+        if (state.compareEnabled && (!hasByokKeyForModel(activeModel) || !candidates.length)) {
+            state.compareEnabled = false;
+        }
+        dom.compareBar?.classList.toggle('hidden', !state.compareEnabled);
+        updateComposerMeta();
+    };
+
     const byokTestStatus = new Map();
     const setByokRowStatus = (providerId, text, tone = 'muted') => {
         if (text) byokTestStatus.set(providerId, { text, tone });
@@ -1720,200 +1786,349 @@ function initApp() {
             });
         }
 
-        // 5th option: any OpenAI-compatible HTTPS provider (DeepSeek, Qwen, Kimi, OpenCode, Cline, etc.)
+        // Multiple saved custom OpenAI-compatible HTTPS endpoints (DeepSeek, Qwen, Kimi, OpenCode, Cline, etc.)
+        const renderFetchedList = (containerEl, models, onPick) => {
+            if (!containerEl) return;
+            containerEl.innerHTML = '';
+            containerEl.classList.remove('hidden');
+            const filterIn = document.createElement('input');
+            filterIn.type = 'search';
+            filterIn.placeholder = `Filter ${models.length} models…`;
+            filterIn.className = 'w-full px-2.5 py-1 text-xs text-ink rounded-lg bg-canvas dark:bg-canvas/50 border border-hairline focus:outline-none focus:ring-1 focus:ring-coral/40';
+            const listEl = document.createElement('div');
+            listEl.className = 'byok-fetch-list space-y-0.5';
+            const draw = () => {
+                listEl.innerHTML = '';
+                const q = filterIn.value.trim().toLowerCase();
+                const hits = models.filter((m) => !q || `${m.id} ${m.name || ''}`.toLowerCase().includes(q)).slice(0, 60);
+                if (!hits.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'px-2 py-2 text-[11px] text-muted text-center';
+                    empty.textContent = 'No matching models.';
+                    listEl.appendChild(empty);
+                    return;
+                }
+                hits.forEach((m) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'w-full text-left px-2 py-1 rounded-md text-[11px] font-mono text-ink hover:bg-coral-soft/60 truncate';
+                    btn.textContent = m.id;
+                    btn.title = m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id;
+                    btn.addEventListener('click', () => onPick(m.id));
+                    listEl.appendChild(btn);
+                });
+            };
+            filterIn.addEventListener('input', draw);
+            containerEl.append(filterIn, listEl);
+            draw();
+        };
+
+        const fetchModelsForByok = async (providerId, keyToUse, baseUrl, targetEl, btnEl, onPick) => {
+            if (!keyToUse) {
+                showToast('Paste or save an API key first.', 'error');
+                return;
+            }
+            const currentUser = state.auth?.currentUser;
+            if (!currentUser || typeof currentUser.getIdToken !== 'function') {
+                showToast('Sign in first to fetch models.', 'error');
+                return;
+            }
+            const prevLabel = btnEl ? btnEl.textContent : '';
+            if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Fetching…'; }
+            try {
+                const idToken = await currentUser.getIdToken(true);
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${idToken}`,
+                    'X-Provider-Key': keyToUse,
+                };
+                if (providerId === 'custom') headers['X-BYOK-Base-Url'] = baseUrl;
+                const resp = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ action: 'listModels', provider: providerId }),
+                });
+                const data = await resp.json().catch(() => null);
+                if (!resp.ok || !data || !data.ok || !Array.isArray(data.models)) {
+                    showToast((data && data.error) || `Could not fetch models (HTTP ${resp.status}).`, 'error');
+                    return;
+                }
+                renderFetchedList(targetEl, data.models, onPick);
+            } catch {
+                showToast('Network error while fetching models.', 'error');
+            } finally {
+                if (btnEl) { btnEl.disabled = false; btnEl.textContent = prevLabel || 'Fetch'; }
+            }
+        };
+
+        if (dom.byokFetchOrModelsBtn && !dom.byokFetchOrModelsBtn.dataset.wired) {
+            dom.byokFetchOrModelsBtn.dataset.wired = '1';
+            dom.byokFetchOrModelsBtn.addEventListener('click', () => {
+                const orKey = readByokState().keys.openrouter || '';
+                fetchModelsForByok('openrouter', orKey, '', dom.byokOrFetchedWrap, dom.byokFetchOrModelsBtn, (pickedId) => {
+                    const res = addCustomOpenRouterModel(pickedId, MODEL_CONFIG);
+                    if (!res.ok) { showToast(res.error, 'error'); return; }
+                    renderByokModal();
+                    syncCompareSelect();
+                    showToast(`Added ${res.id}`);
+                    if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                        renderModelSelectorOptions({ preserveSearch: true });
+                    }
+                });
+            });
+        }
+
         if (dom.byokCustomProviderBox) {
             dom.byokCustomProviderBox.innerHTML = '';
-            const cp = st.customProvider;
-            const hasCpKey = !!(cp.baseUrl && cp.apiKey);
-            const card = document.createElement('div');
-            card.className = 'byok-provider-card space-y-2.5';
-            card.dataset.byokProvider = 'custom';
+            const list = st.customProviders || [];
 
-            const topRow = document.createElement('div');
-            topRow.className = 'flex items-center justify-between gap-2';
-            const left = document.createElement('div');
-            left.className = 'flex items-center gap-2 min-w-0';
-            const dot = document.createElement('span');
-            dot.className = 'w-2 h-2 rounded-full flex-shrink-0 bg-coral';
-            const title = document.createElement('span');
-            title.className = 'text-sm font-medium text-ink truncate';
-            title.textContent = cp.name ? `Custom · ${cp.name}` : 'Other OpenAI-Compatible API';
-            left.append(dot, title);
+            const makeCustomCard = (cp, isNewForm = false) => {
+                const card = document.createElement('div');
+                card.className = 'byok-provider-card space-y-2';
+                card.dataset.byokProvider = isNewForm ? 'custom-new' : `custom:${cp.id}`;
 
-            const badge = document.createElement('span');
-            if (hasCpKey) {
-                badge.className = 'byok-badge font-mono';
-                badge.textContent = maskApiKey(cp.apiKey);
-            } else {
-                badge.className = 'text-[11px] text-muted flex-shrink-0';
-                badge.textContent = 'DeepSeek · Qwen · Kimi · Any';
-            }
-            topRow.append(left, badge);
+                const hasCpKey = !!(!isNewForm && cp.baseUrl && cp.apiKey);
+                const topRow = document.createElement('div');
+                topRow.className = 'flex items-center justify-between gap-2';
+                const left = document.createElement('div');
+                left.className = 'flex items-center gap-2 min-w-0';
+                const dot = document.createElement('span');
+                dot.className = 'w-2 h-2 rounded-full flex-shrink-0 bg-coral';
+                const title = document.createElement('span');
+                title.className = 'text-sm font-medium text-ink truncate';
+                title.textContent = isNewForm ? 'Add Custom OpenAI-Compatible Provider' : (cp.name || 'Custom API');
+                left.append(dot, title);
 
-            const presetRow = document.createElement('div');
-            presetRow.className = 'flex flex-wrap gap-1.5';
-
-            const fieldsRow = document.createElement('div');
-            fieldsRow.className = 'grid grid-cols-1 sm:grid-cols-3 gap-1.5';
-            const nameInput = document.createElement('input');
-            nameInput.type = 'text';
-            nameInput.value = cp.name || '';
-            nameInput.placeholder = 'Provider name';
-            nameInput.setAttribute('aria-label', 'Custom provider name');
-            nameInput.dataset.byokCustomName = '1';
-            nameInput.className = 'px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
-
-            const urlInput = document.createElement('input');
-            urlInput.type = 'url';
-            urlInput.value = cp.baseUrl || '';
-            urlInput.placeholder = 'https://api.deepseek.com/v1';
-            urlInput.setAttribute('aria-label', 'Custom provider HTTPS base URL');
-            urlInput.dataset.byokCustomUrl = '1';
-            urlInput.className = 'sm:col-span-2 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
-            fieldsRow.append(nameInput, urlInput);
-
-            const keyRow = document.createElement('div');
-            keyRow.className = 'flex items-center gap-1.5';
-            const keyInput = document.createElement('input');
-            keyInput.type = 'password';
-            keyInput.autocomplete = 'off';
-            keyInput.spellcheck = false;
-            keyInput.placeholder = hasCpKey ? 'Replace saved API key…' : 'Paste API key…';
-            keyInput.dataset.byokInput = 'custom';
-            keyInput.setAttribute('aria-label', 'Custom provider API key');
-            keyInput.className = 'flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
-
-            const saveBtn = document.createElement('button');
-            saveBtn.type = 'button';
-            saveBtn.dataset.byokSave = 'custom';
-            saveBtn.textContent = 'Save';
-            saveBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-lg flex-shrink-0';
-
-            const testBtn = document.createElement('button');
-            testBtn.type = 'button';
-            testBtn.dataset.byokTest = 'custom';
-            testBtn.textContent = 'Test';
-            testBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
-
-            const statusEl = document.createElement('div');
-            statusEl.dataset.byokStatus = 'custom';
-            statusEl.setAttribute('aria-live', 'polite');
-            const prevStatus = byokTestStatus.get('custom');
-            statusEl.textContent = prevStatus ? prevStatus.text : '';
-            statusEl.className = `text-[11px] min-h-[1rem] ${
-                prevStatus?.tone === 'ok' ? 'text-ok' : prevStatus?.tone === 'error' ? 'text-danger' : 'text-muted'
-            }`;
-
-            const modelInput = document.createElement('input');
-            modelInput.type = 'text';
-            modelInput.autocomplete = 'off';
-            modelInput.spellcheck = false;
-            modelInput.placeholder = 'Model ID (e.g. deepseek-chat)';
-            modelInput.setAttribute('aria-label', 'Custom provider model ID');
-            modelInput.dataset.byokCustomEpModel = '1';
-            modelInput.className = 'flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
-
-            CUSTOM_PROVIDER_PRESETS.forEach((preset) => {
-                const chip = document.createElement('button');
-                chip.type = 'button';
-                chip.className = 'px-2 py-0.5 text-[11px] font-medium text-body bg-canvas dark:bg-card border border-hairline hover:border-coral/45 rounded-full';
-                chip.textContent = preset.label;
-                chip.addEventListener('click', () => {
-                    nameInput.value = preset.label;
-                    urlInput.value = preset.baseUrl;
-                    if (preset.sampleModel && !modelInput.value) modelInput.value = preset.sampleModel;
-                    keyInput.focus();
-                });
-                presetRow.appendChild(chip);
-            });
-
-            saveBtn.addEventListener('click', () => {
-                const res = setCustomProviderConfig({
-                    name: nameInput.value,
-                    baseUrl: urlInput.value,
-                    apiKey: keyInput.value,
-                });
-                if (!res.ok) {
-                    setByokRowStatus('custom', res.error, 'error');
-                    return;
+                const badgeWrap = document.createElement('div');
+                badgeWrap.className = 'flex items-center gap-1.5 flex-shrink-0';
+                const badge = document.createElement('span');
+                if (hasCpKey) {
+                    badge.className = 'byok-badge font-mono';
+                    badge.textContent = maskApiKey(cp.apiKey);
+                } else {
+                    badge.className = 'text-[11px] text-muted';
+                    badge.textContent = isNewForm ? 'DeepSeek · Qwen · Kimi · Any' : 'No key';
                 }
-                byokTestStatus.set('custom', { text: `Saved (${res.masked}).`, tone: 'ok' });
-                renderByokModal();
-                syncByokBadge();
-                if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
-                    renderModelSelectorOptions({ preserveSearch: true });
+                badgeWrap.appendChild(badge);
+                if (!isNewForm) {
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'text-[11px] text-muted hover:text-danger px-1';
+                    delBtn.setAttribute('aria-label', `Remove provider ${cp.name || cp.id}`);
+                    delBtn.textContent = 'Remove';
+                    delBtn.addEventListener('click', () => {
+                        removeCustomProvider(cp.id);
+                        byokTestStatus.delete(`custom:${cp.id}`);
+                        renderByokModal();
+                        syncCompareSelect();
+                        if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                            renderModelSelectorOptions({ preserveSearch: true });
+                        }
+                    });
+                    badgeWrap.appendChild(delBtn);
                 }
-            });
-            testBtn.addEventListener('click', () => testByokProviderKey('custom', keyInput, testBtn, urlInput.value.trim()));
-            keyRow.append(keyInput, saveBtn, testBtn);
-            if (hasCpKey) {
-                const clearBtn = document.createElement('button');
-                clearBtn.type = 'button';
-                clearBtn.dataset.byokClear = 'custom';
-                clearBtn.textContent = 'Clear';
-                clearBtn.setAttribute('aria-label', 'Clear custom provider API key');
-                clearBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-danger border border-danger/35 hover:bg-danger/10 rounded-lg flex-shrink-0';
-                clearBtn.addEventListener('click', () => {
-                    clearCustomProviderKey();
-                    byokTestStatus.delete('custom');
+                topRow.append(left, badgeWrap);
+
+                const presetRow = document.createElement('div');
+                presetRow.className = 'flex flex-wrap gap-1.5';
+
+                const fieldsRow = document.createElement('div');
+                fieldsRow.className = 'grid grid-cols-1 sm:grid-cols-3 gap-1.5';
+                const nameInput = document.createElement('input');
+                nameInput.type = 'text';
+                nameInput.value = isNewForm ? '' : (cp.name || '');
+                nameInput.placeholder = 'Provider name';
+                nameInput.setAttribute('aria-label', 'Custom provider name');
+                nameInput.dataset.byokCustomName = isNewForm ? '1' : cp.id;
+                nameInput.className = 'px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+
+                const urlInput = document.createElement('input');
+                urlInput.type = 'url';
+                urlInput.value = isNewForm ? '' : (cp.baseUrl || '');
+                urlInput.placeholder = 'https://api.deepseek.com/v1';
+                urlInput.setAttribute('aria-label', 'Custom provider HTTPS base URL');
+                urlInput.dataset.byokCustomUrl = isNewForm ? '1' : cp.id;
+                urlInput.className = 'sm:col-span-2 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+                fieldsRow.append(nameInput, urlInput);
+
+                const keyRow = document.createElement('div');
+                keyRow.className = 'flex items-center gap-1.5';
+                const keyInput = document.createElement('input');
+                keyInput.type = 'password';
+                keyInput.autocomplete = 'off';
+                keyInput.spellcheck = false;
+                keyInput.placeholder = hasCpKey ? 'Replace saved API key…' : 'Paste API key…';
+                keyInput.dataset.byokInput = isNewForm ? 'custom' : `custom:${cp.id}`;
+                keyInput.setAttribute('aria-label', 'Custom provider API key');
+                keyInput.className = 'flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+
+                const saveBtn = document.createElement('button');
+                saveBtn.type = 'button';
+                saveBtn.dataset.byokSave = isNewForm ? 'custom' : `custom:${cp.id}`;
+                saveBtn.textContent = isNewForm ? 'Add provider' : 'Save';
+                saveBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-lg flex-shrink-0';
+
+                const statusKey = isNewForm ? 'custom-new' : `custom:${cp.id}`;
+                const statusEl = document.createElement('div');
+                statusEl.dataset.byokStatus = statusKey;
+                statusEl.setAttribute('aria-live', 'polite');
+                const prevStatus = byokTestStatus.get(statusKey);
+                statusEl.textContent = prevStatus ? prevStatus.text : '';
+                statusEl.className = `text-[11px] min-h-[1rem] ${
+                    prevStatus?.tone === 'ok' ? 'text-ok' : prevStatus?.tone === 'error' ? 'text-danger' : 'text-muted'
+                }`;
+
+                if (isNewForm) {
+                    CUSTOM_PROVIDER_PRESETS.forEach((preset) => {
+                        const chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = 'px-2 py-0.5 text-[11px] font-medium text-body bg-canvas dark:bg-card border border-hairline hover:border-coral/45 rounded-full';
+                        chip.textContent = preset.label;
+                        chip.addEventListener('click', () => {
+                            nameInput.value = preset.label;
+                            urlInput.value = preset.baseUrl;
+                            keyInput.focus();
+                        });
+                        presetRow.appendChild(chip);
+                    });
+                }
+
+                saveBtn.addEventListener('click', () => {
+                    const res = upsertCustomProvider({
+                        id: isNewForm ? '' : cp.id,
+                        name: nameInput.value,
+                        baseUrl: urlInput.value,
+                        apiKey: keyInput.value,
+                    });
+                    if (!res.ok) {
+                        setByokRowStatus(statusKey, res.error, 'error');
+                        return;
+                    }
+                    byokTestStatus.set(`custom:${res.id}`, { text: `Saved (${res.masked}).`, tone: 'ok' });
+                    if (isNewForm) byokTestStatus.delete('custom-new');
                     renderByokModal();
                     syncByokBadge();
+                    syncCompareSelect();
+                    updateComposerMeta();
                     if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
                         renderModelSelectorOptions({ preserveSearch: true });
                     }
                 });
-                keyRow.appendChild(clearBtn);
-            }
 
-            const modelForm = document.createElement('form');
-            modelForm.className = 'flex items-center gap-1.5';
-            const addModelBtn = document.createElement('button');
-            addModelBtn.type = 'submit';
-            addModelBtn.dataset.byokCustomEpAdd = '1';
-            addModelBtn.textContent = 'Add model';
-            addModelBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
-            modelForm.append(modelInput, addModelBtn);
-            modelForm.addEventListener('submit', (ev) => {
-                ev.preventDefault();
-                const res = addCustomEndpointModel(modelInput.value);
-                if (!res.ok) {
-                    showToast(res.error, 'error');
-                    return;
-                }
-                modelInput.value = '';
-                renderByokModal();
-                showToast(`Added ${res.id}`);
-                if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
-                    renderModelSelectorOptions({ preserveSearch: true });
-                }
-            });
+                keyRow.append(keyInput, saveBtn);
+                if (!isNewForm) {
+                    const testBtn = document.createElement('button');
+                    testBtn.type = 'button';
+                    testBtn.dataset.byokTest = `custom:${cp.id}`;
+                    testBtn.textContent = 'Test';
+                    testBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
+                    testBtn.addEventListener('click', () => testByokProviderKey('custom', keyInput, testBtn, urlInput.value.trim()));
+                    keyRow.appendChild(testBtn);
 
-            const chipList = document.createElement('div');
-            chipList.className = 'flex flex-wrap gap-1.5';
-            chipList.dataset.byokCustomEpList = '1';
-            cp.models.forEach((rawId) => {
-                const chip = document.createElement('span');
-                chip.className = 'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 text-[11px] font-mono text-ink bg-surface dark:bg-canvas/50 border border-hairline rounded-full';
-                const txt = document.createElement('span');
-                txt.textContent = rawId;
-                const rm = document.createElement('button');
-                rm.type = 'button';
-                rm.className = 'w-4 h-4 rounded-full inline-flex items-center justify-center text-muted hover:text-danger hover:bg-danger/10';
-                rm.setAttribute('aria-label', `Remove custom model ${rawId}`);
-                rm.textContent = '×';
-                rm.addEventListener('click', () => {
-                    removeCustomEndpointModel(rawId);
-                    renderByokModal();
-                    if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
-                        renderModelSelectorOptions({ preserveSearch: true });
+                    if (hasCpKey) {
+                        const clearBtn = document.createElement('button');
+                        clearBtn.type = 'button';
+                        clearBtn.className = 'px-2 py-1.5 text-xs font-medium text-danger border border-danger/35 hover:bg-danger/10 rounded-lg flex-shrink-0';
+                        clearBtn.textContent = 'Clear';
+                        clearBtn.addEventListener('click', () => {
+                            clearCustomProviderKeyById(cp.id);
+                            byokTestStatus.delete(statusKey);
+                            renderByokModal();
+                            syncByokBadge();
+                            syncCompareSelect();
+                            updateComposerMeta();
+                        });
+                        keyRow.appendChild(clearBtn);
                     }
-                });
-                chip.append(txt, rm);
-                chipList.appendChild(chip);
-            });
+                }
 
-            card.append(topRow, presetRow, fieldsRow, keyRow, modelForm, chipList, statusEl);
-            dom.byokCustomProviderBox.appendChild(card);
+                card.append(topRow);
+                if (isNewForm) card.append(presetRow);
+                card.append(fieldsRow, keyRow);
+
+                if (!isNewForm) {
+                    const fetchedWrap = document.createElement('div');
+                    fetchedWrap.className = 'hidden space-y-1.5 pt-1';
+                    const modelForm = document.createElement('form');
+                    modelForm.className = 'flex items-center gap-1.5';
+                    const modelInput = document.createElement('input');
+                    modelInput.type = 'text';
+                    modelInput.autocomplete = 'off';
+                    modelInput.spellcheck = false;
+                    modelInput.placeholder = 'Model ID (e.g. deepseek-chat)';
+                    modelInput.setAttribute('aria-label', `${cp.name || 'Custom'} model ID`);
+                    modelInput.dataset.byokCustomEpModel = '1';
+                    modelInput.className = 'flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+                    const fetchBtn = document.createElement('button');
+                    fetchBtn.type = 'button';
+                    fetchBtn.textContent = 'Fetch';
+                    fetchBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
+                    fetchBtn.addEventListener('click', () => {
+                        const keyToUse = (keyInput.value || '').trim() || cp.apiKey;
+                        fetchModelsForByok('custom', keyToUse, urlInput.value.trim(), fetchedWrap, fetchBtn, (pickedId) => {
+                            const res = addCustomProviderModel(cp.id, pickedId);
+                            if (!res.ok) { showToast(res.error, 'error'); return; }
+                            renderByokModal();
+                            syncCompareSelect();
+                            showToast(`Added ${res.id}`);
+                            if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                                renderModelSelectorOptions({ preserveSearch: true });
+                            }
+                        });
+                    });
+                    const addModelBtn = document.createElement('button');
+                    addModelBtn.type = 'submit';
+                    addModelBtn.dataset.byokCustomEpAdd = '1';
+                    addModelBtn.textContent = 'Add';
+                    addModelBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
+                    modelForm.append(modelInput, fetchBtn, addModelBtn);
+                    modelForm.addEventListener('submit', (ev) => {
+                        ev.preventDefault();
+                        const res = addCustomProviderModel(cp.id, modelInput.value);
+                        if (!res.ok) { showToast(res.error, 'error'); return; }
+                        modelInput.value = '';
+                        renderByokModal();
+                        syncCompareSelect();
+                        showToast(`Added ${res.id}`);
+                        if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                            renderModelSelectorOptions({ preserveSearch: true });
+                        }
+                    });
+
+                    const chipList = document.createElement('div');
+                    chipList.className = 'flex flex-wrap gap-1.5';
+                    chipList.dataset.byokCustomEpList = '1';
+                    (cp.models || []).forEach((rawId) => {
+                        const chip = document.createElement('span');
+                        chip.className = 'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 text-[11px] font-mono text-ink bg-surface dark:bg-canvas/50 border border-hairline rounded-full';
+                        const txt = document.createElement('span');
+                        txt.textContent = rawId;
+                        const rm = document.createElement('button');
+                        rm.type = 'button';
+                        rm.className = 'w-4 h-4 rounded-full inline-flex items-center justify-center text-muted hover:text-danger hover:bg-danger/10';
+                        rm.setAttribute('aria-label', `Remove custom model ${rawId}`);
+                        rm.textContent = '×';
+                        rm.addEventListener('click', () => {
+                            removeCustomProviderModel(cp.id, rawId);
+                            renderByokModal();
+                            syncCompareSelect();
+                            if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                                renderModelSelectorOptions({ preserveSearch: true });
+                            }
+                        });
+                        chip.append(txt, rm);
+                        chipList.appendChild(chip);
+                    });
+
+                    card.append(modelForm, fetchedWrap, chipList);
+                }
+
+                card.append(statusEl);
+                return card;
+            };
+
+            list.forEach((cp) => dom.byokCustomProviderBox.appendChild(makeCustomCard(cp, false)));
+            dom.byokCustomProviderBox.appendChild(makeCustomCard({}, true));
         }
 
         if (dom.byokCustomModelStatus) {
@@ -2001,6 +2216,75 @@ function initApp() {
         }
     });
     syncByokBadge();
+
+    dom.composerPersonaChip?.addEventListener('click', () => openPromptModal());
+
+    if (dom.responseStatsToggle) {
+        dom.responseStatsToggle.checked = readResponseStatsPref();
+        dom.responseStatsToggle.addEventListener('change', (e) => {
+            setResponseStatsPref(!!e.target.checked);
+            if (state.activeChatId) renderActiveChat();
+        });
+    }
+
+    dom.modelParamsBtn?.addEventListener('click', () => {
+        const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+        if (!chat || !hasByokKeyForModel(chat.model)) {
+            showToast('Add a BYOK key for this model to tune parameters.', 'info');
+            return;
+        }
+        openModelParamsModal();
+    });
+    dom.modelParamsOverlay?.addEventListener('click', closeModelParamsModal);
+    dom.modelParamsCloseBtn?.addEventListener('click', closeModelParamsModal);
+    dom.modelParamsResetBtn?.addEventListener('click', () => {
+        const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+        if (!chat) return;
+        delete chat.params;
+        closeModelParamsModal();
+        updateComposerMeta();
+        const cu = state.auth?.currentUser;
+        if (cu && state.db) {
+            Promise.resolve(state.db.collection('users').doc(cu.uid).collection('chats').doc(state.activeChatId).update({ params: null })).catch(() => {});
+        }
+    });
+    dom.modelParamsForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+        if (!chat) return;
+        const params = {};
+        if (dom.paramTempInput?.value !== '') params.temperature = Number(dom.paramTempInput.value);
+        if (dom.paramTopPInput?.value !== '') params.topP = Number(dom.paramTopPInput.value);
+        if (dom.paramMaxTokensInput?.value !== '') params.maxTokens = Math.floor(Number(dom.paramMaxTokensInput.value));
+        if (dom.paramEffortSelect?.value) params.reasoningEffort = dom.paramEffortSelect.value;
+        chat.params = Object.keys(params).length ? params : null;
+        closeModelParamsModal();
+        updateComposerMeta();
+        const cu = state.auth?.currentUser;
+        if (cu && state.db) {
+            Promise.resolve(state.db.collection('users').doc(cu.uid).collection('chats').doc(state.activeChatId).update({ params: chat.params })).catch(() => {});
+        }
+        showToast(chat.params ? 'Model parameters applied.' : 'Using default parameters.');
+    });
+
+    dom.compareToggleBtn?.addEventListener('click', () => {
+        const activeModel = state.chats[state.activeChatId]?.model || '';
+        const candidates = getByokCapableModels().filter((m) => m.key !== activeModel);
+        if (!hasByokKeyForModel(activeModel) || !candidates.length) {
+            showToast('Compare mode requires BYOK keys covering two models.', 'info');
+            return;
+        }
+        state.compareEnabled = !state.compareEnabled;
+        syncCompareSelect();
+    });
+    dom.compareModelSelect?.addEventListener('change', (e) => {
+        state.compareModel = e.target.value;
+    });
+    dom.compareCloseBtn?.addEventListener('click', () => {
+        state.compareEnabled = false;
+        syncCompareSelect();
+    });
+
     dom.exportAllVaultBtn?.addEventListener('click', () => {
         closeSettingsModal();
         exportAllChatsVault();
@@ -2065,6 +2349,7 @@ function initApp() {
     observeModal(dom.folderModal);
     observeModal(dom.settingsModal);
     observeModal(dom.byokModal);
+    observeModal(dom.modelParamsModal);
     observeModal(dom.shortcutsModal);
     observeModal(dom.diagModal);
 
@@ -2097,6 +2382,7 @@ function initApp() {
     trapFocus(dom.folderModal);
     trapFocus(dom.settingsModal);
     trapFocus(dom.byokModal);
+    trapFocus(dom.modelParamsModal);
     trapFocus(dom.shortcutsModal);
     trapFocus(dom.diagModal);
 

@@ -673,6 +673,13 @@
                          the composer, so the whole block centres as one unit. -->
                     <div id="emptyWelcome" class="hidden w-full max-w-3xl mx-auto px-1 pb-6"></div>
                     <div class="max-w-3xl mx-auto">
+                        <div id="compareBar" class="hidden mb-2 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface/80 dark:bg-card/70 border border-hairline/70 text-xs text-muted">
+                            <span class="font-medium text-ink whitespace-nowrap">Compare with</span>
+                            <select id="compareModelSelect" aria-label="Second model for side-by-side compare"
+                                class="flex-1 min-w-0 px-2 py-1 text-xs text-ink bg-canvas dark:bg-canvas/50 border border-hairline rounded-lg focus:outline-none focus:ring-2 focus:ring-coral/35"></select>
+                            <button type="button" id="compareCloseBtn" aria-label="Turn off compare mode"
+                                class="w-6 h-6 rounded-full inline-flex items-center justify-center text-muted hover:text-ink hover:bg-card flex-shrink-0">×</button>
+                        </div>
                         <div
                             class="composer-glass relative flex flex-col bg-raised/75 dark:bg-raised/70 shadow-lift rounded-2xl px-2 py-1 transition-[border-color,box-shadow] duration-base ease-out">
                             <!-- [html-validate-disable-next prefer-native-element] -->
@@ -755,7 +762,12 @@
                         </div><!-- /composer box -->
                         <div id="composerMeta" class="composer-meta hidden" aria-live="polite">
                             <span id="contextWindowHint"></span>
-                            <span id="composerCharCount" class="tabular-nums ml-auto"></span>
+                            <button type="button" id="composerPersonaChip" class="hidden meta-pill" aria-label="Edit active system prompt persona"></button>
+                            <span class="ml-auto flex items-center gap-1.5">
+                                <button type="button" id="compareToggleBtn" class="meta-pill" aria-pressed="false" title="Side-by-side compare (BYOK only)">Compare</button>
+                                <button type="button" id="modelParamsBtn" class="meta-pill" title="Model parameters (BYOK only)">Tune</button>
+                                <span id="composerCharCount" class="tabular-nums"></span>
+                            </span>
                         </div>
                         <!-- 2.3.4: suggestions live INSIDE the dock, below the
                              composer. As an outside sibling they stayed in normal
@@ -1045,6 +1057,16 @@
                         <input type="checkbox" id="hapticsToggle" class="peer sr-only" aria-label="Haptic feedback on button taps">
                         <span class="switch" aria-hidden="true"></span>
                     </label>
+                    <label class="menu-row rounded-xl cursor-pointer select-none">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                            </svg>
+                            <span>Response stats</span>
+                        </span>
+                        <input type="checkbox" id="responseStatsToggle" class="peer sr-only" aria-label="Show response latency and size stats">
+                        <span class="switch" aria-hidden="true"></span>
+                    </label>
                     <button type="button" id="shortcutsBtn" class="menu-row rounded-xl hidden md:flex">
                         <span class="menu-label">
                             <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
@@ -1125,9 +1147,12 @@
                         <input type="text" id="byokCustomModelInput" autocomplete="off" spellcheck="false"
                             placeholder="org/model-id" aria-label="Custom OpenRouter model ID"
                             class="flex-1 min-w-0 px-3 py-2 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none">
+                        <button type="button" id="byokFetchOrModelsBtn"
+                            class="px-3 py-2 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-xl flex-shrink-0">Fetch</button>
                         <button type="submit" id="byokAddModelBtn"
                             class="px-3.5 py-2 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl flex-shrink-0">Add</button>
                     </form>
+                    <div id="byokOrFetchedWrap" class="hidden space-y-1.5 pt-1"></div>
                     <div id="byokCustomModelList" class="flex flex-wrap gap-1.5"></div>
                 </div>
 
@@ -1138,6 +1163,58 @@
                         class="px-4 py-2 text-sm font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Done</button>
                 </div>
             </div>
+        </div>
+
+        <!-- Per-chat Model Parameters Modal (BYOK only) -->
+        <div id="modelParamsModal" role="dialog" aria-modal="true" aria-labelledby="params-modal-title" class="fixed inset-0 z-40 flex items-center justify-center hidden">
+            <div id="modelParamsOverlay" class="modal-scrim absolute inset-0"></div>
+            <form id="modelParamsForm" class="liquid-glass-surface relative z-10 w-full max-w-sm p-5 mx-4 rounded-2xl shadow-lift space-y-3">
+                <div class="flex items-center justify-between gap-2 pb-1 border-b border-hairline/60">
+                    <div>
+                        <h3 id="params-modal-title" class="text-base font-semibold text-ink tracking-tight">Model Parameters</h3>
+                        <p class="text-[11px] text-muted">Applies only when using your own API key (BYOK).</p>
+                    </div>
+                    <button type="button" id="modelParamsCloseBtn" aria-label="Close model parameters"
+                        class="w-9 h-9 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-card">
+                        <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" /></svg>
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="block space-y-1">
+                        <span class="text-xs font-medium text-body">Temperature (0–2)</span>
+                        <input id="paramTempInput" type="number" min="0" max="2" step="0.1" placeholder="Default"
+                            class="w-full px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:outline-none">
+                    </label>
+                    <label class="block space-y-1">
+                        <span class="text-xs font-medium text-body">Top P (0–1)</span>
+                        <input id="paramTopPInput" type="number" min="0" max="1" step="0.05" placeholder="Default"
+                            class="w-full px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:outline-none">
+                    </label>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="block space-y-1">
+                        <span class="text-xs font-medium text-body">Max tokens</span>
+                        <input id="paramMaxTokensInput" type="number" min="64" max="16384" step="64" placeholder="Default"
+                            class="w-full px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:outline-none">
+                    </label>
+                    <label class="block space-y-1">
+                        <span class="text-xs font-medium text-body">Reasoning effort</span>
+                        <select id="paramEffortSelect"
+                            class="w-full px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:outline-none">
+                            <option value="">Default</option>
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-hairline/60">
+                    <button type="button" id="modelParamsResetBtn"
+                        class="px-3 py-1.5 text-xs font-medium text-muted hover:text-ink border border-hairline rounded-xl hover:bg-card">Reset</button>
+                    <button type="submit"
+                        class="px-4 py-1.5 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Apply</button>
+                </div>
+            </form>
         </div>
 
         <!-- Keyboard Shortcuts Modal -->
