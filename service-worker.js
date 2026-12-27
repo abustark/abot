@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v101'; // 3.4.4: BYOK-only image, PDF & text attachments
+const CACHE_NAME = 'abot-cache-v102'; // 3.4.5: in-composer attachment tray + interaction tests
 const STATIC_ASSETS = [
     '/',
     '/index.html',

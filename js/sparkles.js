@@ -79,17 +79,22 @@ export const initSparkles = (canvas) => {
         field = Array.from({ length: count }, () => makeSparkle(Math.random() * width, Math.random() * height));
     };
 
+    const hasFinePointer = () => {
+        try { return window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { return false; }
+    };
+
     const resize = () => {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const nextWidth = canvas.clientWidth || window.innerWidth;
-        const nextHeight = canvas.clientHeight || window.innerHeight;
-        // Mobile browsers fire resize when the address bar expands/collapses on scroll;
-        // keep the existing single sparkle field instead of regenerating on every shift.
-        if (field.length > 0 && nextWidth === width && Math.abs(nextHeight - height) < 160) {
-            return;
+        const measuredHeight = canvas.clientHeight || 0;
+        const nextHeight = field.length === 0 ? Math.max(measuredHeight, window.innerHeight) : (measuredHeight || window.innerHeight);
+        // Mobile browsers fire resize when the address bar/toolbars collapse on scroll;
+        // keep the single existing sparkle field intact across vertical-only shifts.
+        if (field.length > 0 && Math.abs(nextWidth - width) <= 2) {
+            if (!hasFinePointer() || Math.abs(nextHeight - height) < 120) {
+                return;
+            }
         }
-        const prevWidth = width;
-        const prevHeight = height;
         width = nextWidth;
         height = nextHeight;
         canvas.width = Math.round(width * dpr);
@@ -100,14 +105,7 @@ export const initSparkles = (canvas) => {
             buildField();
             return;
         }
-        if (prevWidth > 0 && prevHeight > 0) {
-            const sx = width / prevWidth;
-            const sy = height / prevHeight;
-            for (const s of field) {
-                s.x *= sx;
-                s.y *= sy;
-            }
-        }
+        // Keep existing dots anchored in place instead of rescaling/re-randomising them.
         const desired = targetCount(width, height);
         while (field.length < desired) field.push(makeSparkle(Math.random() * width, Math.random() * height));
         if (field.length > desired) field.length = desired;

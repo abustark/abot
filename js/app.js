@@ -2287,35 +2287,69 @@ function initApp() {
     });
 
     // --- BYOK-only image, PDF & text attachments ---
+    const getAttachmentExtLabel = (att) => {
+        if (att.kind === 'pdf') return 'PDF';
+        const match = String(att.name || '').match(/\.([a-z0-9]{1,8})$/i);
+        if (match) return match[1].toUpperCase();
+        return att.kind === 'image' ? 'IMG' : 'DOC';
+    };
+
+    const makeAttachmentRemoveBtn = (name, idx) => {
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'attachment-remove-btn';
+        rm.setAttribute('aria-label', `Remove attachment ${name}`);
+        rm.title = `Remove ${name}`;
+        rm.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="w-3 h-3"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
+        rm.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            state.pendingAttachments.splice(idx, 1);
+            renderAttachmentStrip();
+        });
+        return rm;
+    };
+
     const renderAttachmentStrip = () => {
         if (!dom.attachmentStrip) return;
         const items = Array.isArray(state.pendingAttachments) ? state.pendingAttachments : [];
         dom.attachmentStrip.innerHTML = '';
         dom.attachmentStrip.classList.toggle('hidden', items.length === 0);
+        dom.attachmentStrip.closest('.composer-glass')?.classList.toggle('has-attachments', items.length > 0);
         items.forEach((att, idx) => {
-            const chip = document.createElement('span');
-            chip.className = 'attachment-chip';
+            const name = String(att.name || 'file');
             if (att.kind === 'image' && att.data) {
+                const tile = document.createElement('div');
+                tile.className = 'attachment-chip attachment-chip-image';
+                tile.title = `${name} (${formatFileSize(att.size)})`;
                 const img = document.createElement('img');
                 img.src = `data:${att.mimeType};base64,${att.data}`;
-                img.alt = att.name;
+                img.alt = name;
                 img.className = 'attachment-thumb';
-                chip.appendChild(img);
+                tile.append(img, makeAttachmentRemoveBtn(name, idx));
+                dom.attachmentStrip.appendChild(tile);
+                return;
             }
-            const label = document.createElement('span');
-            label.className = 'truncate';
-            label.textContent = `${att.name} (${formatFileSize(att.size)})`;
-            const rm = document.createElement('button');
-            rm.type = 'button';
-            rm.className = 'w-4 h-4 rounded-full inline-flex items-center justify-center text-muted hover:text-danger flex-shrink-0';
-            rm.setAttribute('aria-label', `Remove attachment ${att.name}`);
-            rm.textContent = '×';
-            rm.addEventListener('click', () => {
-                state.pendingAttachments.splice(idx, 1);
-                renderAttachmentStrip();
-            });
-            chip.append(label, rm);
-            dom.attachmentStrip.appendChild(chip);
+            const card = document.createElement('div');
+            card.className = 'attachment-chip attachment-chip-file';
+            card.title = `${name} (${formatFileSize(att.size)})`;
+            const icon = document.createElement('span');
+            const isPdf = att.kind === 'pdf';
+            icon.className = isPdf ? 'attachment-file-icon attachment-file-icon-pdf' : 'attachment-file-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.innerHTML = isPdf
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>';
+            const body = document.createElement('div');
+            body.className = 'attachment-file-body';
+            const title = document.createElement('span');
+            title.className = 'attachment-file-name';
+            title.textContent = name;
+            const meta = document.createElement('span');
+            meta.className = 'attachment-file-meta';
+            meta.textContent = `${getAttachmentExtLabel(att)} · ${formatFileSize(att.size)}`;
+            body.append(title, meta);
+            card.append(icon, body, makeAttachmentRemoveBtn(name, idx));
+            dom.attachmentStrip.appendChild(card);
         });
     };
     window.__abotRenderAttachments = renderAttachmentStrip;

@@ -1410,6 +1410,86 @@ function stubChain(label) {
                 await sleep(20);
             }
 
+            // --- 3.4.4 / 3.4.5: BYOK-only #attachBtn & in-composer attachment tray ---
+            {
+                const composerGlass = $('messageInput')?.closest('.composer-glass');
+                const attachBtn = $('attachBtn');
+                const attachInput = $('attachInput');
+                const strip = $('attachmentStrip');
+                check('attach button and tray sit inside composer-glass',
+                    !!composerGlass && composerGlass.contains(attachBtn) && composerGlass.contains(strip));
+
+                let inputClicked = 0;
+                const origInputClick = attachInput.click.bind(attachInput);
+                attachInput.click = () => { inputClicked++; };
+
+                // Without a BYOK key, #attachBtn refuses and shows an info toast.
+                const prevModel = state.chats['7777'].model;
+                state.chats['7777'].model = 'groq/openai/gpt-oss-120b';
+                click(attachBtn);
+                await sleep(30);
+                check('attach button blocks without BYOK key and notifies user',
+                    inputClicked === 0
+                    && [...window.document.querySelectorAll('#toast-stack .toast-msg')].some((n) => n.textContent.includes('require a BYOK key')));
+
+                // With a BYOK key saved for the active provider, #attachBtn opens the file picker.
+                const { setByokKey, clearByokKey } = await import('file://' + path.join(esmDir, 'byok.js'));
+                setByokKey('google', 'AIzaSy_test_attach_key_1234567890');
+                state.chats['7777'].model = 'google/gemini-3.8-flash';
+                click(attachBtn);
+                await sleep(20);
+                check('attach button opens file input when BYOK key is saved', inputClicked === 1);
+
+                // Populating attachments expands the composer tray inside .composer-glass with image tile + file card.
+                state.pendingAttachments = [
+                    {
+                        id: 'att-img-1',
+                        name: 'mockup.png',
+                        kind: 'image',
+                        mimeType: 'image/png',
+                        size: 2048,
+                        data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+                    },
+                    {
+                        id: 'att-pdf-1',
+                        name: 'quarterly-report.pdf',
+                        kind: 'pdf',
+                        mimeType: 'application/pdf',
+                        size: 40960,
+                        data: 'JVBERi0xLjQK',
+                    },
+                ];
+                window.__abotRenderAttachments?.();
+                await sleep(20);
+                check('attachment tray reveals and expands composer-glass upward',
+                    !strip.classList.contains('hidden') && composerGlass.classList.contains('has-attachments'));
+                check('image attachment renders as preview tile with thumb',
+                    !!strip.querySelector('.attachment-chip-image img.attachment-thumb[alt="mockup.png"]'));
+                check('PDF attachment renders as file card with type and size metadata',
+                    !!strip.querySelector('.attachment-chip-file .attachment-file-name')?.textContent.includes('quarterly-report.pdf')
+                    && !!strip.querySelector('.attachment-chip-file .attachment-file-meta')?.textContent.includes('PDF · 40 KB'));
+
+                // Removing both attachments collapses the tray and restores composer-glass.
+                const rmImg = strip.querySelector('button[aria-label="Remove attachment mockup.png"]');
+                if (rmImg) click(rmImg);
+                await sleep(20);
+                check('removing one attachment leaves the remaining item visible',
+                    state.pendingAttachments.length === 1 && !strip.classList.contains('hidden'));
+                const rmPdf = strip.querySelector('button[aria-label="Remove attachment quarterly-report.pdf"]');
+                if (rmPdf) click(rmPdf);
+                await sleep(20);
+                check('removing last attachment hides tray and un-expands composer-glass',
+                    state.pendingAttachments.length === 0
+                    && strip.classList.contains('hidden')
+                    && !composerGlass.classList.contains('has-attachments'));
+
+                attachInput.click = origInputClick;
+                clearByokKey('google');
+                state.chats['7777'].model = prevModel;
+                state.pendingAttachments = [];
+                window.__abotRenderAttachments?.();
+            }
+
             click($('diagnosticsBtn'));
             await sleep(40);
             check('diagnostics modal opens with version row', !$('diagModal').classList.contains('hidden') && $('diagStats').textContent.includes('App version'));

@@ -195,7 +195,7 @@
     </div>
 
     <!-- This is the content, stacked on top of the backdrop. -->
-    <section id="auth-section" class="relative z-10 flex flex-col items-center justify-center w-full min-h-screen p-4 sm:p-6 overflow-x-hidden"
+    <section id="auth-section" class="relative z-10 flex flex-col items-center justify-center w-full min-h-screen p-4 sm:p-6 overflow-x-clip"
         style="display: none;">
         <!-- 2.4.1: twinkling sparkle field. 2.6.2: two very slow colour fields
              and a cached SVG grain tile give the field depth — radial gradients
@@ -681,10 +681,10 @@
                                 class="w-6 h-6 rounded-full inline-flex items-center justify-center text-muted hover:text-ink hover:bg-card flex-shrink-0">×</button>
                         </div>
                         <div
-                            class="composer-glass relative flex flex-col bg-raised/75 dark:bg-raised/70 shadow-lift rounded-2xl px-2 py-1 transition-[border-color,box-shadow] duration-base ease-out">
+                            class="composer-glass relative flex flex-col bg-raised/75 dark:bg-raised/70 shadow-lift rounded-2xl px-2 py-1 transition-[padding,border-radius,border-color,box-shadow] duration-base ease-out">
                             <!-- [html-validate-disable-next prefer-native-element] -->
                             <div id="slashMenu" role="listbox" aria-label="Slash commands" class="hidden slash-menu liquid-glass-surface"></div>
-                            <div id="attachmentStrip" class="hidden flex flex-wrap items-center gap-1.5 px-2 pt-2 pb-0.5"></div>
+                            <div id="attachmentStrip" class="hidden attachment-strip"></div>
                             <textarea id="messageInput"
                                 class="w-full bg-transparent px-2.5 pt-2.5 pb-1 resize-none focus:outline-none text-body placeholder:text-muted min-h-[44px] max-h-[40vh]"
                                 placeholder="Message ABot…" rows="1"></textarea>
@@ -692,16 +692,16 @@
                                  re-ordered the chips into the same wrapped line as the
                                  buttons via order-2 + mr-auto, which left dead space
                                  after the send button on wide screens. -->
-                            <div class="flex items-center justify-between gap-2">
+                            <div class="composer-action-row flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 min-w-0">
                             <!-- 2.2.6 revamp: model selector moved from the header into
                                  the composer's action row (quiet pill, bottom-left); the
                                  panel opens UPWARD from the pill. -->
-                            <div class="relative flex items-center flex-shrink-0">
+                            <div class="relative flex items-center min-w-0 flex-shrink">
                                 <button type="button" id="modelSelectorBtn" data-tooltip="Choose model"
-                                    class="flex items-center gap-1.5 min-h-[44px] bg-transparent border border-hairline/70 pl-2 pr-1.5 py-1 rounded-full text-[12px] font-normal text-body hover:border-coral/40 hover:text-ink focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-coral/40 dark:focus:ring-offset-canvas transition-[border-color,color] duration-fast ease-out">
-                                    <span id="modelSelectorDot" class="w-1.5 h-1.5 rounded-full bg-coral"></span>
-                                    <span id="modelSelectorLabel" class="font-medium whitespace-nowrap truncate max-w-[104px] md:max-w-[200px]">Select Model</span>
-                                    <svg class="w-3 h-3 text-muted" xmlns="http://www.w3.org/2000/svg"
+                                    class="flex items-center gap-1.5 min-w-0 max-w-full min-h-[44px] bg-transparent border border-hairline/70 pl-2 pr-1.5 py-1 rounded-full text-[12px] font-normal text-body hover:border-coral/40 hover:text-ink focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-coral/40 dark:focus:ring-offset-canvas transition-[border-color,color] duration-fast ease-out">
+                                    <span id="modelSelectorDot" class="w-1.5 h-1.5 rounded-full bg-coral flex-shrink-0"></span>
+                                    <span id="modelSelectorLabel" class="font-medium whitespace-nowrap truncate max-w-[160px] sm:max-w-[210px] md:max-w-[200px]">Select Model</span>
+                                    <svg class="w-3 h-3 text-muted flex-shrink-0" xmlns="http://www.w3.org/2000/svg"
                                         viewBox="0 0 20 20" fill="currentColor">
                                         <path fill-rule="evenodd"
                                             d="M10 3a.75.75 0 01.53.22l3.5 3.5a.75.75 0 01-1.06 1.06L10 4.81 6.53 8.28a.75.75 0 01-1.06-1.06l3.5-3.5A.75.75 0 0110 3zm-3.72 9.53a.75.75 0 011.06 0L10 15.19l3.47-3.47a.75.75 0 111.06 1.06l-4 4a.75.75 0 01-1.06 0l-4-4a.75.75 0 010-1.06z"
@@ -711,12 +711,11 @@
                                 <div id="modelSelectorPanel"
                                     class="model-panel fixed top-0 left-0 grid grid-cols-1 sm:grid-cols-2 gap-x-2 w-[calc(100vw-2rem)] max-w-[30rem] overflow-y-auto bg-canvas dark:bg-card border border-hairline rounded-xl shadow-lift z-30 hidden scrollbar-custom"></div>
                             </div>
-                        <!-- B3/B4 chips ride INSIDE the composer box on the same
-                             row as the actions. 2.2.6: the model pill is the
-                             leftmost action. 2.3.5: the chips hug
-                             the model pill on phones too — mr-auto absorbs the
-                             slack so send stays flush right; bigger pills via CSS. -->
-                        <div class="mr-auto flex items-center gap-2.5 md:gap-1.5 min-w-0">
+                        <!-- B3/B4 chips ride INSIDE the composer box. On mobile (< md)
+                             Row 1 holds [Model pill] ... [Web][Think] and Row 2 holds
+                             [Attach] ... [Mic][Send] so nothing can overlap on 360px
+                             screens; on desktop (md+) all controls share one row. -->
+                        <div class="flex items-center gap-1.5 md:mr-auto flex-shrink-0">
                             <!-- 2.2.8: on phones the chips collapse to icon-only (globe /
                                  brain) so the action row can never overlap; labels return
                                  from md up where there is horizontal room. -->
@@ -733,17 +732,18 @@
                                 <span class="hidden md:inline">Think</span>
                             </button>
                             </div><!-- /chips -->
+                            <span class="basis-full h-0 md:hidden" aria-hidden="true"></span>
                             <input type="file" id="attachInput" class="hidden" multiple
                                 accept="image/png,image/jpeg,image/webp,application/pdf,.txt,.md,.markdown,.csv,.tsv,.json,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.sql,.yaml,.yml,.xml,.log,.sh,.bash,.rs,.go,.java,.c,.cpp,.h,.hpp,.toml,.ini">
                             <button type="button" id="attachBtn" aria-label="Attach files or images (BYOK only)" data-tooltip="Attach file or image (BYOK)"
-                                class="attach-btn flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-full text-muted hover:text-ink transition-[background-color,color,transform] duration-fast ease-out active:scale-95 flex-shrink-0">
-                                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                class="attach-btn mr-auto md:mr-0 flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-full text-muted hover:text-ink transition-[background-color,color,transform] duration-fast ease-out active:scale-95 flex-shrink-0">
+                                <svg class="w-[18px] h-[18px] md:w-4 md:h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
                                 </svg>
                             </button>
                             <button type="button" id="voiceInputBtn" aria-pressed="false" aria-label="Voice input" data-tooltip="Voice input"
                                 class="hidden voice-input-btn flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-full text-muted hover:text-ink transition-[background-color,color,transform] duration-fast ease-out active:scale-95 flex-shrink-0">
-                                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <svg class="w-[18px] h-[18px] md:w-4 md:h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
                                 </svg>
                             </button>

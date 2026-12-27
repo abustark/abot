@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.5`** (current head is `3.4.4`)
+> - **`main` → `3.4.6`** (current head is `3.4.5`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.5 - In-composer attachment tray, mobile composer layout, and auth sparkle lock
+- **Date**: 2026-12-27
+- **Why**: match Gemini/ChatGPT-style attachments inside the expanding composer, eliminate button crowding and overlap on narrow mobile screens, and prevent the auth sparkle background from stretching or re-seeding while scrolling on mobile.
+- **Changes (`index.html`, `js/app.js`, `js/sparkles.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Upgraded `#attachmentStrip` inside `.composer-glass` to a collapsible tray with `.has-attachments` upward padding, full-bleed `4rem` image preview tiles, compact PDF/document cards with extension/size metadata, and corner remove buttons (plus explicit `.attachment-strip.hidden` rule and reduced-motion-safe enter animation).
+  - Refactored `.composer-action-row` so mobile (`< 768px`) renders two balanced, overlap-free rows (`[Model pill] ... [Web][Think]` above `[Attach] ... [Mic][Send]`) with circular mobile chips and truncating model label while desktop (`md+`) stays on a single horizontal row.
+  - Locked `.auth-scene` to `height: 100lvh` with GPU layer promotion (`translate3d(0, 0, 0)`), switched `#auth-section` to `overflow-x-clip`, and kept `js/sparkles.js` dots anchored in place across mobile vertical viewport shifts.
+  - Added dedicated `#attachBtn`, `#attachmentStrip`, and `.composer-glass.has-attachments` assertions in `tools/interaction-test.js` and bumped service worker cache to `abot-cache-v102`.
 
 ### 3.4.4 - Add BYOK-only image, PDF, and text attachments
 - **Date**: 2026-12-27
