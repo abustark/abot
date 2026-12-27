@@ -218,7 +218,6 @@ const renderRichBlocks = (rootEl) => {
     }
 };
 
-let snippetFallbackSeq = 0;
 const slugifyFilename = (raw) => String(raw || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -255,10 +254,9 @@ const deriveCodeFilename = (block, rawLang, ext) => {
         if (slug) return { filename: `${slug}.${ext}`, explicit: true };
     }
 
-    // 4. Unique language-based fallback (never generic repeated snippet.md)
+    // 4. Clean language-based fallback without numeric sequence suffixes
     const labelSlug = slugifyFilename(rawLang || 'code') || 'code';
-    const seq = ++snippetFallbackSeq;
-    return { filename: `${labelSlug}-${seq}.${ext}`, explicit: false };
+    return { filename: `${labelSlug}.${ext}`, explicit: false };
 };
 
 const decorateCodeBlock = (block) => {

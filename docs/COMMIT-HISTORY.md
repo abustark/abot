@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.10`** (current head is `3.3.9`)
+> - **`main` → `3.4.0`** (current head is `3.3.10`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.10 - Clean snippet filenames, full-width thought bar & list bullets
+- **Date**: 2026-12-27
+- **Why**: fallback code-block downloads appended sequence numbers (e.g., `-2` when a snippet appeared inside thinking), `.thinking-summary` was shrink-wrapped (`inline-flex`) so only the chevron/label toggled it, and lists inside `.thinking-body` lacked explicit list-item display and clear markers.
+- **Changes (`js/chat.js`, `src/input.css`, `dist/output.css`, `docs/COMMIT-HISTORY.md`)**:
+  - Removed `snippetFallbackSeq` from `deriveCodeFilename()` so fallback downloads use clean `<lang>.<ext>` names without trailing numbers.
+  - Changed `.thinking-summary` to `display: flex; width: 100%; min-width: 0;` to match `.sources-summary`, making the entire bar clickable/tappable.
+  - Added explicit `display: list-item`, `list-style-type`, `list-style-position: outside`, spacing, and subtle coral-tinted `::marker` bullets for `ul`/`ol` inside `.thinking-body`.
 
 ### 3.3.9 - Lock auth preview height so sign-in card stays stationary
 - **Date**: 2026-12-27

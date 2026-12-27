@@ -2436,9 +2436,11 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10);
 }
 .thinking-summary {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
     cursor: pointer;
     user-select: none;
     list-style: none;
@@ -2522,13 +2524,18 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
 }
 .thinking-body ul,
 .thinking-body ol {
-    margin: 0.4em 0 0.65em;
-    padding-left: 1.3rem;
+    margin: 0.45em 0 0.7em;
+    padding-left: 1.45rem;
+    list-style-position: outside;
 }
-.thinking-body ul { list-style: disc; }
-.thinking-body ol { list-style: decimal; }
+.thinking-body ul { list-style-type: disc; }
+.thinking-body ol { list-style-type: decimal; padding-left: 1.55rem; }
 .thinking-body li {
-    margin-bottom: 0.3em;
+    display: list-item;
+    margin-bottom: 0.35em;
+}
+.thinking-body li::marker {
+    color: rgb(var(--c-coral) / 0.72);
 }
 .thinking-body li:last-child {
     margin-bottom: 0;
