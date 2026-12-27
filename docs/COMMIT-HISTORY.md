@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.2`** (current head is `3.4.1`)
+> - **`main` → `3.4.3`** (current head is `3.4.2`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,12 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.2 - Restore spectrum underline beneath auth ABot lockup
+- **Date**: 2026-12-27
+- **Why**: restored the `.spectrum-seam` underline under the logo + wordmark on the auth header after visual review.
+- **Changes (`index.html`, `docs/COMMIT-HISTORY.md`)**:
+  - Restored `<span class="spectrum-seam"></span>` inside `.auth-brand` in `index.html`.
 
 ### 3.4.1 - Keep auth sparkle field stable on scroll & remove ABot underline
 - **Date**: 2026-12-27
