@@ -147,12 +147,16 @@ function stubChain(label) {
         await sleep(300);
         check('mobile send blurs the input (keyboard dismisses)', window.document.activeElement !== input,
             `active=${window.document.activeElement ? window.document.activeElement.id : 'body'}`);
+        check('mobile send clears composer focus glow',
+            !input.closest('.composer-glass')?.classList.contains('composer-focused'));
         setWidth(1024); // desktop: focus returns for fast typing
         input.value = 'desktop focus probe';
         click($('sendBtn'));
         await sleep(300);
         check('desktop send refocuses the input (fast typing)', window.document.activeElement === input,
             `active=${window.document.activeElement ? window.document.activeElement.id : 'body'}`);
+        check('desktop send clears composer focus glow',
+            !input.closest('.composer-glass')?.classList.contains('composer-focused'));
     }
 
     console.log(fails ? `\n${fails} CYCLE FAILURE(S) ❌` : '\nAUTH CYCLE: ALL PASS ✅');

@@ -1102,7 +1102,13 @@ function initApp() {
     });
 
     dom.modelSelectorPanel.addEventListener('keydown', handleModelSelectorNavigation);
+    const composerBox = dom.messageInput.closest('.composer-glass');
+    const setComposerGlow = (on) => composerBox?.classList.toggle('composer-focused', !!on);
+    dom.messageInput.addEventListener('focus', () => setComposerGlow(true));
+    dom.messageInput.addEventListener('blur', () => setComposerGlow(false));
+    dom.messageInput.addEventListener('pointerdown', () => setComposerGlow(true));
     dom.messageInput.addEventListener('input', function () {
+        setComposerGlow(true);
         this.style.height = 'auto';
         this.style.height = (this.scrollHeight) + 'px';
         setUnsentDraft(this.value.trim().length > 0);

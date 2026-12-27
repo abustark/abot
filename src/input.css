@@ -914,6 +914,24 @@
         inset 0 1px 0 rgb(255 255 255 / 0.24),
         inset 0 -1px 0 rgb(0 0 0 / 0.42);
 }
+/* Composer border glow follows textarea engagement and clears immediately on send. */
+.composer-glass.composer-focused {
+    border-color: rgb(var(--c-coral) / 0.50);
+    box-shadow:
+        0 0 0 2px rgb(var(--c-coral) / 0.15),
+        0 10px 28px rgb(var(--c-ink) / 0.10),
+        inset 0 1px 0 rgb(255 255 255 / 0.92),
+        inset 0 -1px 0 rgb(var(--c-ink) / 0.04);
+}
+.dark .composer-glass.composer-focused {
+    border-color: rgb(var(--c-coral) / 0.50);
+    box-shadow:
+        0 0 0 2px rgb(var(--c-coral) / 0.20),
+        0 18px 44px rgb(0 0 0 / 0.52),
+        0 4px 12px rgb(0 0 0 / 0.30),
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        inset 0 -1px 0 rgb(0 0 0 / 0.42);
+}
 /* v2.0.26: stop Chrome's scroll anchoring from fighting the streaming
    auto-follow (it shifts scrollTop during innerHTML updates). */
 #chatHistoryContainer { overflow-anchor: none; }

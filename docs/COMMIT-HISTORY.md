@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.7`** (current head is `3.3.6`)
+> - **`main` → `3.3.8`** (current head is `3.3.7`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.7 - Clear composer focus glow immediately on send
+- **Date**: 2026-12-27
+- **Why**: `:focus-within` on `.composer-glass` kept the coral border glow lit after sending — on mobile because focus lingered on `#sendBtn` inside the composer, and on desktop because `#messageInput` stayed focused for rapid typing.
+- **Changes (`index.html`, `src/input.css`, `dist/output.css`, `js/app.js`, `js/chat.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Replaced `:focus-within` glow utilities on `.composer-glass` with `.composer-focused` styles preserving existing light/dark glass shadows.
+  - Bound `focus`, `blur`, `pointerdown`, and `input` on `#messageInput` to toggle `.composer-focused`, so clicking or typing lights the glow while interacting with other composer controls does not.
+  - Cleared `.composer-focused` after send on both mobile and desktop (and blurred active elements inside `.composer-glass` on mobile while preserving desktop textarea focus for rapid typing).
+  - Added composer glow checks to `tools/interaction-test.js`.
 
 ### 3.3.6 - Add hybrid stateless BYOK & custom OpenRouter models
 - **Date**: 2026-12-27

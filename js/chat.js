@@ -2151,9 +2151,18 @@ export const sendMessage = async () => {
     // 2.1.3 (B-48): desktop keeps focus for rapid follow-up typing; on mobile
     // the keyboard must DISMISS after send — it stayed open over the reply,
     // squished the viewport behind the composer, and caused mistyped
-    // accidental re-sends .
-    if (window.innerWidth >= 768) dom.messageInput.focus();
-    else dom.messageInput.blur();
+    // accidental re-sends. Clear the composer border glow on both viewports
+    // after send (including any focus left on #sendBtn).
+    const composerBox = dom.messageInput.closest('.composer-glass');
+    if (window.innerWidth >= 768) {
+        dom.messageInput.focus();
+    } else {
+        dom.messageInput.blur();
+        if (document.activeElement instanceof HTMLElement && composerBox?.contains(document.activeElement)) {
+            document.activeElement.blur();
+        }
+    }
+    composerBox?.classList.remove('composer-focused');
     // v2.0.26: focusing opens the keyboard → --kb-h grows and the dock lifts;
     // re-sync padding + settle so the reply is never behind dock+keyboard.
     if (typeof window.__abotSyncScrollPadding === 'function') {
