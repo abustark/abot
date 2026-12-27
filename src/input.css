@@ -1247,6 +1247,10 @@
     animation: blink 1s step-end infinite;
     vertical-align: bottom;
 }
+/* Unlayered rule beats Tailwind's layered .hidden utility so cursor stays hidden until text arrives. */
+.blinking-cursor.hidden {
+    display: none;
+}
 
 /* Polite fade for appended timestamps etc. */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

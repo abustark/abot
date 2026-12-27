@@ -10,7 +10,7 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.3.7';
+export const APP_VERSION = '3.3.8';
 
 // --- Provider identity colors (OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
@@ -21,6 +21,7 @@ export const PROVIDER_COLORS = {
     groq:                 { dot: 'bg-provider-groq',       text: 'text-provider-groq',       label: 'Groq' },
     nvidia:               { dot: 'bg-provider-nvidia',     text: 'text-provider-nvidia',     label: 'NVIDIA' },
     openrouter:           { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter' },
+    custom:               { dot: 'bg-coral',               text: 'text-coral',               label: 'Custom API' },
     deepseek:             { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter · DeepSeek' },
     qwen:                 { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter · Qwen' },
     'z-ai':               { dot: 'bg-provider-openrouter', text: 'text-provider-openrouter', label: 'OpenRouter · GLM' },

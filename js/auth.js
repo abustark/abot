@@ -133,12 +133,39 @@ export const handleAuthError = (error, { source = 'email' } = {}) => {
 
 };
 
+const resetShellOverlays = () => {
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
+    if (dom.sidebar) dom.sidebar.classList.add('-translate-x-full');
+    if (dom.sidebarOverlay) dom.sidebarOverlay.classList.add('hidden');
+    dom.sidebarToggle?.setAttribute('aria-expanded', 'false');
+    if (dom.profileMenu) dom.profileMenu.classList.add('hidden');
+    dom.profileMenuBtn?.setAttribute('aria-expanded', 'false');
+    for (const modal of [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.vaultModal, dom.folderModal, dom.settingsModal, dom.byokModal, dom.shortcutsModal, dom.diagModal]) {
+        modal?.classList.add('hidden');
+    }
+};
+
 export const signInAsGuest = () => {
     setAuthMessage();
+    state.isFreshGuestSignIn = true;
+    const btn = dom.guestSigninBtn;
+    const prevText = btn ? btn.textContent : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Starting guest session…';
+    }
     state.auth.signInAnonymously()
         .catch((error) => {
+            state.isFreshGuestSignIn = false;
             console.error("Anonymous sign-in error:", error);
             setAuthMessage(`Could not start a guest session: ${error.message}`);
+        })
+        .finally(() => {
+            if (btn) {
+                btn.disabled = false;
+                if (prevText) btn.textContent = prevText;
+            }
         });
 };
 
@@ -528,6 +555,7 @@ const enterApp = async (user) => {
     state.isAppInitialized = true; // Set the lock immediately
     // --- USER IS LOGGED IN ---
 
+    resetShellOverlays();
     dom.authSection.style.display = 'none';
     dom.appContainer.style.display = 'flex';
 
@@ -539,6 +567,8 @@ const enterApp = async (user) => {
         window.__abotErrors.push('initApp crashed: ' + (initError.stack || initError.message));
         showToast('App init failed — open ' + location.origin + '/#diag', 'error');
     }
+    // Lift the splash immediately once the shell is mounted (chat list shows skeleton while loading).
+    hideAppLoader();
 
     // 2.3.5: show the account photo when one exists — DOM-built
     // img (never innerHTML with a user-controlled URL), letters stay the fallback.
@@ -568,7 +598,14 @@ const enterApp = async (user) => {
         dom.importChatBtn.style.display = 'flex';
     }
 
+    const isFreshGuest = !!state.isFreshGuestSignIn && user.isAnonymous;
+    state.isFreshGuestSignIn = false;
+
     dom.chatList.innerHTML = `<div class="p-2 space-y-2.5"><div class="skeleton h-11 rounded-xl" style="animation-delay:0ms"></div><div class="skeleton h-11 w-11/12 rounded-xl" style="animation-delay:80ms"></div><div class="skeleton h-11 w-4/6 rounded-xl" style="animation-delay:160ms"></div></div>`;
+    if (isFreshGuest) {
+        await createNewChat();
+        return;
+    }
     const chatsLoaded = await loadUserChatsFromFirestore(user.uid);
 
     if (chatsLoaded) {
@@ -624,11 +661,13 @@ state.auth.onAuthStateChanged(async (user) => {
         // v2.0.8: wrap the whole teardown so a single failure can never leave
         // the auth screen non-interactive (post-signout freeze).
         try {
+        resetShellOverlays();
         dom.appContainer.style.display = 'none';
         // The auth backdrop (sparkles canvas) starts and stops itself from
         // the auth-section display — nothing to spin up here.
 
         dom.authSection.style.display = 'flex';
+        try { window.scrollTo(0, 0); } catch { }
         state.chats = {};
         state.activeChatId = null;
         showLoginView();
@@ -656,8 +695,10 @@ state.auth.onAuthStateChanged(async (user) => {
             window.__abotErrors.push('sign-out teardown: ' + (teardownError.stack || teardownError.message));
             // Belt-and-braces: force the auth screen visible + interactive
             // even if something above threw.
+            resetShellOverlays();
             dom.appContainer.style.display = 'none';
             dom.authSection.style.display = 'flex';
+            try { window.scrollTo(0, 0); } catch { }
             showToast('Signed out — a UI glitch occurred. If buttons are dead, refresh once.', 'error');
         }
     }

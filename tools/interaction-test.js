@@ -160,6 +160,7 @@ function stubChain(label) {
         check('trigger reports expanded state', trigger.getAttribute('aria-expanded') === 'true');
         check('menu carries menu semantics', menu.getAttribute('role') === 'menu');
         check('settings entry lives in the account menu', menu.contains($('settingsBtn')));
+        check('BYOK entry lives in the account menu', menu.contains($('byokBtn')) && !$('settingsModal').contains($('byokBtn')));
         check('read-aloud switch lives in the menu', menu.contains($('ttsToggle')));
         check('timestamps switch lives in the menu', menu.contains($('timestampsToggle')));
         const settingsModal = $('settingsModal');
@@ -1308,10 +1309,16 @@ function stubChain(label) {
             await sleep(30);
             check('settings button opens floating settings card and closes account menu',
                 !$('settingsModal').classList.contains('hidden') && $('profileMenu').classList.contains('hidden'));
+            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await sleep(30);
+            check('Escape closes settings card', $('settingsModal').classList.contains('hidden'));
+
+            click($('profileMenuBtn'));
+            await sleep(20);
             click($('byokBtn'));
             await sleep(30);
-            check('BYOK button opens API keys modal and closes settings card',
-                !$('byokModal').classList.contains('hidden') && $('settingsModal').classList.contains('hidden'));
+            check('BYOK button opens API keys modal and closes account menu',
+                !$('byokModal').classList.contains('hidden') && $('profileMenu').classList.contains('hidden'));
             {
                 const groqIn = $('byokProviderList')?.querySelector('input[data-byok-input="groq"]');
                 const groqSave = $('byokProviderList')?.querySelector('button[data-byok-save="groq"]');
@@ -1339,7 +1346,7 @@ function stubChain(label) {
                 click($('modelSelectorBtn'));
                 await sleep(30);
 
-                click($('settingsBtn'));
+                click($('profileMenuBtn'));
                 await sleep(20);
                 click($('byokBtn'));
                 await sleep(20);
@@ -1353,34 +1360,52 @@ function stubChain(label) {
                 $('byokCustomModelInput').value = 'anthropic/claude-sonnet-4';
                 $('byokCustomModelForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
                 await sleep(20);
+
+                // 5th custom OpenAI-compatible provider (DeepSeek preset)
+                const deepseekPreset = [...$('byokCustomProviderBox').querySelectorAll('button')].find((b) => b.textContent === 'DeepSeek');
+                if (deepseekPreset) click(deepseekPreset);
+                const customKeyIn = $('byokCustomProviderBox')?.querySelector('input[data-byok-input="custom"]');
+                const customSave = $('byokCustomProviderBox')?.querySelector('button[data-byok-save="custom"]');
+                if (customKeyIn && customSave) {
+                    customKeyIn.value = 'sk-ds-test1234567890wxyz';
+                    click(customSave);
+                    await sleep(20);
+                }
+                const customModelForm = $('byokCustomProviderBox')?.querySelector('form');
+                const customModelIn = $('byokCustomProviderBox')?.querySelector('input[data-byok-custom-ep-model="1"]');
+                if (customModelIn && customModelForm) {
+                    customModelIn.value = 'deepseek-chat';
+                    customModelForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+                    await sleep(20);
+                }
                 window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
                 await sleep(20);
 
                 click($('modelSelectorBtn'));
                 await sleep(40);
                 const customBtn = $('modelSelectorPanel').querySelector('button[data-model-key="anthropic/claude-sonnet-4"]');
+                const dsBtn = $('modelSelectorPanel').querySelector('button[data-model-key="custom/deepseek-chat"]');
                 check('custom OpenRouter model appears when OpenRouter BYOK key is saved',
                     !!customBtn && $('modelSelectorPanel').textContent.includes('Custom · OpenRouter'));
+                check('5th custom endpoint model appears in model selector',
+                    !!dsBtn && $('modelSelectorPanel').textContent.includes('DeepSeek'));
                 click($('modelSelectorBtn'));
                 await sleep(30);
 
-                click($('settingsBtn'));
+                click($('profileMenuBtn'));
                 await sleep(20);
                 click($('byokBtn'));
                 await sleep(20);
                 const rmCustom = $('byokCustomModelList')?.querySelector('button[aria-label="Remove anthropic/claude-sonnet-4"]');
                 if (rmCustom) click(rmCustom);
+                const rmDs = $('byokCustomProviderBox')?.querySelector('button[aria-label="Remove custom model deepseek-chat"]');
+                if (rmDs) click(rmDs);
                 await sleep(10);
                 click($('byokClearAllBtn'));
                 await sleep(20);
                 window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
                 await sleep(20);
             }
-            click($('settingsBtn'));
-            await sleep(30);
-            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-            await sleep(30);
-            check('Escape closes settings card', $('settingsModal').classList.contains('hidden'));
 
             click($('diagnosticsBtn'));
             await sleep(40);

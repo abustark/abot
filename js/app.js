@@ -7,7 +7,7 @@
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
-import { BYOK_PROVIDERS, addCustomOpenRouterModel, clearAllByokKeys, clearByokKey, formatCustomModelName, getActiveByokCount, getProviderForModel, maskApiKey, readByokState, removeCustomOpenRouterModel, setByokKey, setByokPref } from './byok.js';
+import { BYOK_PROVIDERS, CUSTOM_MODEL_PREFIX, CUSTOM_PROVIDER_PRESETS, addCustomEndpointModel, addCustomOpenRouterModel, clearAllByokKeys, clearByokKey, clearCustomProviderKey, formatCustomModelName, getActiveByokCount, getProviderForModel, isCustomEndpointModel, maskApiKey, readByokState, removeCustomEndpointModel, removeCustomOpenRouterModel, setByokKey, setByokPref, setCustomProviderConfig, stripCustomEndpointPrefix } from './byok.js';
 import { closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, syncByokBadge, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
@@ -452,6 +452,26 @@ function initApp() {
             });
         }
 
+        // 5th BYOK provider: any OpenAI-compatible HTTPS endpoint (DeepSeek, Qwen, Kimi, OpenCode, Cline, etc.)
+        const cp = byokState.customProvider;
+        if (cp && cp.baseUrl && cp.apiKey && cp.models.length > 0) {
+            const cpLabel = cp.name || 'Custom API';
+            cp.models.forEach((rawId) => {
+                const key = `${CUSTOM_MODEL_PREFIX}${rawId}`;
+                const displayName = formatCustomModelName(rawId);
+                if (query) {
+                    const hay = `${displayName} ${cpLabel} custom ${rawId}`.toLowerCase();
+                    if (!hay.includes(query)) return;
+                }
+                if (favs.has(key)) favKeys.push(key);
+                if (!groups.has(cpLabel)) {
+                    groups.set(cpLabel, []);
+                    groupProviders.set(cpLabel, 'custom');
+                }
+                groups.get(cpLabel).push(key);
+            });
+        }
+
         const appendGroup = (label, keys) => {
             const groupEl = document.createElement('div');
             groupEl.className = 'break-inside-avoid';
@@ -462,7 +482,10 @@ function initApp() {
             const headingLabel = document.createElement('span');
             headingLabel.textContent = label;
             heading.appendChild(headingLabel);
-            if (groupProviderId && byokState.keys[groupProviderId]) {
+            const hasGroupKey = groupProviderId === 'custom'
+                ? !!(byokState.customProvider.baseUrl && byokState.customProvider.apiKey)
+                : !!(groupProviderId && byokState.keys[groupProviderId]);
+            if (hasGroupKey) {
                 const keyBadge = document.createElement('span');
                 keyBadge.className = 'byok-badge normal-case tracking-normal';
                 keyBadge.textContent = 'Your key';
@@ -471,11 +494,15 @@ function initApp() {
             groupEl.appendChild(heading);
 
             keys.forEach(key => {
+                const isCustomEp = isCustomEndpointModel(key);
                 const isCustom = !MODEL_CONFIG[key];
-                const model = MODEL_CONFIG[key] || { name: formatCustomModelName(key), color: 'openrouter-free' };
+                const model = MODEL_CONFIG[key] || {
+                    name: formatCustomModelName(isCustomEp ? stripCustomEndpointPrefix(key) : key),
+                    color: isCustomEp ? 'custom' : 'openrouter-free',
+                };
                 const isActive = key === currentChatModel;
                 const isFav = favs.has(key);
-                const providerColor = getProviderColor(isCustom ? 'openrouter/custom' : key);
+                const providerColor = getProviderColor(isCustomEp ? 'custom/x' : (isCustom ? 'openrouter/custom' : key));
                 const caps = modelCapabilities(key);
 
                 const rowEl = document.createElement('div');
@@ -513,23 +540,27 @@ function initApp() {
                 }
                 optionEl.append(left, right);
 
-                optionEl.addEventListener('click', async (e) => {
+                optionEl.addEventListener('click', (e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     const currentUser = state.auth.currentUser;
                     if (state.chats[state.activeChatId] && currentUser) {
-                        const modelChanged = state.chats[state.activeChatId].model !== key;
-                        state.chats[state.activeChatId].model = key;
+                        const targetId = state.activeChatId;
+                        const modelChanged = state.chats[targetId].model !== key;
+                        state.chats[targetId].model = key;
                         // Reset manual toggles when switching models so flexible models start OFF.
                         if (modelChanged) {
                             state.thinkingEnabled = false;
                             state.webSearchEnabled = false;
                         }
-                        const chatDocRef = state.db.collection('users').doc(currentUser.uid).collection('chats').doc(state.activeChatId);
-                        await chatDocRef.update({ model: key }).catch(err => console.error("Failed to update model in DB", err));
-
+                        // Optimistic UI update so switching models feels instant.
                         renderActiveChat();
                         closeModelPanel();
+                        const chatDocRef = state.db.collection('users').doc(currentUser.uid).collection('chats').doc(targetId);
+                        Promise.resolve(chatDocRef.update({ model: key })).catch((err) => {
+                            console.error("Failed to update model in DB", err);
+                            showToast("Couldn't sync selected model yet.", "error");
+                        });
                     }
                 });
 
@@ -1511,11 +1542,16 @@ function initApp() {
         }`;
     };
 
-    const testByokProviderKey = async (providerId, inputEl, testBtn) => {
+    const testByokProviderKey = async (providerId, inputEl, testBtn, baseUrl = '') => {
         const candidate = (inputEl?.value || '').trim();
-        const keyToTest = candidate || readByokState().keys[providerId] || '';
+        const st = readByokState();
+        const keyToTest = candidate || (providerId === 'custom' ? st.customProvider.apiKey : st.keys[providerId]) || '';
         if (!keyToTest) {
             setByokRowStatus(providerId, 'Paste or save an API key first.', 'error');
+            return;
+        }
+        if (providerId === 'custom' && !baseUrl) {
+            setByokRowStatus(providerId, 'Enter an HTTPS base URL first.', 'error');
             return;
         }
         const currentUser = state.auth?.currentUser;
@@ -1530,13 +1566,17 @@ function initApp() {
         setByokRowStatus(providerId, 'Checking key with provider…', 'muted');
         try {
             const idToken = await currentUser.getIdToken(true);
+            const headers = {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${idToken}`,
+                'X-Provider-Key': keyToTest,
+            };
+            if (providerId === 'custom') {
+                headers['X-BYOK-Base-Url'] = baseUrl;
+            }
             const resp = await fetch('/api/chat', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${idToken}`,
-                    'X-Provider-Key': keyToTest,
-                },
+                headers,
                 body: JSON.stringify({ action: 'testKey', provider: providerId }),
             });
             let data = null;
@@ -1680,6 +1720,202 @@ function initApp() {
             });
         }
 
+        // 5th option: any OpenAI-compatible HTTPS provider (DeepSeek, Qwen, Kimi, OpenCode, Cline, etc.)
+        if (dom.byokCustomProviderBox) {
+            dom.byokCustomProviderBox.innerHTML = '';
+            const cp = st.customProvider;
+            const hasCpKey = !!(cp.baseUrl && cp.apiKey);
+            const card = document.createElement('div');
+            card.className = 'byok-provider-card space-y-2.5';
+            card.dataset.byokProvider = 'custom';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-center justify-between gap-2';
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-2 min-w-0';
+            const dot = document.createElement('span');
+            dot.className = 'w-2 h-2 rounded-full flex-shrink-0 bg-coral';
+            const title = document.createElement('span');
+            title.className = 'text-sm font-medium text-ink truncate';
+            title.textContent = cp.name ? `Custom · ${cp.name}` : 'Other OpenAI-Compatible API';
+            left.append(dot, title);
+
+            const badge = document.createElement('span');
+            if (hasCpKey) {
+                badge.className = 'byok-badge font-mono';
+                badge.textContent = maskApiKey(cp.apiKey);
+            } else {
+                badge.className = 'text-[11px] text-muted flex-shrink-0';
+                badge.textContent = 'DeepSeek · Qwen · Kimi · Any';
+            }
+            topRow.append(left, badge);
+
+            const presetRow = document.createElement('div');
+            presetRow.className = 'flex flex-wrap gap-1.5';
+
+            const fieldsRow = document.createElement('div');
+            fieldsRow.className = 'grid grid-cols-1 sm:grid-cols-3 gap-1.5';
+            const nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.value = cp.name || '';
+            nameInput.placeholder = 'Provider name';
+            nameInput.setAttribute('aria-label', 'Custom provider name');
+            nameInput.dataset.byokCustomName = '1';
+            nameInput.className = 'px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+
+            const urlInput = document.createElement('input');
+            urlInput.type = 'url';
+            urlInput.value = cp.baseUrl || '';
+            urlInput.placeholder = 'https://api.deepseek.com/v1';
+            urlInput.setAttribute('aria-label', 'Custom provider HTTPS base URL');
+            urlInput.dataset.byokCustomUrl = '1';
+            urlInput.className = 'sm:col-span-2 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+            fieldsRow.append(nameInput, urlInput);
+
+            const keyRow = document.createElement('div');
+            keyRow.className = 'flex items-center gap-1.5';
+            const keyInput = document.createElement('input');
+            keyInput.type = 'password';
+            keyInput.autocomplete = 'off';
+            keyInput.spellcheck = false;
+            keyInput.placeholder = hasCpKey ? 'Replace saved API key…' : 'Paste API key…';
+            keyInput.dataset.byokInput = 'custom';
+            keyInput.setAttribute('aria-label', 'Custom provider API key');
+            keyInput.className = 'flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.dataset.byokSave = 'custom';
+            saveBtn.textContent = 'Save';
+            saveBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-lg flex-shrink-0';
+
+            const testBtn = document.createElement('button');
+            testBtn.type = 'button';
+            testBtn.dataset.byokTest = 'custom';
+            testBtn.textContent = 'Test';
+            testBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
+
+            const statusEl = document.createElement('div');
+            statusEl.dataset.byokStatus = 'custom';
+            statusEl.setAttribute('aria-live', 'polite');
+            const prevStatus = byokTestStatus.get('custom');
+            statusEl.textContent = prevStatus ? prevStatus.text : '';
+            statusEl.className = `text-[11px] min-h-[1rem] ${
+                prevStatus?.tone === 'ok' ? 'text-ok' : prevStatus?.tone === 'error' ? 'text-danger' : 'text-muted'
+            }`;
+
+            const modelInput = document.createElement('input');
+            modelInput.type = 'text';
+            modelInput.autocomplete = 'off';
+            modelInput.spellcheck = false;
+            modelInput.placeholder = 'Model ID (e.g. deepseek-chat)';
+            modelInput.setAttribute('aria-label', 'Custom provider model ID');
+            modelInput.dataset.byokCustomEpModel = '1';
+            modelInput.className = 'flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+
+            CUSTOM_PROVIDER_PRESETS.forEach((preset) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'px-2 py-0.5 text-[11px] font-medium text-body bg-canvas dark:bg-card border border-hairline hover:border-coral/45 rounded-full';
+                chip.textContent = preset.label;
+                chip.addEventListener('click', () => {
+                    nameInput.value = preset.label;
+                    urlInput.value = preset.baseUrl;
+                    if (preset.sampleModel && !modelInput.value) modelInput.value = preset.sampleModel;
+                    keyInput.focus();
+                });
+                presetRow.appendChild(chip);
+            });
+
+            saveBtn.addEventListener('click', () => {
+                const res = setCustomProviderConfig({
+                    name: nameInput.value,
+                    baseUrl: urlInput.value,
+                    apiKey: keyInput.value,
+                });
+                if (!res.ok) {
+                    setByokRowStatus('custom', res.error, 'error');
+                    return;
+                }
+                byokTestStatus.set('custom', { text: `Saved (${res.masked}).`, tone: 'ok' });
+                renderByokModal();
+                syncByokBadge();
+                if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                    renderModelSelectorOptions({ preserveSearch: true });
+                }
+            });
+            testBtn.addEventListener('click', () => testByokProviderKey('custom', keyInput, testBtn, urlInput.value.trim()));
+            keyRow.append(keyInput, saveBtn, testBtn);
+            if (hasCpKey) {
+                const clearBtn = document.createElement('button');
+                clearBtn.type = 'button';
+                clearBtn.dataset.byokClear = 'custom';
+                clearBtn.textContent = 'Clear';
+                clearBtn.setAttribute('aria-label', 'Clear custom provider API key');
+                clearBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-danger border border-danger/35 hover:bg-danger/10 rounded-lg flex-shrink-0';
+                clearBtn.addEventListener('click', () => {
+                    clearCustomProviderKey();
+                    byokTestStatus.delete('custom');
+                    renderByokModal();
+                    syncByokBadge();
+                    if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                        renderModelSelectorOptions({ preserveSearch: true });
+                    }
+                });
+                keyRow.appendChild(clearBtn);
+            }
+
+            const modelForm = document.createElement('form');
+            modelForm.className = 'flex items-center gap-1.5';
+            const addModelBtn = document.createElement('button');
+            addModelBtn.type = 'submit';
+            addModelBtn.dataset.byokCustomEpAdd = '1';
+            addModelBtn.textContent = 'Add model';
+            addModelBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
+            modelForm.append(modelInput, addModelBtn);
+            modelForm.addEventListener('submit', (ev) => {
+                ev.preventDefault();
+                const res = addCustomEndpointModel(modelInput.value);
+                if (!res.ok) {
+                    showToast(res.error, 'error');
+                    return;
+                }
+                modelInput.value = '';
+                renderByokModal();
+                showToast(`Added ${res.id}`);
+                if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                    renderModelSelectorOptions({ preserveSearch: true });
+                }
+            });
+
+            const chipList = document.createElement('div');
+            chipList.className = 'flex flex-wrap gap-1.5';
+            chipList.dataset.byokCustomEpList = '1';
+            cp.models.forEach((rawId) => {
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 text-[11px] font-mono text-ink bg-surface dark:bg-canvas/50 border border-hairline rounded-full';
+                const txt = document.createElement('span');
+                txt.textContent = rawId;
+                const rm = document.createElement('button');
+                rm.type = 'button';
+                rm.className = 'w-4 h-4 rounded-full inline-flex items-center justify-center text-muted hover:text-danger hover:bg-danger/10';
+                rm.setAttribute('aria-label', `Remove custom model ${rawId}`);
+                rm.textContent = '×';
+                rm.addEventListener('click', () => {
+                    removeCustomEndpointModel(rawId);
+                    renderByokModal();
+                    if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                        renderModelSelectorOptions({ preserveSearch: true });
+                    }
+                });
+                chip.append(txt, rm);
+                chipList.appendChild(chip);
+            });
+
+            card.append(topRow, presetRow, fieldsRow, keyRow, modelForm, chipList, statusEl);
+            dom.byokCustomProviderBox.appendChild(card);
+        }
+
         if (dom.byokCustomModelStatus) {
             const count = st.customOpenRouterModels.length;
             if (!st.keys.openrouter && count > 0) {
@@ -1717,6 +1953,8 @@ function initApp() {
     };
 
     dom.byokBtn?.addEventListener('click', () => {
+        if (dom.profileMenu) dom.profileMenu.classList.add('hidden');
+        dom.profileMenuBtn?.setAttribute('aria-expanded', 'false');
         closeSettingsModal();
         renderByokModal();
         openByokModal();

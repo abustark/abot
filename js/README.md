@@ -12,7 +12,7 @@ These are the **live application modules** (Phase 2 de-monolithization). They ar
 | File | Owns | Imports |
 |---|---|---|
 | `config.js` | `APP_VERSION`, `PROVIDER_COLORS`, `getProviderColor`, `MODEL_CONFIG`, `GUEST_MESSAGE_LIMIT`, `modelCapabilities`, `DEFAULT_SYSTEM_PROMPT`, `LEGACY_SYSTEM_PROMPTS`, `resolveSystemPrompt`, `SYSTEM_PROMPTS`, `WORK_PROMPTS`, `FUN_PROMPTS` | — |
-| `byok.js` | Client-only BYOK key storage (`sessionStorage` / `localStorage`), masking, `BYOK only` & sign-out prefs, provider resolution, and custom OpenRouter model IDs | — |
+| `byok.js` | Client-only BYOK key storage (`sessionStorage` / `localStorage`), masking, `BYOK only` & sign-out prefs, custom OpenRouter IDs, and 5th custom OpenAI-compatible HTTPS provider config/presets | — |
 | `dom.js` | element registry `dom` + `initDomExtras()` | — |
 | `state.js` | shared mutable `state` (chats, activeChatId, abortController, activeStreams, auth/db handles, …) | — |
 | `wasm-engine.js` | `initWasmEngine`, `renderMarkdownDual`, `searchChatsDual`, `encryptVaultDual`, `decryptVaultDual` (Rust WebAssembly dual-engine bridge, Vault v2) | utils |

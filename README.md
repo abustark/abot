@@ -42,7 +42,7 @@
 
 **Multi-model core**
 - 34 live models across **Google Gemini** (direct SSE streaming), **Groq**, **NVIDIA NIM**, and **OpenRouter** free tier
-- **Hybrid BYOK (Bring Your Own Key)** — optional client-only keys (`sessionStorage` by default or `localStorage`, masked display, read-only key check, **BYOK only** switch, and sign-out cleanup) passed per request over HTTPS (`X-Provider-Key`) strictly to the matching provider, plus custom OpenRouter model IDs when an OpenRouter key is configured
+- **Hybrid BYOK (Bring Your Own Key)** — optional client-only keys for **Gemini**, **Groq**, **NVIDIA NIM**, **OpenRouter**, plus a **5th custom OpenAI-compatible HTTPS provider** (DeepSeek, Qwen, Kimi, OpenCode, Cline, or any endpoint) in the **Account menu**, with SSRF-hardened stateless `X-Provider-Key` pass-through, masked display, read-only key checks, **BYOK only** switch, and custom OpenRouter/endpoint model IDs
 - **OpenRouter Auto (Free)** — an auto-failover router that picks the best available free model
 - Per-provider identity colors, per-chat model theming, and live **Thinking** + **Web Search** toggles with capability gating
 

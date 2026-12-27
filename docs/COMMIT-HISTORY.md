@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.8`** (current head is `3.3.7`)
+> - **`main` → `3.3.9`** (current head is `3.3.8`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,17 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.8 - Custom OpenAI-compatible BYOK provider, account menu placement, speed & scroll fixes
+- **Date**: 2026-12-27
+- **Why**: expose BYOK directly in the account menu with a 5th custom OpenAI-compatible provider option (DeepSeek, Qwen, Kimi, OpenCode, Cline, or any HTTPS endpoint), hide the blinking cursor until text streams, unlock auth-page scrolling after sign-out, remove multi-second waits on model switches and sign-in, and fix the `HTMLElement` jsdom CI failure from `3.3.7`.
+- **Changes (`index.html`, `src/input.css`, `dist/output.css`, `js/config.js`, `js/byok.js`, `js/dom.js`, `js/auth.js`, `js/chat.js`, `js/app.js`, `lib/chat-security.js`, `lib/chat-providers.js`, `api/chat.js`, `server.js`, `tests/chat-security.test.js`, `tools/interaction-test.js`, `README.md`, `js/README.md`, `docs/PROJECT-INFO.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Moved **API keys (BYOK)** out of **Settings** into the username/account menu (`#profileMenu`) right above **Settings**.
+  - Added a 5th **Other OpenAI-Compatible API** option with one-click presets (DeepSeek, Qwen, Kimi, OpenCode, Cline), custom HTTPS base URL, API key, model IDs (`custom/<model-id>`), read-only `/models` test, and strict SSRF protections (`validateCustomBaseUrl`, DNS public-IP lookup, private/loopback/metadata/IPv4-mapped IPv6 blocking, `redirect: 'manual'`).
+  - Added `.blinking-cursor.hidden { display: none; }` so unlayered CSS no longer overrides Tailwind's `.hidden` utility while the dotted `A` loader is shown before text begins streaming.
+  - Changed `#auth-section` from `overflow-hidden` to `overflow-x-hidden` and added `resetShellOverlays()` in `js/auth.js` to clear `body`/`html` overflow locks, close the mobile sidebar and open modals, and scroll to top on sign-out.
+  - Made model switching and `createNewChat()` optimistic, lifted the splash loader immediately after mounting the app shell, skipped redundant cloud chat reads on fresh guest sign-ins, added immediate button feedback on guest sign-in, and tightened the Firestore load timeout to `6s`.
+  - Replaced `instanceof HTMLElement` with a duck-typed `typeof active.blur === 'function'` guard in `js/chat.js` to resolve the `3.3.7` jsdom CI failure.
 
 ### 3.3.7 - Clear composer focus glow immediately on send
 - **Date**: 2026-12-27

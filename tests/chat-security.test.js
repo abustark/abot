@@ -93,7 +93,7 @@ assert(E(anonUser).allowed === true, 'anonymous guest user allowed');
 // api/chat.js + server.js destructure these names from the lib; if the lib
 // loses one (sandbox resets have done exactly this), production 500s with
 // "X is not a function" on every provider error. Verify presence + behavior.
-const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'sanitizeProviderKey', 'sanitizeByokProvider', 'resolveCatalogProvider', 'isValidCustomOpenRouterModelId', 'BYOK_PROVIDERS', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
+const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'sanitizeProviderKey', 'sanitizeByokProvider', 'resolveCatalogProvider', 'isValidCustomOpenRouterModelId', 'isValidCustomEndpointModel', 'isPrivateOrReservedIp', 'validateCustomBaseUrl', 'BYOK_PROVIDERS', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
 for (const name of REQUIRED_API) {
   assert(sec[name] !== undefined, `lib export drift: ${name} missing`);
 }
@@ -157,6 +157,32 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
     assert(byokErrOut.includes('personal API key'), 'BYOK 401 error message references personal API key');
     const badProv = await prov.testProviderKey({ provider: 'unknown', apiKey: 'sk-test1234567890' });
     assert(!badProv.ok && badProv.status === 400, 'testProviderKey rejects unsupported provider');
+
+    // --- 5th custom OpenAI-compatible provider & SSRF guards (3.3.8) ---
+    assert(sec.sanitizeByokProvider('custom') === 'custom', 'provider sanitizer allows custom');
+    assert(sec.validateCustomBaseUrl('https://api.deepseek.com/v1/chat/completions/').url === 'https://api.deepseek.com/v1', 'custom base URL normalizes trailing /chat/completions');
+    for (const badUrl of [
+      'http://api.deepseek.com/v1',
+      'https://localhost/v1',
+      'https://127.0.0.1/v1',
+      'https://169.254.169.254/latest',
+      'https://10.0.0.1/v1',
+      'https://192.168.1.5/v1',
+      'https://100.100.100.200/v1',
+      'https://[::1]/v1',
+      'https://user:pass@api.deepseek.com/v1',
+      'https://api.deepseek.com/v1?x=1',
+      'https://2130706433/v1',
+    ]) {
+      assert(!sec.validateCustomBaseUrl(badUrl).ok, `SSRF guard blocks ${badUrl}`);
+    }
+    assert(sec.isPrivateOrReservedIp('::ffff:127.0.0.1'), 'IPv4-mapped loopback IP blocked');
+    assert(!V({ model: 'custom/deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }).ok, 'custom endpoint model blocked without allowCustomEndpoint');
+    assert(V({ model: 'custom/deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomEndpoint: true }).ok, 'custom endpoint model accepted with allowCustomEndpoint');
+    assert(V({ model: 'custom/deepseek-ai/DeepSeek-V3', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomEndpoint: true }).ok, 'custom endpoint nested model ID accepted');
+    assert(!V({ model: 'custom/../secret', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomEndpoint: true }).ok, 'custom endpoint blocks path traversal');
+    const ssrfProbe = await prov.testProviderKey({ provider: 'custom', apiKey: 'sk-test1234567890', customBaseUrl: 'https://127.0.0.1/v1' });
+    assert(!ssrfProbe.ok && ssrfProbe.status === 400, 'testProviderKey blocks loopback custom endpoint');
   }
 
   const brokenFirestore = { collection: () => ({ doc: () => ({}) }), runTransaction: async () => { throw new Error('offline'); } };

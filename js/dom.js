@@ -118,6 +118,7 @@ dom.byokOnlyToggle = document.getElementById('byokOnlyToggle');
 dom.byokRememberToggle = document.getElementById('byokRememberToggle');
 dom.byokClearOnSignOutToggle = document.getElementById('byokClearOnSignOutToggle');
 dom.byokProviderList = document.getElementById('byokProviderList');
+dom.byokCustomProviderBox = document.getElementById('byokCustomProviderBox');
 dom.byokCustomModelForm = document.getElementById('byokCustomModelForm');
 dom.byokCustomModelInput = document.getElementById('byokCustomModelInput');
 dom.byokAddModelBtn = document.getElementById('byokAddModelBtn');

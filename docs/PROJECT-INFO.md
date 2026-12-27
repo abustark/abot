@@ -3,7 +3,7 @@
 > **Purpose:** a concise, factual reference sheet for writing a resume "Projects"
 > entry, a portfolio summary, a LinkedIn post, or interview talking points for
 > ABot — without reading the code.
-> **Current as of:** **v3.3.6** · 2026-12-27 · branch `main`.
+> **Current as of:** **v3.3.8** · 2026-12-27 · branch `main`.
 
 ---
 
@@ -61,8 +61,8 @@
 | Live site | https://abot-ai.vercel.app/ |
 | Source | private GitHub repo `abustark/abot` (access on request) |
 | License | private, all rights reserved (`"license": "UNLICENSED"`); site footer © 2026 ABu |
-| Version | **3.3.6** (2026-12-27) |
-| Status | Actively maintained. Features live 34-model routing (OpenRouter mandatory-reasoning `{ exclude: true }` fix), hybrid stateless BYOK (`X-Provider-Key`, **BYOK only** toggle, read-only key test, custom OpenRouter model IDs), compiled Rust Wasm subsystem, auto-formatted Thinking/Web Search drawers with per-model toggle reset & locked-chip touch toasts, derived code-block filenames & elevated dark/light syntax cards, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, static mobile zoom lock, FedCM preconnect, OpenGraph/Twitter link previews, and optional paid-tier production security (`PAID_MODE`) |
+| Version | **3.3.8** (2026-12-27) |
+| Status | Actively maintained. Features live 34-model routing (OpenRouter mandatory-reasoning `{ exclude: true }` fix), hybrid stateless BYOK in the account menu (4 built-in providers + SSRF-hardened 5th custom OpenAI-compatible HTTPS endpoint for DeepSeek/Qwen/Kimi/OpenCode/Cline, **BYOK only** toggle, read-only key test, custom OpenRouter model IDs), instant optimistic model switching and guest boot, compiled Rust Wasm subsystem, auto-formatted Thinking/Web Search drawers with per-model toggle reset & locked-chip touch toasts, derived code-block filenames & elevated dark/light syntax cards, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, static mobile zoom lock, FedCM preconnect, OpenGraph/Twitter link previews, and optional paid-tier production security (`PAID_MODE`) |
 | Stack | Vanilla ES modules · Tailwind 3.4 (compiled) · Rust (Wasm32) Systems Engine · Vercel serverless + Express mirror · Firebase Auth/Firestore · 4 AI providers |
 
 **One-liners (pick by context):**
@@ -113,7 +113,7 @@
 | Types | TypeScript (check-only) | ^5.9.3 | `tsc -p jsconfig.json` (`allowJs`) |
 | Lint | ESLint | ^9.39.5 + `@eslint/js` + `globals` | `bun run lint`, pre-commit hook |
 | Hosting (prod) | Vercel Serverless | `api/chat.js`, `maxDuration 60` | Production deployment |
-| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.3.6 head |
+| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.3.8 head |
 | CI | GitHub Actions | `.github/workflows/ci.yml` | Runs `bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on pushes to `main` |
 
 ---
@@ -149,7 +149,7 @@
 13. **Auth page as a product demo** — three-model rotating reply thread over four real developer prompts with responsive mobile layout.
 14. **PWA** — `manifest` (standalone, `#141210`), service worker `abot-cache-v100` precaching 33 assets including all 7 self-hosted fonts (same-origin GET only, skips `/api/`), non-disruptive update toast, safe-area insets, static mobile zoom lock + zoom-guarded `--kb-h` keyboard dock, diagnostics & offline cache reset modal.
 15. **Chrome details** — toast stack with swipe-dismiss, skeleton shimmer, tooltips, dark/light pre-paint theme guard + View-Transition crossfade, optional 10 ms mobile haptic tick.
-16. **Security, Hybrid BYOK & Paid-Key Mode** — strict CSP, security headers, Firebase JWT + email gate, `MAX_OUTPUT_TOKENS` ceiling, optional stateless BYOK (`X-Provider-Key`, **BYOK only** switch, read-only `{ action: 'testKey' }` probe, custom OpenRouter model IDs gated strictly to OpenRouter BYOK keys), optional `PAID_MODE=true` strict `ALLOWED_MODEL_IDS` allowlist + guest caps, optional Upstash Redis distributed rate limiting.
+16. **Security, Hybrid BYOK & Paid-Key Mode** — strict CSP, security headers, Firebase JWT + email gate, `MAX_OUTPUT_TOKENS` ceiling, optional stateless BYOK in the account menu (`X-Provider-Key`, **BYOK only** switch, read-only `{ action: 'testKey' }` probe, custom OpenRouter model IDs, SSRF-hardened 5th custom OpenAI-compatible HTTPS provider with DNS public-IP validation and `redirect: 'manual'`), optional `PAID_MODE=true` strict `ALLOWED_MODEL_IDS` allowlist + guest caps, optional Upstash Redis distributed rate limiting.
 
 ---
 

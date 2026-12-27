@@ -15,6 +15,7 @@ const {
     sanitizeProviderKey,
     sanitizeByokProvider,
     resolveCatalogProvider,
+    validateCustomBaseUrl,
     MemoryRateLimiter,
     clientIp,
     checkDistributedRateLimit,
@@ -224,6 +225,7 @@ app.post('/api/chat', checkAuth, async (req, res) => {
     const byokKey = keyCheck.key;
     const byokOnly = req.headers['x-byok-only'] === 'true';
     const byokProvider = sanitizeByokProvider(req.headers['x-byok-provider']);
+    const customBaseUrlHeader = typeof req.headers['x-byok-base-url'] === 'string' ? req.headers['x-byok-base-url'].trim() : '';
 
     // Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis or Firestore Admin)
     const isGuest = !!(req.user && req.user.firebase && req.user.firebase.sign_in_provider === 'anonymous');
@@ -248,21 +250,40 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         if (!byokKey) {
             return res.status(400).json({ error: 'API key is required in X-Provider-Key header.' });
         }
-        const testResult = await testProviderKey({ provider, apiKey: byokKey });
+        const testResult = await testProviderKey({ provider, apiKey: byokKey, customBaseUrl: customBaseUrlHeader });
         return res.status(200).json(testResult);
     }
 
     // Shared validation & limits
+    const isCustomEndpointReq = byokProvider === 'custom';
+    let validatedCustomBaseUrl = '';
+    if (isCustomEndpointReq) {
+        if (!byokKey) {
+            return res.status(400).json({ error: 'API key is required for custom endpoints.' });
+        }
+        const urlCheck = validateCustomBaseUrl(customBaseUrlHeader);
+        if (!urlCheck.ok) {
+            return res.status(400).json({ error: urlCheck.error });
+        }
+        validatedCustomBaseUrl = urlCheck.url;
+    }
     const allowCustomOpenRouter = !!byokKey && byokProvider === 'openrouter';
-    const v = validateChatRequest(req.body, { allowCustomOpenRouter });
+    const v = validateChatRequest(req.body, {
+        allowCustomOpenRouter,
+        allowCustomEndpoint: isCustomEndpointReq && !!validatedCustomBaseUrl,
+    });
     if (!v.ok) {
         return res.status(v.code).json({ error: v.message });
     }
-    const forceOpenRouter = allowCustomOpenRouter && !ALLOWED_MODEL_IDS.has(v.model);
+    const isCustomEndpointModel = v.model.startsWith('custom/');
+    const forceOpenRouter = !isCustomEndpointModel && allowCustomOpenRouter && !ALLOWED_MODEL_IDS.has(v.model);
+    if (isCustomEndpointModel && (!byokKey || !validatedCustomBaseUrl)) {
+        return res.status(400).json({ error: 'Custom endpoint requires both an API key and HTTPS base URL.' });
+    }
     if (byokOnly && !byokKey) {
         return res.status(400).json({ error: 'BYOK-only mode requires an API key for the selected provider.' });
     }
-    if (byokKey && byokProvider && !forceOpenRouter && byokProvider !== resolveCatalogProvider(v.model)) {
+    if (byokKey && byokProvider && !forceOpenRouter && !isCustomEndpointModel && byokProvider !== resolveCatalogProvider(v.model)) {
         return res.status(400).json({ error: 'API key provider does not match the selected model.' });
     }
     const guestPolicy = enforcePaidGuestPolicy({
@@ -288,6 +309,7 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         overrideApiKey: byokKey,
         allowServerFallback: !byokOnly,
         forceOpenRouter,
+        customBaseUrl: validatedCustomBaseUrl,
     });
 });
 

@@ -6,7 +6,7 @@
 
 import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
 import { MODEL_CONFIG } from './config.js';
-import { formatCustomModelName, getByokProviderLabel, getProviderForModel, isCustomOpenRouterModel, readByokState } from './byok.js';
+import { formatCustomModelName, getByokProviderLabel, getProviderForModel, isConfiguredCustomEndpointModel, isCustomEndpointModel, isCustomOpenRouterModel, readByokState, stripCustomEndpointPrefix } from './byok.js';
 import { CONTEXT_WINDOW_MESSAGES, applyModelColorTheme, closeSidebar, requestVaultPassphrase, showGuestLimitModal, syncComposerChips, updateComposerMeta } from './ui.js';
 import { dom } from './dom.js';
 import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
@@ -431,7 +431,7 @@ export const loadUserChatsFromFirestore = async (userId) => {
         // never lifts. Cap the read so the app always reaches a usable state.
         let loadTimer;
         const timeoutPromise = new Promise((_, reject) => {
-            loadTimer = setTimeout(() => reject(new Error('Firestore load timed out')), 10000);
+            loadTimer = setTimeout(() => reject(new Error('Firestore load timed out')), 6000);
         });
         const snapshot = await Promise.race([
             chatsCollectionRef.orderBy('id', 'desc').get(),
@@ -490,7 +490,7 @@ export const exportChatMarkdown = (chatId) => {
     (chat.messages || []).forEach((msg) => {
         if (msg.isError) return;
         const modelLabel = msg.role === 'assistant'
-            ? (MODEL_CONFIG[msg.model]?.name || (isCustomOpenRouterModel(msg.model) ? formatCustomModelName(msg.model) : (msg.model || 'AI')))
+            ? (MODEL_CONFIG[msg.model]?.name || ((isCustomOpenRouterModel(msg.model) || isCustomEndpointModel(msg.model)) ? formatCustomModelName(stripCustomEndpointPrefix(msg.model)) : (msg.model || 'AI')))
             : null;
         lines.push(msg.role === 'user' ? '### You' : `### ${modelLabel}`, '');
         if (msg.role === 'assistant' && msg.thinking) {
@@ -527,7 +527,7 @@ export const exportChatHtml = (chatId) => {
     const bodyRows = (chat.messages || []).map((msg) => {
         if (msg.isError) return '';
         const isUser = msg.role === 'user';
-        const label = isUser ? 'You' : (MODEL_CONFIG[msg.model]?.name || (isCustomOpenRouterModel(msg.model) ? formatCustomModelName(msg.model) : (msg.model || 'AI')));
+        const label = isUser ? 'You' : (MODEL_CONFIG[msg.model]?.name || ((isCustomOpenRouterModel(msg.model) || isCustomEndpointModel(msg.model)) ? formatCustomModelName(stripCustomEndpointPrefix(msg.model)) : (msg.model || 'AI')));
         const cleaned = isUser ? escapeHtmlStr(msg.content) : renderMarkdownDual(splitInlineThinkTags(msg.content).cleanContent);
         const thinkingHtml = !isUser && msg.thinking
             ? `<details class="think"><summary>Thought process</summary><div>${renderMarkdownDual(String(msg.thinking))}</div></details>`
@@ -1305,11 +1305,15 @@ export const createNewChat = async () => {
             messages: []
         };
 
-        await state.db.collection('users').doc(currentUser.uid).collection('chats').doc(newChatId).set(newChatData);
-
+        // Optimistic update so guest/first-login and New Chat feel instant.
         state.chats[newChatId] = newChatData;
-
         switchChat(newChatId);
+
+        const saveOp = state.db.collection('users').doc(currentUser.uid).collection('chats').doc(newChatId).set(newChatData);
+        Promise.resolve(saveOp).catch((error) => {
+            console.error("Error creating new chat in Firestore:", error);
+            showToast("Couldn't sync new chat yet — check connection.", "error");
+        });
 
     } catch (error) {
         console.error("Error creating new chat in Firestore:", error);
@@ -1768,9 +1772,11 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     // CORE LOGIC: Use the message's own model, or fall back to the chat's current model.
     const activeMsgModel = messageModel || currentChat.model;
     const modelConf = MODEL_CONFIG[activeMsgModel]
-        || (isCustomOpenRouterModel(activeMsgModel)
-            ? { name: formatCustomModelName(activeMsgModel), color: 'openrouter-free' }
-            : { name: activeMsgModel && activeMsgModel.includes('/') ? formatCustomModelName(activeMsgModel) : 'AI', color: 'indigo-600' });
+        || (isCustomEndpointModel(activeMsgModel)
+            ? { name: formatCustomModelName(stripCustomEndpointPrefix(activeMsgModel)), color: 'custom' }
+            : isCustomOpenRouterModel(activeMsgModel)
+                ? { name: formatCustomModelName(activeMsgModel), color: 'openrouter-free' }
+                : { name: activeMsgModel && activeMsgModel.includes('/') ? formatCustomModelName(activeMsgModel) : 'AI', color: 'indigo-600' });
     const providerColor = getProviderColor(activeMsgModel);
 
     let messageContent;
@@ -2020,16 +2026,24 @@ export const sendMessage = async () => {
 
     const currentChat = state.chats[state.activeChatId];
     if (!currentChat) return;
-    const isCustomOR = !MODEL_CONFIG[currentChat.model] && isCustomOpenRouterModel(currentChat.model);
+    const isCustomEndpoint = isCustomEndpointModel(currentChat.model);
+    const isCustomOR = !isCustomEndpoint && !MODEL_CONFIG[currentChat.model] && isCustomOpenRouterModel(currentChat.model);
     const byokState = readByokState();
     const byokProvider = getProviderForModel(currentChat.model, isCustomOR);
-    const byokKey = byokState.keys[byokProvider] || '';
+    const byokKey = isCustomEndpoint
+        ? (byokState.customProvider.apiKey || '')
+        : (byokState.keys[byokProvider] || '');
+    const byokBaseUrl = isCustomEndpoint ? (byokState.customProvider.baseUrl || '') : '';
+    if (isCustomEndpoint && (!byokKey || !byokBaseUrl)) {
+        showToast('Configure your custom provider endpoint & API key in Account → API keys (BYOK).', 'error');
+        return;
+    }
     if (isCustomOR && !byokKey) {
-        showToast(`Add your OpenRouter API key in Settings → API keys (BYOK) to use ${currentChat.model}.`, 'error');
+        showToast(`Add your OpenRouter API key in Account → API keys (BYOK) to use ${currentChat.model}.`, 'error');
         return;
     }
     if (byokState.byokOnly && !byokKey) {
-        showToast(`BYOK-only mode is on. Add a ${getByokProviderLabel(byokProvider)} key in Settings → API keys (BYOK).`, 'error');
+        showToast(`BYOK-only mode is on. Add a ${getByokProviderLabel(byokProvider)} key in Account → API keys (BYOK).`, 'error');
         return;
     }
     const targetChatId = String(currentChat.id || state.activeChatId);
@@ -2158,8 +2172,9 @@ export const sendMessage = async () => {
         dom.messageInput.focus();
     } else {
         dom.messageInput.blur();
-        if (document.activeElement instanceof HTMLElement && composerBox?.contains(document.activeElement)) {
-            document.activeElement.blur();
+        const active = document.activeElement;
+        if (active && typeof active.blur === 'function' && composerBox?.contains(active)) {
+            active.blur();
         }
     }
     composerBox?.classList.remove('composer-focused');
@@ -2286,7 +2301,12 @@ export const sendMessage = async () => {
         };
         if (byokKey) reqHeaders['X-Provider-Key'] = byokKey;
         if (byokState.byokOnly) reqHeaders['X-BYOK-Only'] = 'true';
-        if (isCustomOR) reqHeaders['X-BYOK-Provider'] = 'openrouter';
+        if (isCustomEndpoint) {
+            reqHeaders['X-BYOK-Provider'] = 'custom';
+            reqHeaders['X-BYOK-Base-Url'] = byokBaseUrl;
+        } else if (isCustomOR) {
+            reqHeaders['X-BYOK-Provider'] = 'openrouter';
+        }
 
         const response = await fetch('/api/chat', {
             method: 'POST',
@@ -2880,7 +2900,7 @@ export const renderActiveChat = () => {
     // longer in the catalog (e.g. the pre-2.0.30 bare NVIDIA ids like
     // 'z-ai/glm-5.3', re-keyed under the 'nvidia/' routing prefix) would keep
     // sending a dead id to the wrong provider on every message.
-    if (!MODEL_CONFIG[chat.model] && !isCustomOpenRouterModel(chat.model)) {
+    if (!MODEL_CONFIG[chat.model] && !isCustomOpenRouterModel(chat.model) && !isConfiguredCustomEndpointModel(chat.model)) {
         chat.model = Object.keys(MODEL_CONFIG)[0];
         const cu = state.auth.currentUser;
         if (cu && state.db) {
@@ -2933,7 +2953,11 @@ export const renderActiveChat = () => {
     // Update header elements
     if (dom.headerChatTitle) dom.headerChatTitle.textContent = chat.name;
     dom.modelSelectorLabel.textContent = MODEL_CONFIG[chat.model]?.name
-        || (isCustomOpenRouterModel(chat.model) ? formatCustomModelName(chat.model) : 'Select Model');
+        || (isCustomEndpointModel(chat.model)
+            ? formatCustomModelName(stripCustomEndpointPrefix(chat.model))
+            : isCustomOpenRouterModel(chat.model)
+                ? formatCustomModelName(chat.model)
+                : 'Select Model');
     applyModelColorTheme(chat.model);
     syncComposerChips();
     syncStreamControlsForActiveChat();

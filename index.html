@@ -195,7 +195,7 @@
     </div>
 
     <!-- This is the content, stacked on top of the backdrop. -->
-    <section id="auth-section" class="relative z-10 flex flex-col items-center justify-center w-full min-h-screen p-4 sm:p-6 overflow-hidden"
+    <section id="auth-section" class="relative z-10 flex flex-col items-center justify-center w-full min-h-screen p-4 sm:p-6 overflow-x-hidden"
         style="display: none;">
         <!-- 2.4.1: twinkling sparkle field. 2.6.2: two very slow colour fields
              and a cached SVG grain tile give the field depth — radial gradients
@@ -528,6 +528,15 @@
                         <input type="checkbox" id="timestampsToggle" class="peer sr-only" aria-label="Show timestamps">
                         <span class="switch" aria-hidden="true"></span>
                     </label>
+                    <button type="button" id="byokBtn" role="menuitem" class="menu-row">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                            </svg>
+                            <span>API keys (BYOK)</span>
+                        </span>
+                        <span id="byokStatusBadge" class="byok-badge hidden" aria-hidden="true"></span>
+                    </button>
                     <button type="button" id="settingsBtn" role="menuitem" class="menu-row">
                         <span class="menu-label">
                             <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
@@ -1004,19 +1013,6 @@
                     </button>
                 </div>
                 <div class="space-y-1">
-                    <div class="px-3 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted/80">Providers</div>
-                    <button type="button" id="byokBtn" class="menu-row rounded-xl">
-                        <span class="menu-label">
-                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
-                            </svg>
-                            <span>API keys (BYOK)</span>
-                        </span>
-                        <span id="byokStatusBadge" class="byok-badge hidden" aria-hidden="true"></span>
-                    </button>
-                </div>
-                <div class="h-px bg-hairline/60 mx-2"></div>
-                <div class="space-y-1">
                     <div class="px-3 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted/80">Data &amp; Backup</div>
                     <button type="button" id="importChatBtn" class="menu-row rounded-xl">
                         <span class="menu-label">
@@ -1115,6 +1111,7 @@
                 <div class="h-px bg-hairline/60"></div>
 
                 <div id="byokProviderList" class="space-y-3"></div>
+                <div id="byokCustomProviderBox" class="space-y-2"></div>
 
                 <div class="h-px bg-hairline/60"></div>
 
