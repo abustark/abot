@@ -87,14 +87,23 @@ export default async function handler(req, res) {
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });
     }
 
-    // --- Explicit body size guard matching server.js express.json({ limit: '256kb' }) ---
+    // --- Explicit body size guard: 256 KB default, up to 3.5 MB only for BYOK attachments ---
+    const maxBodyBytes = byokKey ? 3670016 : 262144;
     const contentLength = Number(req.headers['content-length'] || 0);
-    if (contentLength > 262144) {
-        return res.status(413).json({ error: 'Request body too large' });
+    if (contentLength > maxBodyBytes) {
+        return res.status(413).json({
+            error: byokKey
+                ? 'Request body too large (max 3.5 MB with attachments).'
+                : 'Request body too large. Add a BYOK key to attach files or images.',
+        });
     }
     try {
-        if (Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8') > 262144) {
-            return res.status(413).json({ error: 'Request body too large' });
+        if (Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8') > maxBodyBytes) {
+            return res.status(413).json({
+                error: byokKey
+                    ? 'Request body too large (max 3.5 MB with attachments).'
+                    : 'Request body too large. Add a BYOK key to attach files or images.',
+            });
         }
     } catch {
         return res.status(400).json({ error: 'Invalid JSON body' });
@@ -168,6 +177,7 @@ export default async function handler(req, res) {
         cleanedMessages: v.cleanedMessages,
         chatOptions: guestPolicy.chatOptions,
         chatParams: v.chatParams,
+        attachments: v.attachments,
         res,
         overrideApiKey: byokKey,
         allowServerFallback: !byokOnly,

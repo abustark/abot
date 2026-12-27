@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v100'; // 3.3.6: stateless hybrid BYOK + custom OpenRouter models
+const CACHE_NAME = 'abot-cache-v101'; // 3.4.4: BYOK-only image, PDF & text attachments
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -15,6 +15,7 @@ const STATIC_ASSETS = [
     '/js/app.js?v=p65',
     '/js/config.js',
     '/js/byok.js',
+    '/js/attachments.js',
     '/js/dom.js',
     '/js/palette.js',
     '/js/state.js',

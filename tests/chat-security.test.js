@@ -93,7 +93,7 @@ assert(E(anonUser).allowed === true, 'anonymous guest user allowed');
 // api/chat.js + server.js destructure these names from the lib; if the lib
 // loses one (sandbox resets have done exactly this), production 500s with
 // "X is not a function" on every provider error. Verify presence + behavior.
-const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'sanitizeProviderKey', 'sanitizeByokProvider', 'resolveCatalogProvider', 'isValidCustomOpenRouterModelId', 'isValidCustomEndpointModel', 'isPrivateOrReservedIp', 'validateCustomBaseUrl', 'sanitizeChatParams', 'BYOK_PROVIDERS', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
+const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'sanitizeProviderKey', 'sanitizeByokProvider', 'resolveCatalogProvider', 'isValidCustomOpenRouterModelId', 'isValidCustomEndpointModel', 'isPrivateOrReservedIp', 'validateCustomBaseUrl', 'validateAttachments', 'sanitizeChatParams', 'BYOK_PROVIDERS', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
 for (const name of REQUIRED_API) {
   assert(sec[name] !== undefined, `lib export drift: ${name} missing`);
 }
@@ -194,6 +194,20 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
     assert(V({ model: 'custom/deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomEndpoint: true }).ok, 'multi-custom provider prefix model ID accepted');
     const badList = await prov.listProviderModels({ provider: 'custom', apiKey: 'sk-test1234567890', customBaseUrl: 'https://169.254.169.254/v1' });
     assert(!badList.ok && badList.status === 400, 'listProviderModels blocks metadata endpoint');
+
+    // --- 3.4.4: BYOK-only image, PDF & text attachments ---
+    const sampleImg = { kind: 'image', name: 'pic.png', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
+    assert(sec.validateAttachments([sampleImg], false).code === 403, 'attachments hard-blocked with 403 without BYOK key');
+    assert(sec.validateAttachments([sampleImg], true).ok, 'valid PNG attachment accepted with BYOK key');
+    assert(!sec.validateAttachments([{ kind: 'image', name: 'x.svg', mimeType: 'image/svg+xml', data: 'PHN2Zz4=' }], true).ok, 'SVG image attachment rejected');
+    assert(!sec.validateAttachments([sampleImg, sampleImg, sampleImg, sampleImg, sampleImg], true).ok, 'more than 4 attachments rejected');
+    assert(sec.validateAttachments([{ kind: 'pdf', name: 'doc.pdf', mimeType: 'application/pdf', data: 'JVBERi0=' }], true).ok, 'valid PDF attachment accepted with BYOK key');
+    assert(sec.validateAttachments([{ kind: 'text', name: '../notes.md', mimeType: 'text/markdown', text: '# Hello' }], true).attachments[0].name === '.._notes.md', 'attachment filename path separators scrubbed');
+    const origAttMsgs = [{ role: 'user', content: 'Describe this' }];
+    const mmMsgs = prov.applyAttachmentsToOpenAIMessages(origAttMsgs, [sampleImg]);
+    assert(Array.isArray(mmMsgs[0].content) && mmMsgs[0].content[1].type === 'image_url' && typeof origAttMsgs[0].content === 'string', 'OpenAI attachment helper formats image_url without mutating input');
+    const gAttPayload = prov.transformMessagesForGoogle([{ role: 'user', content: 'Summarize' }], {}, 2048, 'gemini-2.5-flash', null, [{ kind: 'pdf', name: 'doc.pdf', mimeType: 'application/pdf', data: 'JVBERi0=' }]);
+    assert(gAttPayload.contents[0].parts.some((p) => p.inlineData && p.inlineData.mimeType === 'application/pdf'), 'Gemini attaches PDF inlineData part');
   }
 
   const brokenFirestore = { collection: () => ({ doc: () => ({}) }), runTransaction: async () => { throw new Error('offline'); } };

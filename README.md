@@ -42,7 +42,7 @@
 
 **Multi-model core**
 - 34 live models across **Google Gemini** (direct SSE streaming), **Groq**, **NVIDIA NIM**, and **OpenRouter** free tier
-- **Hybrid BYOK (Bring Your Own Key)** — optional client-only keys for **Gemini**, **Groq**, **NVIDIA NIM**, **OpenRouter**, plus a **5th custom OpenAI-compatible HTTPS provider** (DeepSeek, Qwen, Kimi, OpenCode, Cline, or any endpoint) in the **Account menu**, with SSRF-hardened stateless `X-Provider-Key` pass-through, masked display, read-only key checks, **BYOK only** switch, and custom OpenRouter/endpoint model IDs
+- **Hybrid BYOK (Bring Your Own Key)** — optional client-only keys for **Gemini**, **Groq**, **NVIDIA NIM**, **OpenRouter**, plus **multiple saved custom OpenAI-compatible HTTPS providers** (DeepSeek, Qwen, Kimi, OpenCode, Cline, or any endpoint) in the **Account menu**, with SSRF-hardened stateless `X-Provider-Key` pass-through, masked display, read-only key checks & live **Fetch** model lists, **BYOK only** switch, per-chat parameter tuning, side-by-side 2-model **Compare**, and **BYOK-only image/PDF/text attachments**
 - **OpenRouter Auto (Free)** — an auto-failover router that picks the best available free model
 - Per-provider identity colors, per-chat model theming, and live **Thinking** + **Web Search** toggles with capability gating
 
@@ -70,7 +70,7 @@
 - Warm oxblood-and-bone design system with **Smoked Obsidian** dark-mode glass, double-edge specular rim on prompt preset chips, clean 360° circular rims on floating round buttons, composer focus glow that clears immediately on send, optimistic instant model switching, and static mobile zoom handling (`--kb-h` zoom guard + viewport lock)
 - Command palette (`Ctrl+K`), keyboard shortcuts (`Alt+N`, `Alt+/`, `?`), floating **Settings** card (import, Vault backup, haptics on touch, shortcuts on desktop, diagnostics)
 - Toast stack with swipe-dismiss, skeleton screens, tooltips, dark/light pre-paint theme guard
-- **Installable PWA**: manifest + service worker (`abot-cache-v100`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock
+- **Installable PWA**: manifest + service worker (`abot-cache-v101`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock
 
 ---
 
@@ -158,7 +158,7 @@ bun run watch:css       # in another terminal, if you're touching styles
 index.html            # app shell (single page)
 crates/               # Rust workspace (abot_core + abot_wasm Wasm bindings)
 vendor/               # marked, highlight.js, katex (woff2), mermaid, wasm/
-js/                   # 15 frontend ES modules (see js/README.md)
+js/                   # 16 frontend ES modules (see js/README.md)
 api/chat.js           # Vercel serverless proxy (production)
 server.js             # local dev mirror of api/chat.js
 lib/                  # shared backend security (chat-security.js) & provider router (chat-providers.js)

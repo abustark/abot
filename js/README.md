@@ -12,7 +12,8 @@ These are the **live application modules** (Phase 2 de-monolithization). They ar
 | File | Owns | Imports |
 |---|---|---|
 | `config.js` | `APP_VERSION`, `PROVIDER_COLORS`, `getProviderColor`, `MODEL_CONFIG`, `GUEST_MESSAGE_LIMIT`, `modelCapabilities`, `DEFAULT_SYSTEM_PROMPT`, `LEGACY_SYSTEM_PROMPTS`, `resolveSystemPrompt`, `SYSTEM_PROMPTS`, `WORK_PROMPTS`, `FUN_PROMPTS` | — |
-| `byok.js` | Client-only BYOK key storage (`sessionStorage` / `localStorage`), masking, `BYOK only` & sign-out prefs, custom OpenRouter IDs, and 5th custom OpenAI-compatible HTTPS provider config/presets | — |
+| `byok.js` | Client-only BYOK key storage (`sessionStorage` / `localStorage`), masking, `BYOK only` & sign-out prefs, custom OpenRouter IDs, and multiple saved custom OpenAI-compatible HTTPS providers | — |
+| `attachments.js` | BYOK-only client attachment prep (canvas image compression, PDF base64, UTF-8 text extraction, metadata-only Firestore stripping) | — |
 | `dom.js` | element registry `dom` + `initDomExtras()` | — |
 | `state.js` | shared mutable `state` (chats, activeChatId, abortController, activeStreams, auth/db handles, …) | — |
 | `wasm-engine.js` | `initWasmEngine`, `renderMarkdownDual`, `searchChatsDual`, `encryptVaultDual`, `decryptVaultDual` (Rust WebAssembly dual-engine bridge, Vault v2) | utils |

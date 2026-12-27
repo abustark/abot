@@ -7,6 +7,7 @@
 import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
 import { MODEL_CONFIG } from './config.js';
 import { formatCustomModelName, getByokProviderLabel, getProviderForModel, hasByokKeyForModel, isConfiguredCustomEndpointModel, isCustomEndpointModel, isCustomOpenRouterModel, readByokState, resolveCustomProviderForModel, stripCustomEndpointPrefix } from './byok.js';
+import { formatFileSize, stripAttachmentPayload } from './attachments.js';
 import { CONTEXT_WINDOW_MESSAGES, applyModelColorTheme, closeSidebar, requestVaultPassphrase, showGuestLimitModal, syncComposerChips, updateComposerMeta } from './ui.js';
 import { dom } from './dom.js';
 import { formatRelativeTime, formatResponseStats, isSpeaking, readResponseStatsPref, recordModelHealth, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
@@ -1882,6 +1883,9 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                             </div>
                         `;
     } else {
+        const attBadges = Array.isArray(message.attachments) && message.attachments.length
+            ? `<div class="msg-attachments">${message.attachments.map((a) => `<span class="msg-attachment-badge">${a.kind === 'image' ? 'IMG' : a.kind === 'pdf' ? 'PDF' : 'FILE'} · ${escapeHtmlStr(a.name || 'file')} (${escapeHtmlStr(formatFileSize(a.size))})</span>`).join('')}</div>`
+            : '';
         // --- USER MESSAGE: right-aligned soft-coral bubble (Gemini pattern) ---
         messageEl.innerHTML = `
                             <div class="message-container user-msg w-full flex justify-end mb-9 group">
@@ -1891,7 +1895,7 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                                         ${userActionsHtml}
                                     </div>
                                     <div class="min-w-0 max-w-full user-bubble bg-coral-soft px-4 py-2.5 text-[15px] leading-relaxed text-ink shadow-soft" tabindex="0">
-                                       <div class="prose dark:prose-invert max-w-none whitespace-pre-wrap">${messageContent}</div>
+                                       ${attBadges}<div class="prose dark:prose-invert max-w-none whitespace-pre-wrap">${messageContent}</div>
                                     </div>
                                 </div>
                             </div>
@@ -2036,7 +2040,9 @@ export const sendMessage = async () => {
         }
     }
 
-    const message = dom.messageInput.value.trim();
+    const pendingAttachments = Array.isArray(state.pendingAttachments) ? [...state.pendingAttachments] : [];
+    const rawMessage = dom.messageInput.value.trim();
+    const message = rawMessage || (pendingAttachments.length ? 'Analyze the attached file(s).' : '');
     if (!message || !state.activeChatId) return;
 
     const currentChat = state.chats[state.activeChatId];
@@ -2069,6 +2075,18 @@ export const sendMessage = async () => {
     if (byokState.byokOnly && !byokKey) {
         showToast(`BYOK-only mode is on. Add a ${getByokProviderLabel(byokProvider)} key in Account → API keys (BYOK).`, 'error');
         return;
+    }
+    if (pendingAttachments.length && !byokKey) {
+        showToast('File and image attachments require your own API key (BYOK).', 'error');
+        return;
+    }
+    if (pendingAttachments.some((a) => a.kind === 'pdf') && (isCustomEndpoint || isCustomOR || byokProvider !== 'google')) {
+        showToast('PDF attachments are supported on Google Gemini BYOK models. Switch to Gemini or attach a text file.', 'error');
+        return;
+    }
+    if (pendingAttachments.length) {
+        state.pendingAttachments = [];
+        window.__abotRenderAttachments?.();
     }
     const targetChatId = String(currentChat.id || state.activeChatId);
     const isCurrentActive = () => String(state.activeChatId) === targetChatId;
@@ -2128,7 +2146,11 @@ export const sendMessage = async () => {
     // 2.2.4 (audit): every message now carries ts (Date.now()) — rendered as a
     // relative time on AI rows; legacy messages without ts fall back to the
     // old render-time clock.
+    // Store lightweight attachment metadata only (never raw base64 in Firestore).
     const userMessage = { role: 'user', content: message, model: currentChat.model, ts: Date.now() };
+    if (pendingAttachments.length) {
+        userMessage.attachments = pendingAttachments.map(stripAttachmentPayload);
+    }
     appendMessage(userMessage, false, { index: currentChat.messages.length });
     currentChat.messages.push(userMessage);
     // 2.3.4: if this send leaves the new-chat landing, capture the landing
@@ -2340,6 +2362,11 @@ export const sendMessage = async () => {
         };
         if (byokKey && currentChat.params && typeof currentChat.params === 'object' && Object.keys(currentChat.params).length) {
             reqBody.params = currentChat.params;
+        }
+        if (byokKey && pendingAttachments.length) {
+            reqBody.attachments = pendingAttachments.map(({ kind, name, mimeType, data, text }) => (
+                kind === 'text' ? { kind, name, mimeType, text } : { kind, name, mimeType, data }
+            ));
         }
 
         // Launch optional parallel BYOK-only compare stream right beside the primary reply.

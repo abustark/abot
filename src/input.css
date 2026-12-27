@@ -3240,3 +3240,45 @@ html, body {
 .dark .byok-fetch-list {
     background-color: rgb(var(--c-canvas) / 0.45);
 }
+.attach-btn:hover {
+    background-color: rgb(var(--c-ink) / 0.06);
+}
+.dark .attach-btn:hover {
+    background-color: rgb(255 255 255 / 0.08);
+}
+.attachment-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 15rem;
+    padding: 0.2rem 0.35rem 0.2rem 0.25rem;
+    border-radius: 0.7rem;
+    font-size: 11px;
+    color: rgb(var(--c-ink));
+    background-color: rgb(var(--c-surface) / 0.85);
+    border: 1px solid rgb(var(--c-hairline) / 0.8);
+}
+.attachment-thumb {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.45rem;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+.msg-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.45rem;
+}
+.msg-attachment-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.14rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 11px;
+    color: rgb(var(--c-body));
+    background-color: rgb(var(--c-canvas) / 0.55);
+    border: 1px solid rgb(var(--c-hairline) / 0.65);
+}

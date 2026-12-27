@@ -8,6 +8,7 @@
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
 import { BYOK_PROVIDERS, CUSTOM_PROVIDER_PRESETS, addCustomOpenRouterModel, addCustomProviderModel, buildCustomEndpointModelId, clearAllByokKeys, clearByokKey, clearCustomProviderKeyById, formatCustomModelName, getActiveByokCount, getProviderForModel, hasByokKeyForModel, isCustomEndpointModel, maskApiKey, readByokState, removeCustomOpenRouterModel, removeCustomProvider, removeCustomProviderModel, setByokKey, setByokPref, stripCustomEndpointPrefix, upsertCustomProvider } from './byok.js';
+import { formatFileSize, readAttachmentsFromFiles } from './attachments.js';
 import { closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeModelParamsModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openModelParamsModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, syncByokBadge, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
@@ -2283,6 +2284,61 @@ function initApp() {
     dom.compareCloseBtn?.addEventListener('click', () => {
         state.compareEnabled = false;
         syncCompareSelect();
+    });
+
+    // --- BYOK-only image, PDF & text attachments ---
+    const renderAttachmentStrip = () => {
+        if (!dom.attachmentStrip) return;
+        const items = Array.isArray(state.pendingAttachments) ? state.pendingAttachments : [];
+        dom.attachmentStrip.innerHTML = '';
+        dom.attachmentStrip.classList.toggle('hidden', items.length === 0);
+        items.forEach((att, idx) => {
+            const chip = document.createElement('span');
+            chip.className = 'attachment-chip';
+            if (att.kind === 'image' && att.data) {
+                const img = document.createElement('img');
+                img.src = `data:${att.mimeType};base64,${att.data}`;
+                img.alt = att.name;
+                img.className = 'attachment-thumb';
+                chip.appendChild(img);
+            }
+            const label = document.createElement('span');
+            label.className = 'truncate';
+            label.textContent = `${att.name} (${formatFileSize(att.size)})`;
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'w-4 h-4 rounded-full inline-flex items-center justify-center text-muted hover:text-danger flex-shrink-0';
+            rm.setAttribute('aria-label', `Remove attachment ${att.name}`);
+            rm.textContent = '×';
+            rm.addEventListener('click', () => {
+                state.pendingAttachments.splice(idx, 1);
+                renderAttachmentStrip();
+            });
+            chip.append(label, rm);
+            dom.attachmentStrip.appendChild(chip);
+        });
+    };
+    window.__abotRenderAttachments = renderAttachmentStrip;
+
+    dom.attachBtn?.addEventListener('click', () => {
+        const activeModel = state.chats[state.activeChatId]?.model || '';
+        if (!hasByokKeyForModel(activeModel)) {
+            showToast('File and image attachments require a BYOK key for the selected model.', 'info');
+            return;
+        }
+        dom.attachInput?.click();
+    });
+    dom.attachInput?.addEventListener('change', async (e) => {
+        const files = e.target.files;
+        if (!files || !files.length) return;
+        if (!Array.isArray(state.pendingAttachments)) state.pendingAttachments = [];
+        const { added, errors } = await readAttachmentsFromFiles(files, state.pendingAttachments.length);
+        if (added.length) {
+            state.pendingAttachments.push(...added);
+            renderAttachmentStrip();
+        }
+        errors.forEach((msg) => showToast(msg, 'error'));
+        e.target.value = '';
     });
 
     dom.exportAllVaultBtn?.addEventListener('click', () => {

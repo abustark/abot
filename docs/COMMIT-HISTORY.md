@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.4`** (current head is `3.4.3`)
+> - **`main` → `3.4.5`** (current head is `3.4.4`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.4 - Add BYOK-only image, PDF, and text attachments
+- **Date**: 2026-12-27
+- **Why**: unlock multimodal image, PDF (Gemini BYOK), and text/code file attachments strictly for users supplying their own API keys, keeping shared free-tier quotas completely protected and Firestore documents lean.
+- **Changes (`js/attachments.js`, `lib/chat-security.js`, `lib/chat-providers.js`, `api/chat.js`, `server.js`, `index.html`, `js/dom.js`, `js/chat.js`, `js/app.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `tests/chat-security.test.js`, `README.md`, `js/README.md`, `docs/PROJECT-INFO.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added `js/attachments.js` with client-side canvas image compression (`<= 1536px`, `1.5 MB` cap), PDF base64 encoding (`2 MB` cap), UTF-8 text/code file extraction (`80,000` chars cap), max 4 attachments per message, and `stripAttachmentPayload()` so only metadata is saved to Firestore.
+  - Hard-gated attachments server-side in `validateAttachments()` (returns HTTP `403` when no valid `X-Provider-Key` is provided) and raised request body limit dynamically (`256 KB` default, up to `3.5 MB` strictly for BYOK requests).
+  - Formatted attachments for Gemini (`inlineData` for images and PDFs + text blocks) and OpenAI-compatible providers (`image_url` data URLs + text blocks), with a clear error when a PDF is sent to a non-Gemini model.
+  - Added composer attach button (`#attachBtn`), preview strip (`#attachmentStrip`), message metadata badges, SW precache `abot-cache-v101`, unit tests, and synced documentation.
 
 ### 3.4.3 - BYOK power suite, zero-cost UX polish, ESLint & CI v7 cleanup
 - **Date**: 2026-12-27

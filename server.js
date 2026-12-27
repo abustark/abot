@@ -138,7 +138,8 @@ app.use(generalLimiter);
 
 // NOTE: no cors() — the app is same-origin (frontend and API are served together)
 
-app.use(express.json({ limit: '256kb' }));
+// Parse up to 4 MB so validated BYOK multimodal requests work; free-tier requests stay capped at 256 KB post-auth below.
+app.use(express.json({ limit: '4mb' }));
 
 // --- Static serving: explicit allowlist ONLY ---
 // (Previously express.static('.') exposed server.js, package.json, .git/ ...)
@@ -241,6 +242,16 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });
     }
 
+    // Mirror api/chat.js body limit: 256 KB default, up to 3.5 MB only with a BYOK key
+    const maxBodyBytes = byokKey ? 3670016 : 262144;
+    if (Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8') > maxBodyBytes) {
+        return res.status(413).json({
+            error: byokKey
+                ? 'Request body too large (max 3.5 MB with attachments).'
+                : 'Request body too large. Add a BYOK key to attach files or images.',
+        });
+    }
+
     // Lightweight read-only BYOK verification & model list (zero AI token generation)
     if (req.body && (req.body.action === 'testKey' || req.body.action === 'listModels')) {
         const provider = sanitizeByokProvider(req.body.provider);
@@ -309,6 +320,7 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         cleanedMessages: v.cleanedMessages,
         chatOptions: guestPolicy.chatOptions,
         chatParams: v.chatParams,
+        attachments: v.attachments,
         res,
         overrideApiKey: byokKey,
         allowServerFallback: !byokOnly,
