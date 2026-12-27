@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.9`** (current head is `3.3.8`)
+> - **`main` → `3.3.10`** (current head is `3.3.9`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.9 - Lock auth preview height so sign-in card stays stationary
+- **Date**: 2026-12-27
+- **Why**: animated demo lines in `#auth-preview` wrapped to 2 lines while only 1 line (`1.5em`) was reserved, shifting the sign-in card position on both mobile and desktop during typing and prompt swaps.
+- **Changes (`src/input.css`, `dist/output.css`, `docs/COMMIT-HISTORY.md`)**:
+  - Reserved fixed vertical space on `.auth-preview-user` (`min-height: 3.6rem`), `.auth-preview-reply-text` (`min-height: 3em`), `.auth-preview-replies` (`min-height: 10.5rem`), and `.auth-preview-body` (`min-height: 14.75rem; contain: layout;`).
+  - Changed desktop `.auth-shell` / `.auth-card-wrap` alignment to `align-items: start` / `align-self: start` so the preview column stays independent of the sign-in card.
 
 ### 3.3.8 - Custom OpenAI-compatible BYOK provider, account menu placement, speed & scroll fixes
 - **Date**: 2026-12-27

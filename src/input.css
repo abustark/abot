@@ -383,9 +383,9 @@
            read as random, uneven gaps around the paragraph and the preview.
            Packing + centring the rows keeps the gap exactly 1.5rem. */
         align-content: center;
-        align-items: center;
+        align-items: start;
     }
-    .auth-card-wrap { align-self: center; }
+    .auth-card-wrap { align-self: start; }
 }
 
 /* Entrance: one-shot, runs while the splash teardown paints — CSS animation,
@@ -703,13 +703,17 @@
 
 .auth-preview-body {
     margin-top: 0.7rem;
+    min-height: 14.75rem;
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
+    contain: layout;
 }
 .auth-preview-user {
     display: flex;
     justify-content: flex-end;
+    align-items: flex-end;
+    min-height: 3.6rem;
     /* 2.7.0: the prompt rotates between cycles, so it fades while the replies
        are empty — a hard text swap on an always-visible bubble reads as a jump. */
     transition: opacity 220ms var(--ease-out);
@@ -728,6 +732,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    min-height: 10.5rem;
 }
 .auth-preview-reply {
     display: flex;
@@ -749,10 +754,9 @@
     border-radius: 9999px;
 }
 .auth-preview-reply-text {
-    /* One reserved line: every reply is short enough to fit one, so the typing
-       animation can never reflow the page — and rows keep an even rhythm
-       (a 3-line reserve here is what made the gaps look random). */
-    min-height: 1.5em;
+    /* Reserve two full lines so animated replies and line wraps never reflow
+       the page or shift the sign-in card on mobile or desktop. */
+    min-height: 3em;
     font-size: 12.5px;
     line-height: 1.5;
     color: rgb(var(--c-body));
