@@ -1727,13 +1727,13 @@ mark {
    slightly larger glyph (labels are hidden below md, the icon carries it). */
 @media (max-width: 767px) {
     .composer-chip {
-        width: 2.35rem;
-        height: 2.35rem;
+        width: 1.95rem;
+        height: 1.95rem;
         padding: 0;
         justify-content: center;
     }
-    .composer-chip svg { width: 1.0625rem; height: 1.0625rem; }
-    .composer-chip::before { top: -5px; bottom: -5px; }
+    .composer-chip svg { width: 0.9rem; height: 0.9rem; }
+    .composer-chip::before { top: -8px; bottom: -8px; }
 }
 
 /* B2 morph — CRITICAL FIX (v1.0.4): `.stop-hidden` was referenced by markup and

@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.6`** (current head is `3.4.5`)
+> - **`main` → `3.4.7`** (current head is `3.4.6`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.6 - Single-row composer with attach first and uniform compact buttons
+- **Date**: 2026-12-27
+- **Why**: restore the clean single-row composer bar on mobile and desktop with the upload button first, a slim aligned model pill second, and uniformly compact icon controls with zero overlap or stuck focus ring.
+- **Changes (`index.html`, `src/input.css`, `dist/output.css`, `service-worker.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Switched `.composer-action-row` back to `flex-nowrap` in order `[Attach] [Model pill] [Web][Think] ... [Mic][Send]`.
+  - Moved `#modelSelectorBtn`'s visible border onto an inner `h-[30px] md:h-8` pill span (preserving the `44px` tap target) and switched focus ring to `focus-visible`.
+  - Sized every mobile control down uniformly to ~`30px` (`#attachBtn`, `#voiceInputBtn`, `.composer-chip` at `1.95rem`, `#sendBtn` / `#stopBtn` coral circle `30px` with `44px` hit box) with tight gaps so all 6 controls align on one midline without wrapping or overlapping.
+  - Bumped service worker cache to `abot-cache-v103`.
 
 ### 3.4.5 - In-composer attachment tray, mobile composer layout, and auth sparkle lock
 - **Date**: 2026-12-27

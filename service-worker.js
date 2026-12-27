@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v102'; // 3.4.5: in-composer attachment tray + interaction tests
+const CACHE_NAME = 'abot-cache-v103'; // 3.4.6: single-row composer with attach first & compact chips
 const STATIC_ASSETS = [
     '/',
     '/index.html',
