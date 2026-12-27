@@ -19,13 +19,13 @@ These are the **live application modules** (Phase 2 de-monolithization). They ar
 | `utils.js` | `showToast`, `toast`, `getTimestamp`, `formatRelativeTime`, `renderSafeMarkdown`, `sanitizeHtml`, `speakText`/`stopSpeaking`, `installDraftLeaveGuard` | dom, state |
 | `haptics.js` | `hapticsEnabled`, `setHaptics`, `tick`, `initHaptics` (delegated interactive-only vibration) | — |
 | `ui.js` | sidebar, theme, prompt library + custom presets, derived composer chip state & meta, vault/folder/settings/BYOK/shortcuts/diagnostics modals | config, byok, dom, state |
-| `auth.js` | Firebase init, login/signup/guest/Google FedCM flows, `initAuth()` (`onAuthStateChanged` wiring), optional BYOK sign-out cleanup | config, byok, dom, state, utils, ui, chat |
+| `auth.js` | Firebase init, login/signup/guest/Google FedCM flows, `resetShellOverlays()` scroll/modal cleanup, fast fresh-guest entry, `initAuth()` (`onAuthStateChanged` wiring), optional BYOK sign-out cleanup | config, byok, dom, state, utils, ui, chat |
 | `auth-preview.js` | self-playing multi-model demo thread and card tilt on the auth page | — |
-| `chat.js` | chat CRUD, streaming, BYOK `X-Provider-Key` dispatch, formatted thinking/sources drawers, lazy KaTeX/Mermaid, code-block cards + derived filenames (`deriveCodeFilename`), folders/bulk select, JSON/Vault export/import, prompt navigator | config, byok, dom, state, utils, ui, wasm-engine, haptics |
+| `chat.js` | chat CRUD (optimistic `createNewChat`), streaming, BYOK `X-Provider-Key` & custom endpoint headers, formatted thinking/sources drawers, lazy KaTeX/Mermaid, code-block cards + clean filenames (`deriveCodeFilename`), folders/bulk select, JSON/Vault export/import, prompt navigator | config, byok, dom, state, utils, ui, wasm-engine, haptics |
 | `sparkles.js` | `initSparkles` (auth-screen sparkle canvas, theme-token colors) | — |
 | `dotloader.js` | `initDotLoader` (starting-loader dot-matrix, 7×7 frames at 100 ms) | — |
 | `palette.js` | `openPalette`/`closePalette`/`togglePalette` (`Ctrl+K`), `initPalette` | chat, dom, state, ui, utils |
-| `app.js` | entry: SW registration + update toast, init sequence (`main()`), zoom-guarded `--kb-h`, model picker + toggle reset, locked-chip touch toasts, slash commands, manual continuous voice input, listener wiring | all |
+| `app.js` | entry: SW registration + update toast, init sequence (`main()`), zoom-guarded `--kb-h`, composer focus glow (`composer-focused`), optimistic model picker + BYOK modal & account-menu trigger, locked-chip touch toasts, slash commands, manual continuous voice input, listener wiring | all |
 
 `auth/db` live on `state` and are assigned by `initFirebase()` — the same point in the
 init sequence as the original closure statements (module-load evaluation would precede

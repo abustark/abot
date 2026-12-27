@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.0`** (current head is `3.3.10`)
+> - **`main` → `3.4.1`** (current head is `3.4.0`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.0 - Sync documentation to current project state
+- **Date**: 2026-12-27
+- **Why**: bring `README.md`, `js/README.md`, `docs/PROJECT-INFO.md`, and `docs/BUGS-AND-FIXES.md` up to date with `3.3.7`–`3.3.10` and fix stale per-provider model counts in `docs/PROJECT-INFO.md`.
+- **Changes (`README.md`, `js/README.md`, `docs/PROJECT-INFO.md`, `docs/BUGS-AND-FIXES.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Updated `README.md` and `js/README.md` with the account-menu BYOK entry, 5th custom OpenAI-compatible HTTPS endpoint, full-width clickable thought bar and bulleted lists, clean `<lang>.<ext>` snippet filenames, hidden premature cursor, composer glow clearing on send, optimistic model switching/guest boot, auth scroll unlock, and stationary sign-in card.
+  - Corrected `docs/PROJECT-INFO.md` provider table counts (`8` Gemini, `3` Groq, `12` NVIDIA NIM, `10` OpenRouter `:free` + `openrouter/free` = `34` live models, plus custom OpenAI-compatible HTTPS endpoints and `60 req/15 min` BYOK cap).
+  - Logged `M-01` through `M-06` in `docs/BUGS-AND-FIXES.md` under `§Main Repo`.
 
 ### 3.3.10 - Clean snippet filenames, full-width thought bar & list bullets
 - **Date**: 2026-12-27
