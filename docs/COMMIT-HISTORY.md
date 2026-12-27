@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.9`** (current head is `3.4.8`)
+> - **`main` → `3.4.10`** (current head is `3.4.9`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.9 - Distinguish unsupported image input from missing model IDs
+- **Date**: 2026-12-27
+- **Why**: sending an image to a text-only model on OpenRouter (e.g. `nvidia/nemotron-3.5-lightning:free`) returns HTTP `404` ("No endpoints found that support image input"), which was previously mapped to the misleading "This OpenRouter model ID was not found" message.
+- **Changes (`lib/chat-providers.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Added `isImageUnsupportedError()` and reused the upstream error message returned by `logUpstreamErrorBody()` across all four provider legs (`custom`, `google`, `groq`/`nvidia`, `openrouter`).
+  - Emits a clear `unsupported_modality` SSE error guiding the user to a vision-capable model (without falsely tagging the model as `404` in local health pills).
 
 ### 3.4.8 - Fix CSP-blocked image uploads and move composer toolbar above box
 - **Date**: 2026-12-27
