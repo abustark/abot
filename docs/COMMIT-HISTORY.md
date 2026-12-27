@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.5`** (current head is `3.3.4`)
+> - **`main` → `3.3.6`** (current head is `3.3.5`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.5 - Add OpenGraph & Twitter link preview image and metadata
+- **Date**: 2026-12-27
+- **Why**: enable rich `1200×630` link previews on LinkedIn, X/Twitter, WhatsApp, Instagram, and iMessage when sharing the live demo URL.
+- **Changes (`dist/og-image.jpg`, `index.html`, `docs/COMMIT-HISTORY.md`)**:
+  - Generated optimized progressive `1200×630` JPEG card at `dist/og-image.jpg` (served via existing `/dist` static route — no `server.js` or `vercel.json` changes needed) featuring ABot branding, current `34 models · 4 providers` metrics, and the dark chat interface preview.
+  - Added complete `og:*` and `twitter:*` meta tags to `index.html`.
 
 ### 3.3.4 - Sync README, PROJECT-INFO, and js/README to v3.3.4
 - **Date**: 2026-12-26
