@@ -673,6 +673,13 @@
                          the composer, so the whole block centres as one unit. -->
                     <div id="emptyWelcome" class="hidden w-full max-w-3xl mx-auto px-1 pb-6"></div>
                     <div class="max-w-3xl mx-auto">
+                        <div id="composerToolbar" class="composer-toolbar hidden">
+                            <button type="button" id="composerPersonaChip" class="hidden meta-pill" aria-label="Edit active system prompt persona"></button>
+                            <span class="ml-auto flex items-center gap-1.5 flex-shrink-0">
+                                <button type="button" id="compareToggleBtn" class="hidden meta-pill" aria-pressed="false" title="Side-by-side compare (BYOK only)">Compare</button>
+                                <button type="button" id="modelParamsBtn" class="hidden meta-pill" title="Model parameters (BYOK only)">Tune</button>
+                            </span>
+                        </div>
                         <div id="compareBar" class="hidden mb-2 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface/80 dark:bg-card/70 border border-hairline/70 text-xs text-muted">
                             <span class="font-medium text-ink whitespace-nowrap">Compare with</span>
                             <select id="compareModelSelect" aria-label="Second model for side-by-side compare"
@@ -766,12 +773,7 @@
                         </div><!-- /composer box -->
                         <div id="composerMeta" class="composer-meta hidden" aria-live="polite">
                             <span id="contextWindowHint"></span>
-                            <button type="button" id="composerPersonaChip" class="hidden meta-pill" aria-label="Edit active system prompt persona"></button>
-                            <span class="ml-auto flex items-center gap-1.5">
-                                <button type="button" id="compareToggleBtn" class="meta-pill" aria-pressed="false" title="Side-by-side compare (BYOK only)">Compare</button>
-                                <button type="button" id="modelParamsBtn" class="meta-pill" title="Model parameters (BYOK only)">Tune</button>
-                                <span id="composerCharCount" class="tabular-nums"></span>
-                            </span>
+                            <span id="composerCharCount" class="ml-auto tabular-nums"></span>
                         </div>
                         <!-- 2.3.4: suggestions live INSIDE the dock, below the
                              composer. As an outside sibling they stayed in normal

@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v104'; // 3.4.7: uniform composer spacing + safe mic/send clearance
+const CACHE_NAME = 'abot-cache-v105'; // 3.4.8: CSP-safe image uploads + composer toolbar above box
 const STATIC_ASSETS = [
     '/',
     '/index.html',

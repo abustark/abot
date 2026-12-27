@@ -98,6 +98,7 @@ dom.searchCloseBtn = document.getElementById('searchCloseBtn');
 // v1.0.6 new-chat landing (empty state centres the composer).
 dom.emptyWelcome = document.getElementById('emptyWelcome');
 dom.emptySuggestions = document.getElementById('emptySuggestions');
+dom.composerToolbar = document.getElementById('composerToolbar');
 dom.composerMeta = document.getElementById('composerMeta');
 dom.contextWindowHint = document.getElementById('contextWindowHint');
 dom.composerPersonaChip = document.getElementById('composerPersonaChip');

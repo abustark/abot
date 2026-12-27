@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.8`** (current head is `3.4.7`)
+> - **`main` → `3.4.9`** (current head is `3.4.8`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.8 - Fix CSP-blocked image uploads and move composer toolbar above box
+- **Date**: 2026-12-27
+- **Why**: mobile screenshot/photo uploads failed with "could not process image" because `blob:` object URLs were blocked by the strict `img-src` CSP (`vercel.json` / `server.js`), and the unlayered `.meta-pill` rule overrode Tailwind's `.hidden` class while `Compare`/`Tune` sat awkwardly between the composer and suggestion pills.
+- **Changes (`js/attachments.js`, `index.html`, `js/dom.js`, `js/ui.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Replaced `URL.createObjectURL(file)` in `js/attachments.js` with `createImageBitmap(file)` primary decoding and `data:` URL `Image()` fallback (plus `image/jpg` and missing-MIME extension handling), keeping the strict `img-src` CSP completely untouched.
+  - Moved `#composerPersonaChip`, `#compareToggleBtn`, and `#modelParamsBtn` into `#composerToolbar` directly above the composer (above `#compareBar`), leaving `#composerMeta` strictly for quiet context/character hints below.
+  - Added `.meta-pill.hidden { display: none; }` and `.composer-toolbar.hidden { display: none; }` so empty hidden pills never render.
+  - Bumped service worker cache to `abot-cache-v105`.
 
 ### 3.4.7 - Even composer button spacing and safe mic/send clearance
 - **Date**: 2026-12-27

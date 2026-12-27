@@ -283,7 +283,6 @@ const resolvePersonaLabel = (systemPrompt) => {
 };
 
 export const updateComposerMeta = () => {
-    if (!dom.composerMeta) return;
     const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
     const totalMsgs = (chat?.messages || []).filter((m) => m.role === 'user' || m.role === 'assistant').length;
     const len = (dom.messageInput?.value || '').length;
@@ -292,6 +291,7 @@ export const updateComposerMeta = () => {
     const personaLabel = chat ? resolvePersonaLabel(chat.systemPrompt) : '';
     const byokActive = !!(chat && hasByokKeyForModel(chat.model));
     const showParams = !!(chat && chat.params && Object.keys(chat.params).length);
+    const showCompare = getActiveByokCount() > 0 || !!state.compareEnabled;
 
     if (dom.contextWindowHint) {
         dom.contextWindowHint.textContent = showCtx
@@ -312,8 +312,12 @@ export const updateComposerMeta = () => {
         dom.modelParamsBtn.textContent = showParams ? 'Tune ●' : 'Tune';
     }
     if (dom.compareToggleBtn) {
-        dom.compareToggleBtn.classList.toggle('hidden', getActiveByokCount() === 0 && !state.compareEnabled);
+        dom.compareToggleBtn.classList.toggle('hidden', !showCompare);
         dom.compareToggleBtn.setAttribute('aria-pressed', String(!!state.compareEnabled));
+    }
+    if (dom.composerToolbar) {
+        const anyToolbar = !!personaLabel || byokActive || showParams || showCompare;
+        dom.composerToolbar.classList.toggle('hidden', !anyToolbar);
     }
     if (dom.composerCharCount) {
         dom.composerCharCount.textContent = showLen
@@ -321,8 +325,9 @@ export const updateComposerMeta = () => {
             : '';
         dom.composerCharCount.classList.toggle('composer-char-warn', len >= COMPOSER_MAX_CHARS - 400);
     }
-    const anyVisible = showCtx || showLen || !!personaLabel || byokActive || showParams || getActiveByokCount() > 0 || !!state.compareEnabled;
-    dom.composerMeta.classList.toggle('hidden', !anyVisible);
+    if (dom.composerMeta) {
+        dom.composerMeta.classList.toggle('hidden', !(showCtx || showLen));
+    }
 };
 
 // --- In-app encrypted Vault passphrase dialog (never plaintext window.prompt) ---

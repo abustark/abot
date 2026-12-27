@@ -2867,6 +2867,15 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
 }
 
 /* Subtle meta bar directly below the composer (context window + char cap) */
+.composer-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 0.25rem 0.45rem;
+}
+.composer-toolbar.hidden { display: none; }
 .composer-meta {
     display: flex;
     align-items: center;
@@ -3184,15 +3193,16 @@ html, body {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.12rem 0.48rem;
+    padding: 0.16rem 0.55rem;
     border-radius: 9999px;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 500;
     color: rgb(var(--c-muted));
     background-color: rgb(var(--c-surface) / 0.72);
     border: 1px solid rgb(var(--c-hairline) / 0.72);
     transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
+.meta-pill.hidden { display: none; }
 .meta-pill:hover,
 .meta-pill[aria-pressed="true"] {
     color: rgb(var(--c-ink));
