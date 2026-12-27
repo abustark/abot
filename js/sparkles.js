@@ -72,20 +72,45 @@ export const initSparkles = (canvas) => {
         };
     };
 
+    const targetCount = (w, h) => Math.round(Math.min(MAX_SPARKLES, Math.max(40, DENSITY_VALUE * (w * h) / DENSITY_AREA)));
+
     const buildField = () => {
-        const count = Math.round(Math.min(MAX_SPARKLES, Math.max(40, DENSITY_VALUE * (width * height) / DENSITY_AREA)));
+        const count = targetCount(width, height);
         field = Array.from({ length: count }, () => makeSparkle(Math.random() * width, Math.random() * height));
     };
 
     const resize = () => {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
-        width = canvas.clientWidth || window.innerWidth;
-        height = canvas.clientHeight || window.innerHeight;
+        const nextWidth = canvas.clientWidth || window.innerWidth;
+        const nextHeight = canvas.clientHeight || window.innerHeight;
+        // Mobile browsers fire resize when the address bar expands/collapses on scroll;
+        // keep the existing single sparkle field instead of regenerating on every shift.
+        if (field.length > 0 && nextWidth === width && Math.abs(nextHeight - height) < 160) {
+            return;
+        }
+        const prevWidth = width;
+        const prevHeight = height;
+        width = nextWidth;
+        height = nextHeight;
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         palette = readPalette();
-        buildField();
+        if (field.length === 0) {
+            buildField();
+            return;
+        }
+        if (prevWidth > 0 && prevHeight > 0) {
+            const sx = width / prevWidth;
+            const sy = height / prevHeight;
+            for (const s of field) {
+                s.x *= sx;
+                s.y *= sy;
+            }
+        }
+        const desired = targetCount(width, height);
+        while (field.length < desired) field.push(makeSparkle(Math.random() * width, Math.random() * height));
+        if (field.length > desired) field.length = desired;
     };
 
     const paint = (t, dt) => {

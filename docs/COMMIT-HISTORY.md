@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.1`** (current head is `3.4.0`)
+> - **`main` → `3.4.2`** (current head is `3.4.1`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.1 - Keep auth sparkle field stable on scroll & remove ABot underline
+- **Date**: 2026-12-27
+- **Why**: scrolling on mobile browsers fires `resize` as the address bar shows/hides, which called `buildField()` in `js/sparkles.js` and replaced the entire sparkle field with a new random pattern. Removed the underline bar beneath the `ABot` lockup on the auth header for visual testing.
+- **Changes (`js/sparkles.js`, `index.html`, `docs/COMMIT-HISTORY.md`)**:
+  - Updated `resize()` in `js/sparkles.js` to ignore minor height-only resizes (`< 160px` with unchanged width) and to preserve/scale existing sparkles rather than re-seeding on genuine resizes.
+  - Removed the `.spectrum-seam` underline element from `.auth-brand` in `index.html`.
 
 ### 3.4.0 - Sync documentation to current project state
 - **Date**: 2026-12-27
