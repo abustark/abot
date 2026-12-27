@@ -7,7 +7,8 @@
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
-import { closeDiagModal, closeFolderModal, closeGuestLimitModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openDiagModal, openFolderModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, updateComposerMeta } from './ui.js';
+import { BYOK_PROVIDERS, addCustomOpenRouterModel, clearAllByokKeys, clearByokKey, formatCustomModelName, getActiveByokCount, getProviderForModel, maskApiKey, readByokState, removeCustomOpenRouterModel, setByokKey, setByokPref } from './byok.js';
+import { closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, syncByokBadge, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
@@ -410,35 +411,71 @@ function initApp() {
 
         const currentChatModel = state.activeChatId ? state.chats[state.activeChatId].model : null;
         const favs = readFavModels();
+        const byokState = readByokState();
 
         const groups = new Map();
+        const groupProviders = new Map();
         const favKeys = [];
         Object.keys(MODEL_CONFIG).forEach(key => {
             const model = MODEL_CONFIG[key];
+            const providerId = getProviderForModel(key, false);
+            if (byokState.byokOnly && !byokState.keys[providerId]) return;
             const provider = getProviderColor(key).label;
             if (query) {
                 const hay = `${model.name} ${provider} ${key}`.toLowerCase();
                 if (!hay.includes(query)) return;
             }
             if (favs.has(key)) favKeys.push(key);
-            if (!groups.has(provider)) groups.set(provider, []);
+            if (!groups.has(provider)) {
+                groups.set(provider, []);
+                groupProviders.set(provider, providerId);
+            }
             groups.get(provider).push(key);
         });
+
+        // Custom OpenRouter model IDs appear only when the user has saved an OpenRouter key.
+        if (byokState.keys.openrouter && byokState.customOpenRouterModels.length > 0) {
+            const customLabel = 'Custom · OpenRouter';
+            byokState.customOpenRouterModels.forEach((key) => {
+                if (MODEL_CONFIG[key]) return;
+                const displayName = formatCustomModelName(key);
+                if (query) {
+                    const hay = `${displayName} openrouter custom ${key}`.toLowerCase();
+                    if (!hay.includes(query)) return;
+                }
+                if (favs.has(key)) favKeys.push(key);
+                if (!groups.has(customLabel)) {
+                    groups.set(customLabel, []);
+                    groupProviders.set(customLabel, 'openrouter');
+                }
+                groups.get(customLabel).push(key);
+            });
+        }
 
         const appendGroup = (label, keys) => {
             const groupEl = document.createElement('div');
             groupEl.className = 'break-inside-avoid';
 
+            const groupProviderId = groupProviders.get(label);
             const heading = document.createElement('div');
-            heading.className = 'px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted';
-            heading.textContent = label;
+            heading.className = 'px-3 pt-3 pb-1 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted';
+            const headingLabel = document.createElement('span');
+            headingLabel.textContent = label;
+            heading.appendChild(headingLabel);
+            if (groupProviderId && byokState.keys[groupProviderId]) {
+                const keyBadge = document.createElement('span');
+                keyBadge.className = 'byok-badge normal-case tracking-normal';
+                keyBadge.textContent = 'Your key';
+                heading.appendChild(keyBadge);
+            }
             groupEl.appendChild(heading);
 
             keys.forEach(key => {
-                const model = MODEL_CONFIG[key];
+                const isCustom = !MODEL_CONFIG[key];
+                const model = MODEL_CONFIG[key] || { name: formatCustomModelName(key), color: 'openrouter-free' };
                 const isActive = key === currentChatModel;
                 const isFav = favs.has(key);
-                const providerColor = getProviderColor(key);
+                const providerColor = getProviderColor(isCustom ? 'openrouter/custom' : key);
                 const caps = modelCapabilities(key);
 
                 const rowEl = document.createElement('div');
@@ -448,6 +485,7 @@ function initApp() {
                 optionEl.type = 'button';
                 optionEl.className = `flex-1 min-w-0 flex items-center justify-between gap-1.5 text-left pl-3 pr-1.5 py-2.5 rounded-lg text-sm active:scale-[0.98] ${isActive ? 'bg-coral-soft font-semibold text-ink' : ''}`;
                 optionEl.dataset.modelKey = key;
+                if (isCustom) optionEl.title = key;
 
                 const left = document.createElement('span');
                 left.className = 'flex items-center gap-2 min-w-0';
@@ -525,7 +563,24 @@ function initApp() {
         if (groups.size === 0) {
             const empty = document.createElement('div');
             empty.className = 'col-span-full px-3 py-6 text-center text-xs text-muted';
-            empty.textContent = 'No models match your filter.';
+            if (!query && byokState.byokOnly) {
+                const msg = document.createElement('p');
+                msg.textContent = 'BYOK-only mode is on. Add an API key to show models.';
+                const openBtn = document.createElement('button');
+                openBtn.type = 'button';
+                openBtn.className = 'mt-2.5 px-3 py-1.5 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-lg';
+                openBtn.textContent = 'Open API keys';
+                openBtn.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    closeModelPanel();
+                    renderByokModal();
+                    openByokModal();
+                });
+                empty.append(msg, openBtn);
+            } else {
+                empty.textContent = 'No models match your filter.';
+            }
             dom.modelSelectorPanel.appendChild(empty);
         }
     };
@@ -1334,6 +1389,10 @@ function initApp() {
                 closeDiagModal();
                 return;
             }
+            if (dom.byokModal && !dom.byokModal.classList.contains('hidden')) {
+                closeByokModal();
+                return;
+            }
             if (dom.settingsModal && !dom.settingsModal.classList.contains('hidden')) {
                 closeSettingsModal();
                 return;
@@ -1432,6 +1491,272 @@ function initApp() {
     dom.settingsBtn?.addEventListener('click', () => openSettingsModal());
     dom.settingsOverlay?.addEventListener('click', closeSettingsModal);
     dom.settingsCloseBtn?.addEventListener('click', closeSettingsModal);
+
+    // --- Bring Your Own Key (BYOK) modal & read-only key probe ---
+    const byokTestStatus = new Map();
+    const setByokRowStatus = (providerId, text, tone = 'muted') => {
+        if (text) byokTestStatus.set(providerId, { text, tone });
+        else byokTestStatus.delete(providerId);
+        const statusEl = dom.byokProviderList?.querySelector(`[data-byok-status="${providerId}"]`);
+        if (!statusEl) return;
+        statusEl.textContent = text || '';
+        statusEl.className = `text-[11px] min-h-[1rem] ${
+            tone === 'ok' ? 'text-ok' : tone === 'error' ? 'text-danger' : 'text-muted'
+        }`;
+    };
+
+    const testByokProviderKey = async (providerId, inputEl, testBtn) => {
+        const candidate = (inputEl?.value || '').trim();
+        const keyToTest = candidate || readByokState().keys[providerId] || '';
+        if (!keyToTest) {
+            setByokRowStatus(providerId, 'Paste or save an API key first.', 'error');
+            return;
+        }
+        const currentUser = state.auth?.currentUser;
+        if (!currentUser || typeof currentUser.getIdToken !== 'function') {
+            setByokRowStatus(providerId, 'Sign in first to verify your key.', 'error');
+            return;
+        }
+        if (testBtn) {
+            testBtn.disabled = true;
+            testBtn.textContent = 'Testing…';
+        }
+        setByokRowStatus(providerId, 'Checking key with provider…', 'muted');
+        try {
+            const idToken = await currentUser.getIdToken(true);
+            const resp = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${idToken}`,
+                    'X-Provider-Key': keyToTest,
+                },
+                body: JSON.stringify({ action: 'testKey', provider: providerId }),
+            });
+            let data = null;
+            try { data = await resp.json(); } catch { }
+            if (resp.ok && data && data.ok) {
+                setByokRowStatus(providerId, 'Valid key — read-only check passed.', 'ok');
+            } else {
+                const msg = (data && typeof data.error === 'string' && data.error)
+                    ? data.error
+                    : `Check failed (HTTP ${resp.status}).`;
+                setByokRowStatus(providerId, msg, 'error');
+            }
+        } catch {
+            setByokRowStatus(providerId, 'Network error while verifying key.', 'error');
+        } finally {
+            if (testBtn) {
+                testBtn.disabled = false;
+                testBtn.textContent = 'Test';
+            }
+        }
+    };
+
+    const renderByokModal = () => {
+        const st = readByokState();
+        if (dom.byokOnlyToggle) dom.byokOnlyToggle.checked = !!st.byokOnly;
+        if (dom.byokRememberToggle) dom.byokRememberToggle.checked = !!st.rememberOnDevice;
+        if (dom.byokClearOnSignOutToggle) dom.byokClearOnSignOutToggle.checked = !!st.clearOnSignOut;
+
+        if (dom.byokProviderList) {
+            dom.byokProviderList.innerHTML = '';
+            BYOK_PROVIDERS.forEach((p) => {
+                const savedKey = st.keys[p.id] || '';
+                const card = document.createElement('div');
+                card.className = 'byok-provider-card';
+                card.dataset.byokProvider = p.id;
+
+                const topRow = document.createElement('div');
+                topRow.className = 'flex items-center justify-between gap-2';
+
+                const left = document.createElement('div');
+                left.className = 'flex items-center gap-2 min-w-0';
+                const dot = document.createElement('span');
+                dot.className = `w-2 h-2 rounded-full flex-shrink-0 ${p.dot}`;
+                const title = document.createElement('span');
+                title.className = 'text-sm font-medium text-ink truncate';
+                title.textContent = p.label;
+                const docLink = document.createElement('a');
+                docLink.href = p.docsUrl;
+                docLink.target = '_blank';
+                docLink.rel = 'noopener noreferrer';
+                docLink.className = 'text-[11px] text-muted hover:text-coral underline underline-offset-2 flex-shrink-0';
+                docLink.textContent = 'Get key';
+                left.append(dot, title, docLink);
+
+                const badge = document.createElement('span');
+                if (savedKey) {
+                    badge.className = 'byok-badge font-mono';
+                    badge.textContent = maskApiKey(savedKey);
+                } else {
+                    badge.className = 'text-[11px] text-muted flex-shrink-0';
+                    badge.textContent = st.byokOnly ? 'No key' : 'Free server key';
+                }
+                topRow.append(left, badge);
+
+                const inputRow = document.createElement('div');
+                inputRow.className = 'flex items-center gap-1.5';
+                const input = document.createElement('input');
+                input.type = 'password';
+                input.autocomplete = 'off';
+                input.spellcheck = false;
+                input.placeholder = savedKey ? 'Replace saved key…' : p.placeholder;
+                input.dataset.byokInput = p.id;
+                input.setAttribute('aria-label', `${p.label} API key`);
+                input.className = 'flex-1 min-w-0 px-3 py-1.5 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none';
+
+                const saveBtn = document.createElement('button');
+                saveBtn.type = 'button';
+                saveBtn.dataset.byokSave = p.id;
+                saveBtn.textContent = 'Save';
+                saveBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-lg flex-shrink-0';
+
+                const testBtn = document.createElement('button');
+                testBtn.type = 'button';
+                testBtn.dataset.byokTest = p.id;
+                testBtn.textContent = 'Test';
+                testBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline hover:bg-card rounded-lg flex-shrink-0';
+
+                const saveAction = () => {
+                    const res = setByokKey(p.id, input.value);
+                    if (!res.ok) {
+                        setByokRowStatus(p.id, res.error, 'error');
+                        return;
+                    }
+                    byokTestStatus.set(p.id, { text: `Saved (${res.masked}).`, tone: 'ok' });
+                    renderByokModal();
+                    syncByokBadge();
+                    if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                        renderModelSelectorOptions({ preserveSearch: true });
+                    }
+                };
+                saveBtn.addEventListener('click', saveAction);
+                input.addEventListener('keydown', (ev) => {
+                    if (ev.key === 'Enter') {
+                        ev.preventDefault();
+                        saveAction();
+                    }
+                });
+                testBtn.addEventListener('click', () => testByokProviderKey(p.id, input, testBtn));
+                inputRow.append(input, saveBtn, testBtn);
+
+                if (savedKey) {
+                    const clearBtn = document.createElement('button');
+                    clearBtn.type = 'button';
+                    clearBtn.dataset.byokClear = p.id;
+                    clearBtn.textContent = 'Clear';
+                    clearBtn.setAttribute('aria-label', `Clear ${p.label} API key`);
+                    clearBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-danger border border-danger/35 hover:bg-danger/10 rounded-lg flex-shrink-0';
+                    clearBtn.addEventListener('click', () => {
+                        clearByokKey(p.id);
+                        byokTestStatus.delete(p.id);
+                        renderByokModal();
+                        syncByokBadge();
+                        if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                            renderModelSelectorOptions({ preserveSearch: true });
+                        }
+                    });
+                    inputRow.appendChild(clearBtn);
+                }
+
+                const statusEl = document.createElement('div');
+                statusEl.dataset.byokStatus = p.id;
+                statusEl.setAttribute('aria-live', 'polite');
+                const prevStatus = byokTestStatus.get(p.id);
+                statusEl.textContent = prevStatus ? prevStatus.text : '';
+                statusEl.className = `text-[11px] min-h-[1rem] ${
+                    prevStatus?.tone === 'ok' ? 'text-ok' : prevStatus?.tone === 'error' ? 'text-danger' : 'text-muted'
+                }`;
+
+                card.append(topRow, inputRow, statusEl);
+                dom.byokProviderList.appendChild(card);
+            });
+        }
+
+        if (dom.byokCustomModelStatus) {
+            const count = st.customOpenRouterModels.length;
+            if (!st.keys.openrouter && count > 0) {
+                dom.byokCustomModelStatus.textContent = `${count} saved · Needs OpenRouter key`;
+            } else if (!st.keys.openrouter) {
+                dom.byokCustomModelStatus.textContent = 'Needs OpenRouter key';
+            } else {
+                dom.byokCustomModelStatus.textContent = `${count} active`;
+            }
+        }
+        if (dom.byokCustomModelList) {
+            dom.byokCustomModelList.innerHTML = '';
+            st.customOpenRouterModels.forEach((id) => {
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 text-[11px] font-mono text-ink bg-surface dark:bg-canvas/50 border border-hairline rounded-full';
+                const txt = document.createElement('span');
+                txt.textContent = id;
+                const rm = document.createElement('button');
+                rm.type = 'button';
+                rm.className = 'w-4 h-4 rounded-full inline-flex items-center justify-center text-muted hover:text-danger hover:bg-danger/10';
+                rm.setAttribute('aria-label', `Remove ${id}`);
+                rm.textContent = '×';
+                rm.addEventListener('click', () => {
+                    removeCustomOpenRouterModel(id);
+                    renderByokModal();
+                    if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                        renderModelSelectorOptions({ preserveSearch: true });
+                    }
+                });
+                chip.append(txt, rm);
+                dom.byokCustomModelList.appendChild(chip);
+            });
+        }
+        syncByokBadge();
+    };
+
+    dom.byokBtn?.addEventListener('click', () => {
+        closeSettingsModal();
+        renderByokModal();
+        openByokModal();
+    });
+    dom.byokOverlay?.addEventListener('click', closeByokModal);
+    dom.byokCloseBtn?.addEventListener('click', closeByokModal);
+    dom.byokDoneBtn?.addEventListener('click', closeByokModal);
+    dom.byokOnlyToggle?.addEventListener('change', (e) => {
+        setByokPref({ byokOnly: !!e.target.checked });
+        renderByokModal();
+        if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+            renderModelSelectorOptions({ preserveSearch: true });
+        }
+    });
+    dom.byokRememberToggle?.addEventListener('change', (e) => {
+        setByokPref({ rememberOnDevice: !!e.target.checked });
+        renderByokModal();
+    });
+    dom.byokClearOnSignOutToggle?.addEventListener('change', (e) => {
+        setByokPref({ clearOnSignOut: !!e.target.checked });
+    });
+    dom.byokCustomModelForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const raw = dom.byokCustomModelInput?.value || '';
+        const res = addCustomOpenRouterModel(raw, MODEL_CONFIG);
+        if (!res.ok) {
+            showToast(res.error, 'error');
+            return;
+        }
+        if (dom.byokCustomModelInput) dom.byokCustomModelInput.value = '';
+        renderByokModal();
+        showToast(`Added ${res.id}`);
+        if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+            renderModelSelectorOptions({ preserveSearch: true });
+        }
+    });
+    dom.byokClearAllBtn?.addEventListener('click', () => {
+        clearAllByokKeys();
+        byokTestStatus.clear();
+        renderByokModal();
+        showToast('All API keys cleared from this browser.');
+        if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+            renderModelSelectorOptions({ preserveSearch: true });
+        }
+    });
+    syncByokBadge();
     dom.exportAllVaultBtn?.addEventListener('click', () => {
         closeSettingsModal();
         exportAllChatsVault();
@@ -1456,9 +1781,12 @@ function initApp() {
             }
         }
         const wasm = getWasmEngineStatus();
+        const byokCount = getActiveByokCount();
+        const byokOnly = readByokState().byokOnly;
         openDiagModal([
             ['App version', APP_VERSION],
             ['Models configured', Object.keys(MODEL_CONFIG).length],
+            ['API keys (BYOK)', byokCount ? `${byokCount} saved${byokOnly ? ' · BYOK only' : ''}` : (byokOnly ? 'None · BYOK only' : 'Server free tier')],
             ['Chats / messages', `${chats.length} / ${totalMsgs}`],
             ['Search/MD engine', wasm.version],
             ['Offline cache', cacheNames],
@@ -1492,6 +1820,7 @@ function initApp() {
     observeModal(dom.vaultModal);
     observeModal(dom.folderModal);
     observeModal(dom.settingsModal);
+    observeModal(dom.byokModal);
     observeModal(dom.shortcutsModal);
     observeModal(dom.diagModal);
 
@@ -1523,6 +1852,7 @@ function initApp() {
     trapFocus(dom.vaultModal);
     trapFocus(dom.folderModal);
     trapFocus(dom.settingsModal);
+    trapFocus(dom.byokModal);
     trapFocus(dom.shortcutsModal);
     trapFocus(dom.diagModal);
 

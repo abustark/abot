@@ -5,6 +5,7 @@
  */
 
 import { DEFAULT_SYSTEM_PROMPT, SYSTEM_PROMPTS, WORK_PROMPTS, FUN_PROMPTS, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
+import { getActiveByokCount, readByokState } from './byok.js';
 import { dom } from './dom.js';
 import { state } from './state.js';
 // Single source of truth for the sidebar. Two regimes:
@@ -379,7 +380,29 @@ export const initVaultModal = () => {
     });
 };
 
+export const syncByokBadge = () => {
+    if (!dom.byokStatusBadge) return;
+    const count = getActiveByokCount();
+    const { byokOnly } = readByokState();
+    if (count > 0 || byokOnly) {
+        dom.byokStatusBadge.textContent = byokOnly ? (count > 0 ? `${count} · Only` : 'Only') : `${count}`;
+        dom.byokStatusBadge.classList.remove('hidden');
+    } else {
+        dom.byokStatusBadge.textContent = '';
+        dom.byokStatusBadge.classList.add('hidden');
+    }
+};
+
+export const openByokModal = () => {
+    dom.byokModal?.classList.remove('hidden');
+    setTimeout(() => dom.byokCloseBtn?.focus(), 10);
+};
+export const closeByokModal = () => {
+    dom.byokModal?.classList.add('hidden');
+};
+
 export const openSettingsModal = () => {
+    syncByokBadge();
     dom.settingsModal?.classList.remove('hidden');
     setTimeout(() => dom.settingsCloseBtn?.focus(), 10);
 };

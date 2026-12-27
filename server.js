@@ -8,8 +8,19 @@ const rateLimit = require('express-rate-limit');
 const chatSecurity = require('./lib/chat-security.js');
 const chatProviders = require('./lib/chat-providers.js');
 
-const { validateChatRequest, verifyUserEmailStatus, MemoryRateLimiter, clientIp, checkDistributedRateLimit, enforcePaidGuestPolicy } = chatSecurity;
-const { handleUpstreamChatStream } = chatProviders;
+const {
+    ALLOWED_MODEL_IDS,
+    validateChatRequest,
+    verifyUserEmailStatus,
+    sanitizeProviderKey,
+    sanitizeByokProvider,
+    resolveCatalogProvider,
+    MemoryRateLimiter,
+    clientIp,
+    checkDistributedRateLimit,
+    enforcePaidGuestPolicy,
+} = chatSecurity;
+const { handleUpstreamChatStream, testProviderKey } = chatProviders;
 
 // Initialize Firebase Admin SDK
 let serviceAccount;
@@ -205,6 +216,15 @@ app.get('/api/firebase-config', (req, res) => {
 const chatMemoryLimiter = new MemoryRateLimiter();
 
 app.post('/api/chat', checkAuth, async (req, res) => {
+    // Optional stateless BYOK headers (never stored, logged, or echoed)
+    const keyCheck = sanitizeProviderKey(req.headers['x-provider-key']);
+    if (!keyCheck.ok) {
+        return res.status(400).json({ error: keyCheck.error });
+    }
+    const byokKey = keyCheck.key;
+    const byokOnly = req.headers['x-byok-only'] === 'true';
+    const byokProvider = sanitizeByokProvider(req.headers['x-byok-provider']);
+
     // Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis or Firestore Admin)
     const isGuest = !!(req.user && req.user.firebase && req.user.firebase.sign_in_provider === 'anonymous');
     const rl = await checkDistributedRateLimit(chatMemoryLimiter, {
@@ -212,18 +232,45 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         isAnonymous: isGuest,
         ip: clientIp(req),
         firestore: admin.firestore(),
+        hasByokKey: !!byokKey,
     });
     if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         return res.status(429).json({ error: 'Rate limit exceeded. Please wait before sending more messages.' });
     }
 
+    // Lightweight read-only BYOK verification (zero AI token generation)
+    if (req.body && req.body.action === 'testKey') {
+        const provider = sanitizeByokProvider(req.body.provider);
+        if (!provider) {
+            return res.status(400).json({ error: 'Unsupported provider.' });
+        }
+        if (!byokKey) {
+            return res.status(400).json({ error: 'API key is required in X-Provider-Key header.' });
+        }
+        const testResult = await testProviderKey({ provider, apiKey: byokKey });
+        return res.status(200).json(testResult);
+    }
+
     // Shared validation & limits
-    const v = validateChatRequest(req.body);
+    const allowCustomOpenRouter = !!byokKey && byokProvider === 'openrouter';
+    const v = validateChatRequest(req.body, { allowCustomOpenRouter });
     if (!v.ok) {
         return res.status(v.code).json({ error: v.message });
     }
-    const guestPolicy = enforcePaidGuestPolicy({ isAnonymous: isGuest, model: v.model, chatOptions: v.chatOptions });
+    const forceOpenRouter = allowCustomOpenRouter && !ALLOWED_MODEL_IDS.has(v.model);
+    if (byokOnly && !byokKey) {
+        return res.status(400).json({ error: 'BYOK-only mode requires an API key for the selected provider.' });
+    }
+    if (byokKey && byokProvider && !forceOpenRouter && byokProvider !== resolveCatalogProvider(v.model)) {
+        return res.status(400).json({ error: 'API key provider does not match the selected model.' });
+    }
+    const guestPolicy = enforcePaidGuestPolicy({
+        isAnonymous: isGuest,
+        model: v.model,
+        chatOptions: v.chatOptions,
+        hasByokKey: !!byokKey,
+    });
     if (!guestPolicy.allowed) {
         return res.status(guestPolicy.code).json({ error: guestPolicy.error });
     }
@@ -238,6 +285,9 @@ app.post('/api/chat', checkAuth, async (req, res) => {
         cleanedMessages: v.cleanedMessages,
         chatOptions: guestPolicy.chatOptions,
         res,
+        overrideApiKey: byokKey,
+        allowServerFallback: !byokOnly,
+        forceOpenRouter,
     });
 });
 

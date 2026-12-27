@@ -2,8 +2,19 @@ import admin from 'firebase-admin';
 import chatSecurity from '../lib/chat-security.js';
 import chatProviders from '../lib/chat-providers.js';
 
-const { validateChatRequest, verifyUserEmailStatus, MemoryRateLimiter, clientIp, checkDistributedRateLimit, enforcePaidGuestPolicy } = chatSecurity;
-const { handleUpstreamChatStream } = chatProviders;
+const {
+    ALLOWED_MODEL_IDS,
+    validateChatRequest,
+    verifyUserEmailStatus,
+    sanitizeProviderKey,
+    sanitizeByokProvider,
+    resolveCatalogProvider,
+    MemoryRateLimiter,
+    clientIp,
+    checkDistributedRateLimit,
+    enforcePaidGuestPolicy,
+} = chatSecurity;
+const { handleUpstreamChatStream, testProviderKey } = chatProviders;
 
 // --- Firebase Admin SDK Initialization (runs once per cold start) ---
 if (!admin.apps.length) {
@@ -52,12 +63,22 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Unauthorized: Invalid token.' });
     }
 
+    // --- Optional stateless BYOK headers (never stored, logged, or echoed) ---
+    const keyCheck = sanitizeProviderKey(req.headers['x-provider-key']);
+    if (!keyCheck.ok) {
+        return res.status(400).json({ error: keyCheck.error });
+    }
+    const byokKey = keyCheck.key;
+    const byokOnly = req.headers['x-byok-only'] === 'true';
+    const byokProvider = sanitizeByokProvider(req.headers['x-byok-provider']);
+
     // --- Rate limit per identity (IP-scoped for anonymous guests; Upstash Redis or Firestore Admin) ---
     const rl = await checkDistributedRateLimit(chatLimiter, {
         uid,
         isAnonymous: isGuest,
         ip: clientIp(req),
         firestore: admin.firestore(),
+        hasByokKey: !!byokKey,
     });
     if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
@@ -77,12 +98,38 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Invalid JSON body' });
     }
 
+    // --- Lightweight read-only BYOK verification (zero AI token generation) ---
+    if (req.body && req.body.action === 'testKey') {
+        const provider = sanitizeByokProvider(req.body.provider);
+        if (!provider) {
+            return res.status(400).json({ error: 'Unsupported provider.' });
+        }
+        if (!byokKey) {
+            return res.status(400).json({ error: 'API key is required in X-Provider-Key header.' });
+        }
+        const testResult = await testProviderKey({ provider, apiKey: byokKey });
+        return res.status(200).json(testResult);
+    }
+
     // --- Shared validation & limits ---
-    const v = validateChatRequest(req.body);
+    const allowCustomOpenRouter = !!byokKey && byokProvider === 'openrouter';
+    const v = validateChatRequest(req.body, { allowCustomOpenRouter });
     if (!v.ok) {
         return res.status(v.code).json({ error: v.message });
     }
-    const guestPolicy = enforcePaidGuestPolicy({ isAnonymous: isGuest, model: v.model, chatOptions: v.chatOptions });
+    const forceOpenRouter = allowCustomOpenRouter && !ALLOWED_MODEL_IDS.has(v.model);
+    if (byokOnly && !byokKey) {
+        return res.status(400).json({ error: 'BYOK-only mode requires an API key for the selected provider.' });
+    }
+    if (byokKey && byokProvider && !forceOpenRouter && byokProvider !== resolveCatalogProvider(v.model)) {
+        return res.status(400).json({ error: 'API key provider does not match the selected model.' });
+    }
+    const guestPolicy = enforcePaidGuestPolicy({
+        isAnonymous: isGuest,
+        model: v.model,
+        chatOptions: v.chatOptions,
+        hasByokKey: !!byokKey,
+    });
     if (!guestPolicy.allowed) {
         return res.status(guestPolicy.code).json({ error: guestPolicy.error });
     }
@@ -97,5 +144,8 @@ export default async function handler(req, res) {
         cleanedMessages: v.cleanedMessages,
         chatOptions: guestPolicy.chatOptions,
         res,
+        overrideApiKey: byokKey,
+        allowServerFallback: !byokOnly,
+        forceOpenRouter,
     });
 }

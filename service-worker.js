@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v99'; // 3.1.8: security hardening, vault v2, SW update toast, code/export/slash/folders/voice/math/mermaid
+const CACHE_NAME = 'abot-cache-v100'; // 3.3.6: stateless hybrid BYOK + custom OpenRouter models
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
     '/dist/output.css?v=p69',
     '/js/app.js?v=p65',
     '/js/config.js',
+    '/js/byok.js',
     '/js/dom.js',
     '/js/palette.js',
     '/js/state.js',

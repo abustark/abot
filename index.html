@@ -1004,6 +1004,19 @@
                     </button>
                 </div>
                 <div class="space-y-1">
+                    <div class="px-3 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted/80">Providers</div>
+                    <button type="button" id="byokBtn" class="menu-row rounded-xl">
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                            </svg>
+                            <span>API keys (BYOK)</span>
+                        </span>
+                        <span id="byokStatusBadge" class="byok-badge hidden" aria-hidden="true"></span>
+                    </button>
+                </div>
+                <div class="h-px bg-hairline/60 mx-2"></div>
+                <div class="space-y-1">
                     <div class="px-3 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted/80">Data &amp; Backup</div>
                     <button type="button" id="importChatBtn" class="menu-row rounded-xl">
                         <span class="menu-label">
@@ -1053,6 +1066,79 @@
                             <span>Diagnostics &amp; about</span>
                         </span>
                     </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bring Your Own Key (BYOK) Modal -->
+        <div id="byokModal" role="dialog" aria-modal="true" aria-labelledby="byok-modal-title" class="fixed inset-0 z-40 flex items-center justify-center hidden">
+            <div id="byokOverlay" class="modal-scrim absolute inset-0"></div>
+            <div class="liquid-glass-surface relative z-10 w-full max-w-lg max-h-[85dvh] overflow-y-auto p-5 sm:p-6 mx-4 rounded-2xl shadow-lift space-y-4">
+                <div class="flex items-start justify-between gap-2 pb-2 border-b border-hairline/60">
+                    <div>
+                        <h3 id="byok-modal-title" class="text-base font-semibold text-ink tracking-tight">API Keys (BYOK)</h3>
+                        <p class="mt-0.5 text-xs text-muted leading-relaxed">Keys stay in this browser only, travel per request over HTTPS strictly to their matching provider, and are never saved to Firestore or chat backups.</p>
+                    </div>
+                    <button type="button" id="byokCloseBtn" aria-label="Close API keys"
+                        class="w-9 h-9 sm:w-8 sm:h-8 flex-shrink-0 flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-card">
+                        <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" /></svg>
+                    </button>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="menu-row rounded-xl cursor-pointer select-none">
+                        <span class="min-w-0 pr-3">
+                            <span class="block text-sm font-medium text-ink">BYOK only</span>
+                            <span class="block text-xs text-muted">Use only your saved keys and disable shared server keys</span>
+                        </span>
+                        <input type="checkbox" id="byokOnlyToggle" class="peer sr-only" aria-label="Use only your saved API keys">
+                        <span class="switch flex-shrink-0" aria-hidden="true"></span>
+                    </label>
+                    <label class="menu-row rounded-xl cursor-pointer select-none">
+                        <span class="min-w-0 pr-3">
+                            <span class="block text-sm font-medium text-ink">Remember on this device</span>
+                            <span class="block text-xs text-muted">Off keeps keys for this tab only</span>
+                        </span>
+                        <input type="checkbox" id="byokRememberToggle" class="peer sr-only" aria-label="Remember API keys on this device">
+                        <span class="switch flex-shrink-0" aria-hidden="true"></span>
+                    </label>
+                    <label class="menu-row rounded-xl cursor-pointer select-none">
+                        <span class="min-w-0 pr-3">
+                            <span class="block text-sm font-medium text-ink">Clear keys on sign-out</span>
+                            <span class="block text-xs text-muted">Automatically remove stored keys when signing out</span>
+                        </span>
+                        <input type="checkbox" id="byokClearOnSignOutToggle" class="peer sr-only" aria-label="Clear API keys on sign-out">
+                        <span class="switch flex-shrink-0" aria-hidden="true"></span>
+                    </label>
+                </div>
+
+                <div class="h-px bg-hairline/60"></div>
+
+                <div id="byokProviderList" class="space-y-3"></div>
+
+                <div class="h-px bg-hairline/60"></div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-muted">Custom OpenRouter Models</h4>
+                        <span id="byokCustomModelStatus" class="text-[11px] text-muted"></span>
+                    </div>
+                    <p id="byokCustomModelHint" class="text-xs text-muted leading-relaxed">Add any OpenRouter model ID (such as <code class="font-mono text-[11px] text-ink">openai/gpt-4o</code> or <code class="font-mono text-[11px] text-ink">anthropic/claude-sonnet-4</code>). Uses your OpenRouter key only.</p>
+                    <form id="byokCustomModelForm" class="flex items-center gap-2">
+                        <input type="text" id="byokCustomModelInput" autocomplete="off" spellcheck="false"
+                            placeholder="org/model-id" aria-label="Custom OpenRouter model ID"
+                            class="flex-1 min-w-0 px-3 py-2 text-xs text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none">
+                        <button type="submit" id="byokAddModelBtn"
+                            class="px-3.5 py-2 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl flex-shrink-0">Add</button>
+                    </form>
+                    <div id="byokCustomModelList" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-hairline/70">
+                    <button type="button" id="byokClearAllBtn"
+                        class="px-3 py-2 text-xs font-medium text-danger border border-danger/40 rounded-xl hover:bg-danger/10">Clear all keys</button>
+                    <button type="button" id="byokDoneBtn"
+                        class="px-4 py-2 text-sm font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Done</button>
                 </div>
             </div>
         </div>

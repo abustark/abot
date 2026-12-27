@@ -12,15 +12,16 @@ These are the **live application modules** (Phase 2 de-monolithization). They ar
 | File | Owns | Imports |
 |---|---|---|
 | `config.js` | `APP_VERSION`, `PROVIDER_COLORS`, `getProviderColor`, `MODEL_CONFIG`, `GUEST_MESSAGE_LIMIT`, `modelCapabilities`, `DEFAULT_SYSTEM_PROMPT`, `LEGACY_SYSTEM_PROMPTS`, `resolveSystemPrompt`, `SYSTEM_PROMPTS`, `WORK_PROMPTS`, `FUN_PROMPTS` | — |
+| `byok.js` | Client-only BYOK key storage (`sessionStorage` / `localStorage`), masking, `BYOK only` & sign-out prefs, provider resolution, and custom OpenRouter model IDs | — |
 | `dom.js` | element registry `dom` + `initDomExtras()` | — |
 | `state.js` | shared mutable `state` (chats, activeChatId, abortController, activeStreams, auth/db handles, …) | — |
 | `wasm-engine.js` | `initWasmEngine`, `renderMarkdownDual`, `searchChatsDual`, `encryptVaultDual`, `decryptVaultDual` (Rust WebAssembly dual-engine bridge, Vault v2) | utils |
 | `utils.js` | `showToast`, `toast`, `getTimestamp`, `formatRelativeTime`, `renderSafeMarkdown`, `sanitizeHtml`, `speakText`/`stopSpeaking`, `installDraftLeaveGuard` | dom, state |
 | `haptics.js` | `hapticsEnabled`, `setHaptics`, `tick`, `initHaptics` (delegated interactive-only vibration) | — |
-| `ui.js` | sidebar, theme, prompt library + custom presets, derived composer chip state & meta, vault/folder/settings/shortcuts/diagnostics modals | config, dom, state |
-| `auth.js` | Firebase init, login/signup/guest/Google FedCM flows, `initAuth()` (`onAuthStateChanged` wiring) | config, dom, state, utils, ui, chat |
+| `ui.js` | sidebar, theme, prompt library + custom presets, derived composer chip state & meta, vault/folder/settings/BYOK/shortcuts/diagnostics modals | config, byok, dom, state |
+| `auth.js` | Firebase init, login/signup/guest/Google FedCM flows, `initAuth()` (`onAuthStateChanged` wiring), optional BYOK sign-out cleanup | config, byok, dom, state, utils, ui, chat |
 | `auth-preview.js` | self-playing multi-model demo thread and card tilt on the auth page | — |
-| `chat.js` | chat CRUD, streaming, formatted thinking/sources drawers, lazy KaTeX/Mermaid, code-block cards + derived filenames (`deriveCodeFilename`), folders/bulk select, JSON/Vault export/import, prompt navigator | config, dom, state, utils, ui, wasm-engine, haptics |
+| `chat.js` | chat CRUD, streaming, BYOK `X-Provider-Key` dispatch, formatted thinking/sources drawers, lazy KaTeX/Mermaid, code-block cards + derived filenames (`deriveCodeFilename`), folders/bulk select, JSON/Vault export/import, prompt navigator | config, byok, dom, state, utils, ui, wasm-engine, haptics |
 | `sparkles.js` | `initSparkles` (auth-screen sparkle canvas, theme-token colors) | — |
 | `dotloader.js` | `initDotLoader` (starting-loader dot-matrix, 7×7 frames at 100 ms) | — |
 | `palette.js` | `openPalette`/`closePalette`/`togglePalette` (`Ctrl+K`), `initPalette` | chat, dom, state, ui, utils |

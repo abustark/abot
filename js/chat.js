@@ -6,6 +6,7 @@
 
 import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
 import { MODEL_CONFIG } from './config.js';
+import { formatCustomModelName, getByokProviderLabel, getProviderForModel, isCustomOpenRouterModel, readByokState } from './byok.js';
 import { CONTEXT_WINDOW_MESSAGES, applyModelColorTheme, closeSidebar, requestVaultPassphrase, showGuestLimitModal, syncComposerChips, updateComposerMeta } from './ui.js';
 import { dom } from './dom.js';
 import { formatRelativeTime, isSpeaking, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
@@ -489,7 +490,7 @@ export const exportChatMarkdown = (chatId) => {
     (chat.messages || []).forEach((msg) => {
         if (msg.isError) return;
         const modelLabel = msg.role === 'assistant'
-            ? (MODEL_CONFIG[msg.model]?.name || msg.model || 'AI')
+            ? (MODEL_CONFIG[msg.model]?.name || (isCustomOpenRouterModel(msg.model) ? formatCustomModelName(msg.model) : (msg.model || 'AI')))
             : null;
         lines.push(msg.role === 'user' ? '### You' : `### ${modelLabel}`, '');
         if (msg.role === 'assistant' && msg.thinking) {
@@ -526,7 +527,7 @@ export const exportChatHtml = (chatId) => {
     const bodyRows = (chat.messages || []).map((msg) => {
         if (msg.isError) return '';
         const isUser = msg.role === 'user';
-        const label = isUser ? 'You' : (MODEL_CONFIG[msg.model]?.name || msg.model || 'AI');
+        const label = isUser ? 'You' : (MODEL_CONFIG[msg.model]?.name || (isCustomOpenRouterModel(msg.model) ? formatCustomModelName(msg.model) : (msg.model || 'AI')));
         const cleaned = isUser ? escapeHtmlStr(msg.content) : renderMarkdownDual(splitInlineThinkTags(msg.content).cleanContent);
         const thinkingHtml = !isUser && msg.thinking
             ? `<details class="think"><summary>Thought process</summary><div>${renderMarkdownDual(String(msg.thinking))}</div></details>`
@@ -1765,8 +1766,12 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     if (!currentChat) return;
 
     // CORE LOGIC: Use the message's own model, or fall back to the chat's current model.
-    const modelConf = MODEL_CONFIG[messageModel || currentChat.model] || { name: 'AI', color: 'indigo-600' };
-    const providerColor = getProviderColor(messageModel || currentChat.model);
+    const activeMsgModel = messageModel || currentChat.model;
+    const modelConf = MODEL_CONFIG[activeMsgModel]
+        || (isCustomOpenRouterModel(activeMsgModel)
+            ? { name: formatCustomModelName(activeMsgModel), color: 'openrouter-free' }
+            : { name: activeMsgModel && activeMsgModel.includes('/') ? formatCustomModelName(activeMsgModel) : 'AI', color: 'indigo-600' });
+    const providerColor = getProviderColor(activeMsgModel);
 
     let messageContent;
     if (message.isError) {
@@ -2015,6 +2020,18 @@ export const sendMessage = async () => {
 
     const currentChat = state.chats[state.activeChatId];
     if (!currentChat) return;
+    const isCustomOR = !MODEL_CONFIG[currentChat.model] && isCustomOpenRouterModel(currentChat.model);
+    const byokState = readByokState();
+    const byokProvider = getProviderForModel(currentChat.model, isCustomOR);
+    const byokKey = byokState.keys[byokProvider] || '';
+    if (isCustomOR && !byokKey) {
+        showToast(`Add your OpenRouter API key in Settings → API keys (BYOK) to use ${currentChat.model}.`, 'error');
+        return;
+    }
+    if (byokState.byokOnly && !byokKey) {
+        showToast(`BYOK-only mode is on. Add a ${getByokProviderLabel(byokProvider)} key in Settings → API keys (BYOK).`, 'error');
+        return;
+    }
     const targetChatId = String(currentChat.id || state.activeChatId);
     const isCurrentActive = () => String(state.activeChatId) === targetChatId;
 
@@ -2254,10 +2271,17 @@ export const sendMessage = async () => {
         }
 
         const idToken = await currentUser.getIdToken(true);
+        const reqHeaders = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`,
+        };
+        if (byokKey) reqHeaders['X-Provider-Key'] = byokKey;
+        if (byokState.byokOnly) reqHeaders['X-BYOK-Only'] = 'true';
+        if (isCustomOR) reqHeaders['X-BYOK-Provider'] = 'openrouter';
 
         const response = await fetch('/api/chat', {
             method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+            headers: reqHeaders,
             body: JSON.stringify({
                 model: currentChat.model,
                 messages: cleanedMessages,
@@ -2847,7 +2871,7 @@ export const renderActiveChat = () => {
     // longer in the catalog (e.g. the pre-2.0.30 bare NVIDIA ids like
     // 'z-ai/glm-5.3', re-keyed under the 'nvidia/' routing prefix) would keep
     // sending a dead id to the wrong provider on every message.
-    if (!MODEL_CONFIG[chat.model]) {
+    if (!MODEL_CONFIG[chat.model] && !isCustomOpenRouterModel(chat.model)) {
         chat.model = Object.keys(MODEL_CONFIG)[0];
         const cu = state.auth.currentUser;
         if (cu && state.db) {
@@ -2899,7 +2923,8 @@ export const renderActiveChat = () => {
     }
     // Update header elements
     if (dom.headerChatTitle) dom.headerChatTitle.textContent = chat.name;
-    dom.modelSelectorLabel.textContent = MODEL_CONFIG[chat.model]?.name || 'Select Model';
+    dom.modelSelectorLabel.textContent = MODEL_CONFIG[chat.model]?.name
+        || (isCustomOpenRouterModel(chat.model) ? formatCustomModelName(chat.model) : 'Select Model');
     applyModelColorTheme(chat.model);
     syncComposerChips();
     syncStreamControlsForActiveChat();

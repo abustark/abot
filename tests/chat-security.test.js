@@ -93,7 +93,7 @@ assert(E(anonUser).allowed === true, 'anonymous guest user allowed');
 // api/chat.js + server.js destructure these names from the lib; if the lib
 // loses one (sandbox resets have done exactly this), production 500s with
 // "X is not a function" on every provider error. Verify presence + behavior.
-const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
+const REQUIRED_API = ['validateChatRequest', 'verifyUserEmailStatus', 'sanitizeProviderKey', 'sanitizeByokProvider', 'resolveCatalogProvider', 'isValidCustomOpenRouterModelId', 'BYOK_PROVIDERS', 'MemoryRateLimiter', 'identityKey', 'clientIp', 'upstreamTimeout', 'sseError', 'providerStatusError', 'logProviderError', 'checkChatLimit', 'checkDistributedRateLimit', 'enforcePaidGuestPolicy', 'LIMITS', 'ALLOWED_MODEL_IDS'];
 for (const name of REQUIRED_API) {
   assert(sec[name] !== undefined, `lib export drift: ${name} missing`);
 }
@@ -132,6 +132,32 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   }
   const coldBlocked = await sec.checkDistributedRateLimit(new sec.MemoryRateLimiter(), { uid: 'anon-new', isAnonymous: true, ip: '7.7.7.7', paidMode: false, firestore: fakeFirestore });
   assert(!coldBlocked.allowed && coldBlocked.retryAfterSec > 0, 'cold-start guest blocked once shared Firestore IP cap reached');
+
+  // --- BYOK validation, routing, error messaging & key check (3.3.6) ---
+  assert(sec.sanitizeProviderKey(undefined).present === false && sec.sanitizeProviderKey(undefined).ok, 'missing BYOK header is ok');
+  assert(sec.sanitizeProviderKey('').present === false && sec.sanitizeProviderKey('').ok, 'empty BYOK header treated as absent');
+  assert(!sec.sanitizeProviderKey('short').ok, 'too-short BYOK key rejected');
+  assert(!sec.sanitizeProviderKey('bad key with spaces').ok, 'BYOK key with whitespace rejected');
+  assert(sec.sanitizeProviderKey('gsk_validKey1234567890').ok && sec.sanitizeProviderKey('gsk_validKey1234567890').key === 'gsk_validKey1234567890', 'valid BYOK key accepted');
+  assert(sec.sanitizeByokProvider('OpenRouter') === 'openrouter' && sec.sanitizeByokProvider('evil') === '', 'provider sanitizer allowlists 4 providers');
+  assert(sec.resolveCatalogProvider('google/gemma-4-31b-it:free') === 'openrouter', ':free catalog model resolves to openrouter');
+  assert(sec.resolveCatalogProvider('google/gemini-3.8-flash') === 'google', 'gemini catalog model resolves to google');
+
+  assert(!V({ model: 'anthropic/claude-sonnet-4', messages: [{ role: 'user', content: 'hi' }] }).ok, 'custom OpenRouter model rejected without OpenRouter BYOK');
+  assert(V({ model: 'anthropic/claude-sonnet-4', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomOpenRouter: true }).ok, 'custom OpenRouter model allowed with OpenRouter BYOK');
+  assert(!V({ model: 'anthropic/../secret', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomOpenRouter: true }).ok, 'custom OpenRouter model still blocks traversal');
+  assert(!V({ model: 'org/a/b', messages: [{ role: 'user', content: 'hi' }] }, { allowCustomOpenRouter: true }).ok, 'custom OpenRouter model blocks multi-slash IDs');
+  assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'google/gemini-3.8-flash', chatOptions: { webSearch: true }, paidMode: true, hasByokKey: true }).allowed, 'guest with BYOK key bypasses paid-mode server-spend block');
+  {
+    const prov = require('../lib/chat-providers.js');
+    const customOr = prov.buildOpenAICompatPayload({ leg: 'openrouter', upstreamModel: 'openai/gpt-4o', messages: [], chatOptions: { webSearch: true, thinking: false }, maxOutputTokens: 4096, isOpenRouterFree: false, allowOnlineSuffix: false });
+    assert(customOr.model === 'openai/gpt-4o', 'custom OpenRouter model does not append :online when server-side search handles grounding');
+    let byokErrOut = '';
+    sec.providerStatusError({ get writableEnded() { return false; }, write(c) { byokErrOut += c; return true; } }, 'groq', 401, { isByok: true });
+    assert(byokErrOut.includes('personal API key'), 'BYOK 401 error message references personal API key');
+    const badProv = await prov.testProviderKey({ provider: 'unknown', apiKey: 'sk-test1234567890' });
+    assert(!badProv.ok && badProv.status === 400, 'testProviderKey rejects unsupported provider');
+  }
 
   const brokenFirestore = { collection: () => ({ doc: () => ({}) }), runTransaction: async () => { throw new Error('offline'); } };
   const fallbackRes = await sec.checkDistributedRateLimit(new sec.MemoryRateLimiter(), { uid: 'u-ok', isAnonymous: false, ip: '8.8.8.8', firestore: brokenFirestore });

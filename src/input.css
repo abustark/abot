@@ -2379,6 +2379,7 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
     #searchCloseBtn { min-width: 44px; min-height: 44px; justify-content: center; }
     .model-fav-btn,
     #settingsCloseBtn,
+    #byokCloseBtn,
     #shortcutsCloseBtn,
     #diagCloseBtn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
@@ -3099,4 +3100,37 @@ html, body {
     .dark #jumpToLatest:hover {
         border-color: rgb(255 255 255 / 0.28);
     }
+}
+
+/* --- 3.3.6: BYOK badge & provider cards --- */
+.byok-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.45rem;
+    border-radius: 9999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    background-color: rgb(var(--c-coral-soft));
+    color: rgb(var(--c-coral-active));
+    border: 1px solid rgb(var(--c-coral) / 0.28);
+    flex-shrink: 0;
+}
+.dark .byok-badge {
+    background-color: rgb(var(--c-coral) / 0.18);
+    color: rgb(var(--c-coral));
+    border-color: rgb(var(--c-coral) / 0.34);
+}
+.byok-provider-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border-radius: 0.9rem;
+    background-color: rgb(var(--c-surface) / 0.55);
+    border: 1px solid rgb(var(--c-hairline) / 0.72);
+}
+.dark .byok-provider-card {
+    background-color: rgb(var(--c-canvas) / 0.42);
+    border-color: rgb(255 255 255 / 0.10);
 }

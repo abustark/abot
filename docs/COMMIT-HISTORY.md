@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.3.6`** (current head is `3.3.5`)
+> - **`main` → `3.3.7`** (current head is `3.3.6`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,16 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.3.6 - Add hybrid stateless BYOK & custom OpenRouter models
+- **Date**: 2026-12-27
+- **Why**: allow users to optionally plug in their own Google Gemini, Groq, NVIDIA NIM, or OpenRouter API keys without storing secrets server-side, keeping the shared free tier as default while unlocking higher quotas and custom OpenRouter model IDs.
+- **Changes (`js/byok.js`, `lib/chat-security.js`, `lib/chat-providers.js`, `api/chat.js`, `server.js`, `index.html`, `js/dom.js`, `js/ui.js`, `js/auth.js`, `js/chat.js`, `js/app.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `tests/chat-security.test.js`, `tools/interaction-test.js`, `README.md`, `js/README.md`, `docs/PROJECT-INFO.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added `js/byok.js` for client-only key management (`sessionStorage` by default or `localStorage` with **Remember on this device**, masked display, optional **Clear keys on sign-out**, **BYOK only** switch, and custom OpenRouter model ID list).
+  - Updated `api/chat.js`, `server.js`, `lib/chat-security.js`, and `lib/chat-providers.js` with stateless `X-Provider-Key` / `X-BYOK-Only` / `X-BYOK-Provider` pass-through (zero server storage or logging), read-only `{ action: 'testKey', provider }` verification (no token generation), strict custom OpenRouter routing (`forceOpenRouter`, no unrequested `:online` suffix), provider-mismatch rejection, and BYOK-specific 401/403 messages.
+  - Added **Settings → API keys (BYOK)** modal, **Your key** badges and **BYOK only** filtering in the model selector, **Custom · OpenRouter** model picker group, sign-out cleanup hook, and Diagnostics BYOK status row.
+  - Bumped service worker cache to `abot-cache-v100` with `/js/byok.js` precached.
+  - Added unit tests in `tests/chat-security.test.js` and interactive flows in `tools/interaction-test.js`.
 
 ### 3.3.5 - Add OpenGraph & Twitter link preview image and metadata
 - **Date**: 2026-12-27

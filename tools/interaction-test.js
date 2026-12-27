@@ -1302,6 +1302,76 @@ function stubChain(label) {
             await sleep(30);
             check('settings button opens floating settings card and closes account menu',
                 !$('settingsModal').classList.contains('hidden') && $('profileMenu').classList.contains('hidden'));
+            click($('byokBtn'));
+            await sleep(30);
+            check('BYOK button opens API keys modal and closes settings card',
+                !$('byokModal').classList.contains('hidden') && $('settingsModal').classList.contains('hidden'));
+            {
+                const groqIn = $('byokProviderList')?.querySelector('input[data-byok-input="groq"]');
+                const groqSave = $('byokProviderList')?.querySelector('button[data-byok-save="groq"]');
+                if (groqIn && groqSave) {
+                    groqIn.value = 'gsk_test1234567890abcd';
+                    click(groqSave);
+                    await sleep(20);
+                }
+                check('saving BYOK key shows masked badge and updates status pill',
+                    !!$('byokProviderList')?.textContent.includes('gsk_••••abcd') && $('byokStatusBadge').textContent.includes('1'));
+
+                $('byokOnlyToggle').checked = true;
+                $('byokOnlyToggle').dispatchEvent(new window.Event('change', { bubbles: true }));
+                await sleep(20);
+                window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                await sleep(20);
+                check('Escape closes BYOK modal', $('byokModal').classList.contains('hidden'));
+
+                click($('modelSelectorBtn'));
+                await sleep(40);
+                const onlyGroq = $('modelSelectorPanel').querySelectorAll('button[data-model-key]');
+                check('BYOK-only mode filters model picker to keyed providers',
+                    onlyGroq.length === 3 && $('modelSelectorPanel').textContent.includes('Your key'),
+                    `${onlyGroq.length} options`);
+                click($('modelSelectorBtn'));
+                await sleep(30);
+
+                click($('settingsBtn'));
+                await sleep(20);
+                click($('byokBtn'));
+                await sleep(20);
+                const orIn = $('byokProviderList')?.querySelector('input[data-byok-input="openrouter"]');
+                const orSave = $('byokProviderList')?.querySelector('button[data-byok-save="openrouter"]');
+                if (orIn && orSave) {
+                    orIn.value = 'sk-or-v1-test1234567890wxyz';
+                    click(orSave);
+                    await sleep(20);
+                }
+                $('byokCustomModelInput').value = 'anthropic/claude-sonnet-4';
+                $('byokCustomModelForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+                await sleep(20);
+                window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                await sleep(20);
+
+                click($('modelSelectorBtn'));
+                await sleep(40);
+                const customBtn = $('modelSelectorPanel').querySelector('button[data-model-key="anthropic/claude-sonnet-4"]');
+                check('custom OpenRouter model appears when OpenRouter BYOK key is saved',
+                    !!customBtn && $('modelSelectorPanel').textContent.includes('Custom · OpenRouter'));
+                click($('modelSelectorBtn'));
+                await sleep(30);
+
+                click($('settingsBtn'));
+                await sleep(20);
+                click($('byokBtn'));
+                await sleep(20);
+                const rmCustom = $('byokCustomModelList')?.querySelector('button[aria-label="Remove anthropic/claude-sonnet-4"]');
+                if (rmCustom) click(rmCustom);
+                await sleep(10);
+                click($('byokClearAllBtn'));
+                await sleep(20);
+                window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                await sleep(20);
+            }
+            click($('settingsBtn'));
+            await sleep(30);
             window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
             await sleep(30);
             check('Escape closes settings card', $('settingsModal').classList.contains('hidden'));

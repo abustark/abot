@@ -5,6 +5,7 @@
  */
 
 import { closeGuestLimitModal } from './ui.js';
+import { clearAllByokKeys, getByokClearOnSignOut } from './byok.js';
 import { createNewChat } from './chat.js';
 import { dom } from './dom.js';
 import { loadUserChatsFromFirestore } from './chat.js';
@@ -143,6 +144,9 @@ export const signInAsGuest = () => {
 
 export const signOutUser = () => {
     stopSpeaking();
+    if (getByokClearOnSignOut()) {
+        clearAllByokKeys();
+    }
     // v2.0.8 fix: tell Google Identity Services the user is fully signed out.
     // Without this, GIS keeps the previous account auto-selected and the
     // Google button silently no-ops after sign-out until a refresh —

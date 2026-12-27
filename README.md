@@ -42,6 +42,7 @@
 
 **Multi-model core**
 - 34 live models across **Google Gemini** (direct SSE streaming), **Groq**, **NVIDIA NIM**, and **OpenRouter** free tier
+- **Hybrid BYOK (Bring Your Own Key)** — optional client-only keys (`sessionStorage` by default or `localStorage`, masked display, read-only key check, **BYOK only** switch, and sign-out cleanup) passed per request over HTTPS (`X-Provider-Key`) strictly to the matching provider, plus custom OpenRouter model IDs when an OpenRouter key is configured
 - **OpenRouter Auto (Free)** — an auto-failover router that picks the best available free model
 - Per-provider identity colors, per-chat model theming, and live **Thinking** + **Web Search** toggles with capability gating
 
@@ -69,7 +70,7 @@
 - Warm oxblood-and-bone design system with **Smoked Obsidian** dark-mode glass, double-edge specular rim on prompt preset chips, clean 360° circular rims on floating round buttons, and static mobile zoom handling (`--kb-h` zoom guard + viewport lock)
 - Command palette (`Ctrl+K`), keyboard shortcuts (`Alt+N`, `Alt+/`, `?`), floating **Settings** card (import, Vault backup, haptics on touch, shortcuts on desktop, diagnostics)
 - Toast stack with swipe-dismiss, skeleton screens, tooltips, dark/light pre-paint theme guard
-- **Installable PWA**: manifest + service worker (`abot-cache-v99`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock
+- **Installable PWA**: manifest + service worker (`abot-cache-v100`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock
 
 ---
 
@@ -120,7 +121,7 @@ flowchart LR
 
 This is the part most portfolio projects skip.
 
-- **Hardened serverless proxy** (`api/chat.js` + `server.js`): IP-scoped guest limits (proxy headers trusted only with `VERCEL=1` or `TRUST_PROXY=1`), optional distributed **Upstash Redis** or Firestore Admin rate limiting, Firebase JWT + revocation check (`CHECK_REVOKED_TOKENS`), verified-email enforcement, `256kb` JSON payload & output-token caps (`MAX_OUTPUT_TOKENS`), generic error envelopes, and strict `ALLOWED_MODEL_IDS` allowlist (plus optional `PAID_MODE=true` guest restrictions) — provider keys never reach the browser
+- **Hardened serverless proxy** (`api/chat.js` + `server.js`): IP-scoped guest limits (proxy headers trusted only with `VERCEL=1` or `TRUST_PROXY=1`), optional distributed **Upstash Redis** or Firestore Admin rate limiting, Firebase JWT + revocation check (`CHECK_REVOKED_TOKENS`), verified-email enforcement, `256kb` JSON payload & output-token caps (`MAX_OUTPUT_TOKENS`), generic error envelopes, strict `ALLOWED_MODEL_IDS` allowlist (plus optional `PAID_MODE=true` guest restrictions), and stateless optional BYOK (`X-Provider-Key` never stored or logged, custom OpenRouter IDs gated strictly to OpenRouter BYOK keys) — server provider keys never reach the browser
 - **Strict CSP + security headers** in `vercel.json` and `server.js` (nosniff, frame-deny, HSTS, `Permissions-Policy: microphone=(self)`, `'wasm-unsafe-eval'`, SHA-256 hash-pinned inline blocks, locked-down `connect-src`)
 - **Firestore rules**: per-user isolation with schema/type/size validation (`users/{uid}/chats/{chatId}` only; `_rateLimits` and everything else denied) — [`firestore.rules`](firestore.rules)
 - **Package manager & CI**: single committed **`bun.lock`** (`bun install --frozen-lockfile`), `.gitattributes` LF enforcement for Tailwind CSS builds, and active GitHub Actions CI (`.github/workflows/ci.yml`) running lint, syntax check, Rust `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on every push to `main`
@@ -157,7 +158,7 @@ bun run watch:css       # in another terminal, if you're touching styles
 index.html            # app shell (single page)
 crates/               # Rust workspace (abot_core + abot_wasm Wasm bindings)
 vendor/               # marked, highlight.js, katex (woff2), mermaid, wasm/
-js/                   # 14 frontend ES modules (see js/README.md)
+js/                   # 15 frontend ES modules (see js/README.md)
 api/chat.js           # Vercel serverless proxy (production)
 server.js             # local dev mirror of api/chat.js
 lib/                  # shared backend security (chat-security.js) & provider router (chat-providers.js)
