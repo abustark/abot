@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v107'; // 3.5.0: integrated composer top rail for role, Compare, and Tune
+const CACHE_NAME = 'abot-cache-v108'; // 3.5.1: crisp image & lightbulb thinking icons + mic circle rim
 const STATIC_ASSETS = [
     '/',
     '/index.html',

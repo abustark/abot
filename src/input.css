@@ -3123,11 +3123,13 @@ html.dark .logo-mark { filter: brightness(0) invert(1); }
 .voice-input-btn.voice-active {
     color: rgb(var(--c-canvas));
     background-color: rgb(var(--c-danger));
+    border-color: rgb(var(--c-danger));
     animation: voice-pulse 1.35s ease-in-out infinite;
 }
 .dark .voice-input-btn.voice-active {
     color: rgb(255 255 255);
     background-color: rgb(var(--c-danger));
+    border-color: rgb(var(--c-danger));
 }
 .voice-input-btn.voice-active:hover {
     opacity: 0.92;

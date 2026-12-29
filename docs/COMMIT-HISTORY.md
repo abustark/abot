@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.1`** (current head is `3.5.0`)
+> - **`main` → `3.5.2`** (current head is `3.5.1`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.1 - Sharper image and thinking icons, icon spacing, and mic circle rim
+- **Date**: 2026-12-29
+- **Why**: the tiny Heroicons image and double-lobe brain SVGs looked blurry and cramped side-by-side inside the model picker, and the borderless mic icon blended into the dark composer beside Send.
+- **Changes (`js/app.js`, `index.html`, `src/input.css`, `dist/output.css`, `service-worker.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Replaced the model picker image icon with a cleaner `14px` rounded-frame/sun/mountain SVG at higher contrast (`text-muted/90`).
+  - Replaced the thinking icon with a crisp lightbulb SVG in both the model picker and `#thinkingChip`.
+  - Widened spacing between capability icons (`gap-2 mr-1`, fixed `w-4` aligned slots) so rows line up cleanly vertically.
+  - Added a matching `30px` hairline circle rim to `#voiceInputBtn` (and matching `danger` border color when `.voice-active` is recording) and bumped service worker cache to `abot-cache-v108`.
 
 ### 3.5.0 - Integrated composer top rail for prompt role, Compare, and Tune
 - **Date**: 2026-12-29
