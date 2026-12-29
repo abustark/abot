@@ -371,6 +371,22 @@ For PHASE D: load `emil-design-eng` + `animate` + `taste-skill` before writing U
     rationale directly instead. (Keep legitimate product descriptions of ABot as a multi-model
     AI chat app.)
 
+12. **Always update modality capabilities when adding or changing models (owner directive, 2026-12-29).**
+    Whenever adding, replacing, or auditing free/catalog models in `MODEL_CONFIG` (`js/config.js`) and
+    `lib/chat-security.js`, verify and update each model's modality capabilities in `js/config.js`
+    in the same commit so picker icons, composer chips, and upfront upload gates stay accurate:
+    - **`vision`**: add verified image-capable non-Gemini catalog models to `KNOWN_VISION_MODELS`
+      (non-`:free` `google/*` models get `vision: true` automatically; text-only catalog models must
+      remain `vision: false` so image uploads/sends are blocked upfront instead of returning HTTP 404).
+    - **`pdf`**: update `pdf` in `modelCapabilities()` if any non-Gemini provider gains native PDF support.
+    - **`thinking` / `alwaysThinks`**: update `ALWAYS_THINKING_MODELS` and `NON_THINKING_MODELS`
+      (never send `reasoning.enabled: false` to mandatory-reasoning endpoints).
+    - **`webSearch` / `alwaysWebSearch`**: update `ALWAYS_WEB_SEARCH_MODELS` for always-search endpoints.
+    - Confirm the model picker icons (image + lightbulb) match the updated flags and update
+      `tools/interaction-test.js` capability assertions and `docs/PROJECT-INFO.md` counts if they shift.
+    - Keep user-added custom BYOK models defaulting to `vision: true` with backend `unsupported_modality`
+      fallback unless explicitly asked otherwise.
+
 ---
 
 ---

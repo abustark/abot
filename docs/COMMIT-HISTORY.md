@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.2`** (current head is `3.5.1`)
+> - **`main` → `3.5.3`** (current head is `3.5.2`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,12 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.2 - Document model modality capability rule
+- **Date**: 2026-12-29
+- **Why**: ensure every future catalog model addition or sweep updates `vision`, `pdf`, `thinking`, and `webSearch` flags alongside the model list so picker icons and upload gates never drift.
+- **Changes (`AGENTS.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added rule `12` covering `KNOWN_VISION_MODELS`, `pdf`, `ALWAYS_THINKING_MODELS` / `NON_THINKING_MODELS`, `ALWAYS_WEB_SEARCH_MODELS`, picker icon alignment, and test/doc updates whenever `MODEL_CONFIG` changes.
 
 ### 3.5.1 - Sharper image and thinking icons, icon spacing, and mic circle rim
 - **Date**: 2026-12-29
