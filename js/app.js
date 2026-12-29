@@ -532,16 +532,25 @@ function initApp() {
                     if (health.status === 'rate_limited') {
                         hPill.className = 'model-health-pill model-health-warn';
                         hPill.textContent = '429';
-                        hPill.title = 'Recently rate-limited';
+                        hPill.title = 'Recently rate-limited. Wait or try another model.';
                     } else if (health.status === 'model_unavailable') {
                         hPill.className = 'model-health-pill model-health-bad';
                         hPill.textContent = '404';
-                        hPill.title = 'Recently unavailable';
+                        hPill.title = 'Recently unavailable. Try another model.';
+                    } else if (health.status === 'timeout') {
+                        hPill.className = 'model-health-pill model-health-warn';
+                        hPill.textContent = '504';
+                        hPill.title = 'Timed out — takes too long to respond. Try another model.';
                     } else if (health.latencyMs) {
                         const sec = health.latencyMs / 1000;
-                        hPill.className = 'model-health-pill';
-                        hPill.textContent = `${sec < 10 ? sec.toFixed(1) : Math.round(sec)}s`;
-                        hPill.title = `Last reply: ${hPill.textContent}`;
+                        const label = `${sec < 10 ? sec.toFixed(1) : Math.round(sec)}s`;
+                        hPill.className = health.latencyMs >= 10000
+                            ? 'model-health-pill model-health-warn'
+                            : 'model-health-pill';
+                        hPill.textContent = label;
+                        hPill.title = health.latencyMs >= 10000
+                            ? `Slow response (${label}) — may take longer.`
+                            : `Last reply: ${label}`;
                     }
                     if (hPill.textContent) right.appendChild(hPill);
                 }

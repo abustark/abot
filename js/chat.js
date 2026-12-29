@@ -2285,6 +2285,25 @@ export const sendMessage = async () => {
             const tLabel = span.querySelector('.thinking-label');
             if (tLabel) tLabel.textContent = `Thinking… (${elapsed}s)`;
         }
+        // Live elapsed wait indicator while waiting for the first response chunk.
+        const typingEl = span.querySelector('.typing-indicator');
+        if (!fullReply && !fullThinking && typingEl) {
+            const waitSec = Math.floor((Date.now() - requestStartedAt) / 1000);
+            if (waitSec >= 5) {
+                let hint = span.querySelector('.wait-elapsed-hint');
+                if (!hint) {
+                    hint = document.createElement('span');
+                    hint.className = 'wait-elapsed-hint';
+                    hint.setAttribute('role', 'status');
+                    typingEl.insertAdjacentElement('afterend', hint);
+                }
+                hint.textContent = waitSec >= 12
+                    ? `${waitSec}s · Taking longer than usual — try another model if needed`
+                    : `${waitSec}s`;
+            }
+        } else {
+            span.querySelector('.wait-elapsed-hint')?.remove();
+        }
     }, 1000);
 
     try {
@@ -2522,8 +2541,11 @@ export const sendMessage = async () => {
                     try {
                         const errorPayload = dataLine ? JSON.parse(dataLine.substring(6)) : {};
                         errMsg = errorPayload.message || errMsg;
-                        if (errorPayload.code === 'rate_limited' || errorPayload.code === 'model_unavailable') {
-                            recordModelHealth(currentChat.model, { status: errorPayload.code });
+                        if (errorPayload.code === 'rate_limited' || errorPayload.code === 'model_unavailable' || errorPayload.code === 'timeout') {
+                            recordModelHealth(currentChat.model, {
+                                latencyMs: errorPayload.code === 'timeout' ? (Date.now() - requestStartedAt) : null,
+                                status: errorPayload.code,
+                            });
                         }
                         console.error('[ABot] stream error:', errorPayload.code || 'unknown', '-', errMsg);
                     } catch { }
@@ -2708,6 +2730,7 @@ export const sendMessage = async () => {
 
                             const activeSpan = getLiveBotSpan();
                             if (!firstContentRendered && activeSpan) {
+                                activeSpan.querySelector('.wait-elapsed-hint')?.remove();
                                 ensureStreamShell(activeSpan);
                                 const ch = activeSpan.querySelector('.content-span');
                                 if (ch) ch.innerHTML = renderMarkdownDual(fullReply);

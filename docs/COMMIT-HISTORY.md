@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.3`** (current head is `3.5.2`)
+> - **`main` → `3.5.4`** (current head is `3.5.3`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.3 - Surface model timeouts with 504 health pill and live wait timer
+- **Date**: 2026-12-29
+- **Why**: models that timed out (`code: 'timeout'`) silently recorded as `ok` in local model health, leaving no warning badge in the model picker, and users waited without seeing how many seconds had elapsed.
+- **Changes (`js/utils.js`, `js/chat.js`, `js/app.js`, `lib/chat-providers.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Updated `recordModelHealth()` in `js/utils.js` and the stream error handler in `js/chat.js` to persist `'timeout'` alongside `'rate_limited'` and `'model_unavailable'` (30-minute TTL).
+  - Rendered an amber `504` badge in the model picker for recently timed-out models (with tooltip guiding users to switch models) and tinted `>= 10s` replies amber as slow.
+  - Piggybacked on `liveTicker` in `js/chat.js` to show a quiet live elapsed counter beside the loading mark starting at `5s`, adding `"Taking longer than usual — try another model if needed"` at `12s+`, cleared immediately when content or thinking begins.
+  - Updated the backend timeout SSE message in `lib/chat-providers.js`, added `.wait-elapsed-hint` styling, added `tools/interaction-test.js` assertions for timeout/504 rendering, and bumped service worker cache to `abot-cache-v109`.
 
 ### 3.5.2 - Document model modality capability rule
 - **Date**: 2026-12-29

@@ -3344,6 +3344,15 @@ html, body {
 .model-health-bad {
     color: rgb(var(--c-danger));
 }
+.wait-elapsed-hint {
+    display: inline-block;
+    margin-left: 0.45rem;
+    font-size: 12px;
+    line-height: 1.35;
+    color: rgb(var(--c-muted));
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+}
 .byok-fetch-list {
     max-height: 11rem;
     overflow-y: auto;

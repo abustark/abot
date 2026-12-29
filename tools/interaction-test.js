@@ -1568,6 +1568,21 @@ function stubChain(label) {
                 delete state.chats['7777'].params;
                 state.chats['7777'].systemPrompt = prevPrompt;
                 uiMod.updateComposerMeta();
+
+                // --- 3.5.3: timeout records 504 health badge in model selector ---
+                const utilsMod = await import('file://' + path.join(esmDir, 'utils.js'));
+                utilsMod.recordModelHealth('nvidia/moonshotai/kimi-k3.1-pro', { latencyMs: 25000, status: 'timeout' });
+                const kimiHealth = utilsMod.getModelHealth('nvidia/moonshotai/kimi-k3.1-pro');
+                check('recordModelHealth persists timeout status instead of downgrading to ok',
+                    kimiHealth && kimiHealth.status === 'timeout');
+                click($('modelSelectorBtn'));
+                await sleep(40);
+                const kimiRow = $('modelSelectorPanel').querySelector('button[data-model-key="nvidia/moonshotai/kimi-k3.1-pro"]');
+                check('model selector displays 504 pill for recently timed-out model',
+                    !!kimiRow?.querySelector('.model-health-pill')?.textContent.includes('504'));
+                click($('modelSelectorBtn'));
+                await sleep(20);
+                utilsMod.recordModelHealth('nvidia/moonshotai/kimi-k3.1-pro', { latencyMs: 1200, status: 'ok' });
             }
 
             click($('diagnosticsBtn'));

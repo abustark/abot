@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v108'; // 3.5.1: crisp image & lightbulb thinking icons + mic circle rim
+const CACHE_NAME = 'abot-cache-v109'; // 3.5.3: timeout 504 health badge + live wait elapsed hint
 const STATIC_ASSETS = [
     '/',
     '/index.html',

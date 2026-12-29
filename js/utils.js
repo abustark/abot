@@ -347,7 +347,7 @@ export const recordModelHealth = (modelId, { latencyMs = null, status = 'ok' } =
     const prev = map[modelId] || {};
     map[modelId] = {
         latencyMs: Number.isFinite(latencyMs) && latencyMs > 0 ? Math.round(latencyMs) : (prev.latencyMs || null),
-        status: status === 'rate_limited' || status === 'model_unavailable' ? status : 'ok',
+        status: status === 'rate_limited' || status === 'model_unavailable' || status === 'timeout' ? status : 'ok',
         ts: Date.now(),
     };
     const keys = Object.keys(map);
