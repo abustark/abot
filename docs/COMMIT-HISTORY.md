@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.0`** (current head is `3.4.10`)
+> - **`main` → `3.5.1`** (current head is `3.5.0`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.0 - Integrated composer top rail for prompt role, Compare, and Tune
+- **Date**: 2026-12-29
+- **Why**: replace the detached floating pills outside the composer box with one cohesive, minimal top rail inside `.composer-glass` featuring icons, clean active states, and a one-tap reset on the selected prompt role.
+- **Changes (`index.html`, `js/dom.js`, `js/ui.js`, `js/app.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Moved `#composerToolbar` and `#compareBar` inside `.composer-glass` above `#attachmentStrip` and `<textarea id="messageInput">`, separated by a hairline divider (and completely collapsed when inactive).
+  - Upgraded the selected prompt role to a warm accent-tinted split pill (`#composerPersonaGroup`) with sparkle icon, role title only (no `"Persona: "` prefix), and a one-tap `×` reset button (`#composerPersonaClearBtn`) restoring `DEFAULT_SYSTEM_PROMPT`.
+  - Converted `Compare` and `Tune` to quiet ghost utility chips with inline icons and soft coral active states (`data-active="true"` + dot on `Tune` without overwriting its SVG icon).
+  - Added assertions in `tools/interaction-test.js` and bumped service worker cache to `abot-cache-v107`.
 
 ### 3.4.10 - Upfront vision/PDF attachment gates and BYOK-first model ordering
 - **Date**: 2026-12-27

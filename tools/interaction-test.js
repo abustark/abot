@@ -1535,6 +1535,39 @@ function stubChain(label) {
                 window.__abotRenderAttachments?.();
                 clearByokKey('openrouter');
                 state.chats['7777'].model = prevModel;
+
+                // --- 3.5.0: integrated composer top rail (role pill + one-tap clear + Compare/Tune) ---
+                const toolbar = $('composerToolbar');
+                const personaGroup = $('composerPersonaGroup');
+                const personaLabel = $('composerPersonaLabel');
+                const personaClear = $('composerPersonaClearBtn');
+                const paramsBtn = $('modelParamsBtn');
+                const compareBtn = $('compareToggleBtn');
+                check('composer toolbar and compare bar live inside composer-glass',
+                    !!toolbar && !!composerGlass && composerGlass.contains(toolbar) && composerGlass.contains($('compareBar'))
+                    && composerGlass.contains(compareBtn) && composerGlass.contains(paramsBtn));
+                const { WORK_PROMPTS, DEFAULT_SYSTEM_PROMPT: DEF_PROMPT } = await import('file://' + path.join(esmDir, 'config.js'));
+                const codeReviewer = WORK_PROMPTS.find((p) => p.title === 'Code Reviewer');
+                const prevPrompt = state.chats['7777'].systemPrompt;
+                state.chats['7777'].systemPrompt = codeReviewer.prompt;
+                const uiMod = await import('file://' + path.join(esmDir, 'ui.js'));
+                uiMod.updateComposerMeta();
+                await sleep(20);
+                check('selected prompt role shows cleanly inside composer toolbar without Persona prefix',
+                    !toolbar.classList.contains('hidden') && !personaGroup.classList.contains('hidden')
+                    && personaLabel.textContent === 'Code Reviewer');
+                click(personaClear);
+                await sleep(20);
+                check('role pill clear button resets to default prompt and hides role chip',
+                    state.chats['7777'].systemPrompt === DEF_PROMPT && personaGroup.classList.contains('hidden'));
+                state.chats['7777'].params = { temperature: 0.4 };
+                uiMod.updateComposerMeta();
+                await sleep(20);
+                check('Tune pill preserves icon and sets active indicator when params exist',
+                    paramsBtn.dataset.active === 'true' && !!paramsBtn.querySelector('svg'));
+                delete state.chats['7777'].params;
+                state.chats['7777'].systemPrompt = prevPrompt;
+                uiMod.updateComposerMeta();
             }
 
             click($('diagnosticsBtn'));

@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v106'; // 3.4.10: vision/PDF client gates + BYOK-first model selector sort
+const CACHE_NAME = 'abot-cache-v107'; // 3.5.0: integrated composer top rail for role, Compare, and Tune
 const STATIC_ASSETS = [
     '/',
     '/index.html',

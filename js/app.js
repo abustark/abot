@@ -2242,6 +2242,18 @@ function initApp() {
     syncByokBadge();
 
     dom.composerPersonaChip?.addEventListener('click', () => openPromptModal());
+    dom.composerPersonaClearBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+        if (!chat) return;
+        chat.systemPrompt = DEFAULT_SYSTEM_PROMPT;
+        updateComposerMeta();
+        const cu = state.auth?.currentUser;
+        if (cu && state.db) {
+            Promise.resolve(state.db.collection('users').doc(cu.uid).collection('chats').doc(state.activeChatId).update({ systemPrompt: DEFAULT_SYSTEM_PROMPT })).catch(() => {});
+        }
+        showToast('Reset to default ABot prompt.', 'info');
+    });
 
     if (dom.responseStatsToggle) {
         dom.responseStatsToggle.checked = readResponseStatsPref();

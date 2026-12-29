@@ -298,18 +298,19 @@ export const updateComposerMeta = () => {
             ? `Context: last ${CONTEXT_WINDOW_MESSAGES} of ${totalMsgs} messages`
             : '';
     }
-    if (dom.composerPersonaChip) {
+    if (dom.composerPersonaGroup && dom.composerPersonaLabel) {
         if (personaLabel) {
-            dom.composerPersonaChip.textContent = `Persona: ${personaLabel}`;
-            dom.composerPersonaChip.classList.remove('hidden');
+            dom.composerPersonaLabel.textContent = personaLabel;
+            dom.composerPersonaGroup.classList.remove('hidden');
         } else {
-            dom.composerPersonaChip.textContent = '';
-            dom.composerPersonaChip.classList.add('hidden');
+            dom.composerPersonaLabel.textContent = '';
+            dom.composerPersonaGroup.classList.add('hidden');
         }
     }
     if (dom.modelParamsBtn) {
         dom.modelParamsBtn.classList.toggle('hidden', !byokActive && !showParams);
-        dom.modelParamsBtn.textContent = showParams ? 'Tune ●' : 'Tune';
+        dom.modelParamsBtn.dataset.active = showParams ? 'true' : 'false';
+        dom.modelParamsBtn.setAttribute('aria-pressed', showParams ? 'true' : 'false');
     }
     if (dom.compareToggleBtn) {
         dom.compareToggleBtn.classList.toggle('hidden', !showCompare);
