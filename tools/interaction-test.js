@@ -1488,6 +1488,53 @@ function stubChain(label) {
                 state.chats['7777'].model = prevModel;
                 state.pendingAttachments = [];
                 window.__abotRenderAttachments?.();
+
+                // --- 3.4.10: modality capability flags, text-only image send block, and BYOK-first selector sort ---
+                const { modelCapabilities: modCaps } = await import('file://' + path.join(esmDir, 'config.js'));
+                check('modelCapabilities marks vision/pdf accurately across providers',
+                    modCaps('google/gemini-3.8-flash').vision === true
+                    && modCaps('google/gemini-3.8-flash').pdf === true
+                    && modCaps('nvidia/nemotron-3.5-super-vl:free').vision === true
+                    && modCaps('nvidia/nemotron-3.5-super-vl:free').pdf === false
+                    && modCaps('nvidia/nemotron-3.5-lightning:free').vision === false
+                    && modCaps('groq/openai/gpt-oss-120b').vision === false
+                    && modCaps('anthropic/claude-sonnet-4').vision === true);
+
+                // Saving an OpenRouter BYOK key moves OpenRouter ahead of Groq & Google Gemini in hybrid mode.
+                setByokKey('openrouter', 'sk-or-v1-sort-test-1234567890');
+                click($('modelSelectorBtn'));
+                await sleep(40);
+                const groupHeadings = [...$('modelSelectorPanel').querySelectorAll('div.uppercase > span:first-child')].map((el) => el.textContent);
+                const orIdx = groupHeadings.indexOf('OpenRouter');
+                const groqIdx = groupHeadings.indexOf('Groq');
+                const googleIdx = groupHeadings.indexOf('Google Gemini');
+                check('BYOK-keyed provider sorts first in model selector',
+                    orIdx >= 0 && groqIdx >= 0 && googleIdx >= 0 && orIdx < groqIdx && orIdx < googleIdx,
+                    groupHeadings.join(' > '));
+                click($('modelSelectorBtn'));
+                await sleep(20);
+
+                // Sending a staged image to a text-only model blocks upfront with an explanatory toast.
+                state.chats['7777'].model = 'nvidia/nemotron-3.5-lightning:free';
+                state.pendingAttachments = [{
+                    id: 'att-img-block',
+                    name: 'pic.png',
+                    kind: 'image',
+                    mimeType: 'image/png',
+                    size: 1024,
+                    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+                }];
+                $('messageInput').value = 'describe this';
+                await chatMod.sendMessage();
+                await sleep(30);
+                check('sending image to text-only model is blocked upfront with vision guidance toast',
+                    state.pendingAttachments.length === 1
+                    && [...window.document.querySelectorAll('#toast-stack .toast-msg')].some((n) => n.textContent.includes('text-only')));
+                $('messageInput').value = '';
+                state.pendingAttachments = [];
+                window.__abotRenderAttachments?.();
+                clearByokKey('openrouter');
+                state.chats['7777'].model = prevModel;
             }
 
             click($('diagnosticsBtn'));

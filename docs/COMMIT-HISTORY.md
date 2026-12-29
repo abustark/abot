@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.4.10`** (current head is `3.4.9`)
+> - **`main` → `3.5.0`** (current head is `3.4.10`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.4.10 - Upfront vision/PDF attachment gates and BYOK-first model ordering
+- **Date**: 2026-12-27
+- **Why**: prevent users from wasting requests uploading images to text-only models (like `nvidia/nemotron-3.5-lightning:free`), surface vision capability cleanly in the model selector, and bring any BYOK-keyed provider to the top of the model list ahead of free unkeyed providers.
+- **Changes (`js/config.js`, `js/app.js`, `js/chat.js`, `service-worker.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Added `KNOWN_VISION_MODELS` and returned `vision` / `pdf` capability flags from `modelCapabilities()` (Google Gemini catalog: `vision + pdf`; vision-capable NVIDIA/OpenRouter catalog models: `vision`; unknown custom BYOK models: `vision` with server fallback; known text-only catalog models: blocked client-side for images while still allowing text/code files).
+  - Blocked unsupported image/PDF selection in `#attachInput`, warned when switching to an incompatible model with staged attachments, blocked unsupported image sends upfront in `sendMessage()`, and added a subtle image icon next to vision-capable catalog models in the picker.
+  - Stable-sorted model selector provider groups so any provider with a saved BYOK key (Google, Groq, NVIDIA, OpenRouter, or custom OpenAI-compatible endpoints) renders first, followed by unkeyed free providers.
+  - Added assertions in `tools/interaction-test.js` and bumped service worker cache to `abot-cache-v106`.
 
 ### 3.4.9 - Distinguish unsupported image input from missing model IDs
 - **Date**: 2026-12-27

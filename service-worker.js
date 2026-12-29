@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v105'; // 3.4.8: CSP-safe image uploads + composer toolbar above box
+const CACHE_NAME = 'abot-cache-v106'; // 3.4.10: vision/PDF client gates + BYOK-first model selector sort
 const STATIC_ASSETS = [
     '/',
     '/index.html',

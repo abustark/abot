@@ -10,7 +10,7 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.4.9';
+export const APP_VERSION = '3.4.10';
 
 // --- Provider identity colors (OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
@@ -126,17 +126,37 @@ const NON_THINKING_MODELS = new Set([
     'nvidia/poolside/laguna-xs-2.1',
 ]);
 
+// Known non-Gemini catalog models verified to accept image input.
+// All Google Gemini catalog models (google/* without :free) support both images and PDFs.
+const KNOWN_VISION_MODELS = new Set([
+    'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
+    'nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+    'openrouter/free',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    'google/gemma-4-31b-it:free',
+    'google/gemma-4-26b-a4b-it:free',
+]);
+
 export const modelCapabilities = (model) => {
     const m = String(model || '');
     const alwaysThinks = ALWAYS_THINKING_MODELS.has(m) || /deepseek-r1|-reasoning(:free)?$/i.test(m);
     const thinking = !!m && !alwaysThinks && !NON_THINKING_MODELS.has(m);
     const alwaysWebSearch = ALWAYS_WEB_SEARCH_MODELS.has(m) || m.endsWith(':online');
     const webSearch = !!m && !alwaysWebSearch;
+    const isKnownCatalog = Object.prototype.hasOwnProperty.call(MODEL_CONFIG, m);
+    const isGoogleCatalog = m.startsWith('google/') && !m.endsWith(':free');
+    // Custom/user-added models default to vision:true so paid models aren't blocked client-side;
+    // the backend returns a clear unsupported_modality error if an endpoint rejects image input.
+    const vision = !!m && (isGoogleCatalog || KNOWN_VISION_MODELS.has(m) || !isKnownCatalog);
+    const pdf = isGoogleCatalog;
     return {
         webSearch,
         alwaysWebSearch,
         thinking,
         alwaysThinks,
+        vision,
+        pdf,
     };
 };
 

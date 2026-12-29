@@ -2084,6 +2084,11 @@ export const sendMessage = async () => {
         showToast('PDF attachments are supported on Google Gemini BYOK models. Switch to Gemini or attach a text file.', 'error');
         return;
     }
+    if (pendingAttachments.some((a) => a.kind === 'image') && !modelCapabilities(currentChat.model).vision) {
+        const modelName = MODEL_CONFIG[currentChat.model]?.name || currentChat.model;
+        showToast(`${modelName} is text-only and does not support images. Switch to a vision model (e.g. Gemini 3.8 Flash, Nemotron 3.5 Super VL, or Gemma 4).`, 'error');
+        return;
+    }
     if (pendingAttachments.length) {
         state.pendingAttachments = [];
         window.__abotRenderAttachments?.();

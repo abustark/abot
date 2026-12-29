@@ -545,6 +545,14 @@ function initApp() {
                     }
                     if (hPill.textContent) right.appendChild(hPill);
                 }
+                if (!isCustom && caps.vision) {
+                    const visWrap = document.createElement('span');
+                    visWrap.className = 'inline-flex items-center flex-shrink-0 text-muted/65';
+                    visWrap.title = caps.pdf ? 'Supports images and PDFs' : 'Supports image input';
+                    visWrap.setAttribute('aria-label', visWrap.title);
+                    visWrap.innerHTML = `<svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" /></svg>`;
+                    right.appendChild(visWrap);
+                }
                 if (caps.alwaysThinks || caps.thinking) {
                     const iconWrap = document.createElement('span');
                     iconWrap.className = `inline-flex items-center flex-shrink-0 ${caps.alwaysThinks ? 'text-coral/85' : 'text-muted/70'}`;
@@ -576,6 +584,15 @@ function initApp() {
                         // Optimistic UI update so switching models feels instant.
                         renderActiveChat();
                         closeModelPanel();
+                        if (Array.isArray(state.pendingAttachments) && state.pendingAttachments.length) {
+                            const hasImg = state.pendingAttachments.some((a) => a.kind === 'image');
+                            const hasPdf = state.pendingAttachments.some((a) => a.kind === 'pdf');
+                            if (hasImg && !caps.vision) {
+                                showToast(`${model.name} is text-only — remove attached image(s) or pick a vision model before sending.`, 'info');
+                            } else if (hasPdf && !caps.pdf) {
+                                showToast(`PDF attachments require a Google Gemini BYOK model (${model.name} does not accept PDFs).`, 'info');
+                            }
+                        }
                         const chatDocRef = state.db.collection('users').doc(currentUser.uid).collection('chats').doc(targetId);
                         Promise.resolve(chatDocRef.update({ model: key })).catch((err) => {
                             console.error("Failed to update model in DB", err);
@@ -608,8 +625,14 @@ function initApp() {
             dom.modelSelectorPanel.appendChild(groupEl);
         };
 
+        const isGroupKeyed = (label) => {
+            const pid = groupProviders.get(label);
+            if (!pid) return false;
+            return pid.startsWith('custom:') ? true : !!byokState.keys[pid];
+        };
+        const orderedLabels = Array.from(groups.keys()).sort((a, b) => (isGroupKeyed(a) ? 0 : 1) - (isGroupKeyed(b) ? 0 : 1));
         if (favKeys.length > 0) appendGroup('Favorites', favKeys);
-        groups.forEach((keys, providerLabel) => appendGroup(providerLabel, keys));
+        orderedLabels.forEach((providerLabel) => appendGroup(providerLabel, groups.get(providerLabel)));
 
         if (groups.size === 0) {
             const empty = document.createElement('div');
@@ -2366,9 +2389,32 @@ function initApp() {
         const files = e.target.files;
         if (!files || !files.length) return;
         if (!Array.isArray(state.pendingAttachments)) state.pendingAttachments = [];
+        const activeModel = state.chats[state.activeChatId]?.model || '';
+        const activeName = MODEL_CONFIG[activeModel]?.name || activeModel || 'Selected model';
+        const caps = modelCapabilities(activeModel);
         const { added, errors } = await readAttachmentsFromFiles(files, state.pendingAttachments.length);
-        if (added.length) {
-            state.pendingAttachments.push(...added);
+        const accepted = [];
+        let blockedImage = false;
+        let blockedPdf = false;
+        added.forEach((item) => {
+            if (item.kind === 'image' && !caps.vision) {
+                blockedImage = true;
+                return;
+            }
+            if (item.kind === 'pdf' && !caps.pdf) {
+                blockedPdf = true;
+                return;
+            }
+            accepted.push(item);
+        });
+        if (blockedImage) {
+            showToast(`${activeName} is text-only and cannot read images. Switch to a vision model (e.g. Gemini 3.8 Flash, Nemotron 3.5 Super VL, or Gemma 4) — text/code files work on all models.`, 'error');
+        }
+        if (blockedPdf) {
+            showToast(`PDF attachments require a Google Gemini BYOK model (${activeName} does not accept PDFs).`, 'error');
+        }
+        if (accepted.length) {
+            state.pendingAttachments.push(...accepted);
             renderAttachmentStrip();
         }
         errors.forEach((msg) => showToast(msg, 'error'));
