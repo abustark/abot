@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v111'; // 3.5.5: Fast/Slow model hints + one-tap slow-wait switch button
+const CACHE_NAME = 'abot-cache-v112'; // 3.5.6: unified status note cards + updated rounded dark favicons
 const STATIC_ASSETS = [
     '/',
     '/index.html',

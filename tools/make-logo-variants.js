@@ -9,8 +9,9 @@
  * This script regenerates them from logo.png:
  *     node tools/make-logo-variants.js
  * Outputs (repo root):
- *     favicon-32-light.png  — black mark, referenced for prefers-color-scheme: light
- *     favicon-32-dark.png   — white mark, referenced for prefers-color-scheme: dark
+ *     favicon-32.png        — white mark in rounded #141210 square (default fallback)
+ *     favicon-32-light.png  — white mark in rounded #141210 square (prefers-color-scheme: light)
+ *     favicon-32-dark.png   — white mark on transparent (prefers-color-scheme: dark)
  *
  * No dependencies: PNG decode/encode is done with Node's zlib.
  */
@@ -70,27 +71,87 @@ function decodePng(buf) {
     return { w: ihdr.w, h: ihdr.h, data: out };
 }
 
-// --- Box-downsample to SIZE x SIZE, averaged in premultiplied alpha ----------
-function downsample(img, size, rgb) {
+function alphaBounds(img) {
+    let minX = img.w, minY = img.h, maxX = -1, maxY = -1;
+    for (let y = 0; y < img.h; y++) {
+        for (let x = 0; x < img.w; x++) {
+            if (img.data[(y * img.w + x) * 4 + 3] > 16) {
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+    if (maxX < minX) return { x: 0, y: 0, w: img.w, h: img.h };
+    return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+}
+
+function roundedRectCoverage(px, py, size, radius) {
+    // 4x4 supersampled SDF for crisp rounded corners at 32x32.
+    const half = size / 2;
+    const inner = half - radius;
+    let hits = 0;
+    for (let sy = 0; sy < 4; sy++) {
+        for (let sx = 0; sx < 4; sx++) {
+            const x = Math.abs(px + (sx + 0.5) / 4 - half) - inner;
+            const y = Math.abs(py + (sy + 0.5) / 4 - half) - inner;
+            const dx = Math.max(x, 0);
+            const dy = Math.max(y, 0);
+            const dist = Math.hypot(dx, dy) + Math.min(Math.max(x, y), 0) - radius;
+            if (dist <= 0) hits++;
+        }
+    }
+    return hits / 16;
+}
+
+// --- Box-downsample centered glyph, optionally composited on a rounded badge ---
+function downsample(img, size, rgb, opts = {}) {
+    const { bg = null, radius = 7, padding = 0.16 } = opts;
+    const bounds = alphaBounds(img);
+    const maxDim = Math.max(bounds.w, bounds.h);
+    const usable = size * (1 - padding * 2);
+    const scale = maxDim / usable;
+    const drawW = bounds.w / scale;
+    const drawH = bounds.h / scale;
+    const offsetX = (size - drawW) / 2;
+    const offsetY = (size - drawH) / 2;
+
     const out = Buffer.alloc(size * size * 4);
-    const bx = img.w / size;
-    const by = img.h / size;
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-            let alpha = 0, n = 0;
-            for (let sy = Math.floor(y * by); sy < Math.floor((y + 1) * by); sy++) {
-                for (let sx = Math.floor(x * bx); sx < Math.floor((x + 1) * bx); sx++) {
-                    alpha += img.data[(sy * img.w + sx) * 4 + 3] / 255;
-                    n++;
+            let fgA = 0;
+            // 4x4 supersample the glyph coverage inside the fitted square.
+            for (let sy = 0; sy < 4; sy++) {
+                for (let sx = 0; sx < 4; sx++) {
+                    const fx = (x + (sx + 0.5) / 4 - offsetX) * scale + bounds.x;
+                    const fy = (y + (sy + 0.5) / 4 - offsetY) * scale + bounds.y;
+                    if (fx < bounds.x || fy < bounds.y || fx >= bounds.x + bounds.w || fy >= bounds.y + bounds.h) continue;
+                    const ix = Math.min(img.w - 1, Math.floor(fx));
+                    const iy = Math.min(img.h - 1, Math.floor(fy));
+                    fgA += img.data[(iy * img.w + ix) * 4 + 3] / 255;
                 }
             }
+            fgA /= 16;
             const o = (y * size + x) * 4;
-            // Averaged coverage becomes the alpha: soft edges survive the
-            // downsample, the color itself is flat.
-            out[o] = rgb[0];
-            out[o + 1] = rgb[1];
-            out[o + 2] = rgb[2];
-            out[o + 3] = Math.round((n ? alpha / n : 0) * 255);
+            if (!bg) {
+                out[o] = rgb[0];
+                out[o + 1] = rgb[1];
+                out[o + 2] = rgb[2];
+                out[o + 3] = Math.round(fgA * 255);
+                continue;
+            }
+            const bgA = roundedRectCoverage(x, y, size, radius);
+            // Porter-Duff source-over: white glyph over rounded #141210 square.
+            const outA = fgA + bgA * (1 - fgA);
+            if (outA <= 0) continue;
+            const r = (rgb[0] * fgA + bg[0] * bgA * (1 - fgA)) / outA;
+            const g = (rgb[1] * fgA + bg[1] * bgA * (1 - fgA)) / outA;
+            const b = (rgb[2] * fgA + bg[2] * bgA * (1 - fgA)) / outA;
+            out[o] = Math.round(r);
+            out[o + 1] = Math.round(g);
+            out[o + 2] = Math.round(b);
+            out[o + 3] = Math.round(outA * 255);
         }
     }
     return out;
@@ -145,11 +206,12 @@ function encodePng(rgba, size) {
 // --- Run ----------------------------------------------------------------------
 const source = decodePng(fs.readFileSync(path.join(ROOT, 'logo.png')));
 const targets = [
-    { file: 'favicon-32-light.png', rgb: [0, 0, 0] },
-    { file: 'favicon-32-dark.png', rgb: [255, 255, 255] },
+    { file: 'favicon-32.png', rgb: [255, 255, 255], bg: [20, 18, 16], radius: 7, padding: 0.16 },
+    { file: 'favicon-32-light.png', rgb: [255, 255, 255], bg: [20, 18, 16], radius: 7, padding: 0.16 },
+    { file: 'favicon-32-dark.png', rgb: [255, 255, 255], bg: null, padding: 0.08 },
 ];
-for (const { file, rgb } of targets) {
-    const png = encodePng(downsample(source, SIZE, rgb), SIZE);
+for (const { file, rgb, ...opts } of targets) {
+    const png = encodePng(downsample(source, SIZE, rgb, opts), SIZE);
     fs.writeFileSync(path.join(ROOT, file), png);
-    console.log(`${file}: ${png.length} bytes (${SIZE}x${SIZE}, rgb(${rgb.join(',')}))`);
+    console.log(`${file}: ${png.length} bytes (${SIZE}x${SIZE}, rgb(${rgb.join(',')})${opts.bg ? `, bg(${opts.bg.join(',')})` : ''})`);
 }

@@ -568,7 +568,8 @@ function stubChain(label) {
         const themed = [...window.document.querySelectorAll('link[rel="icon"][media]')]
             .map(l => l.getAttribute('href'));
         check('tab icon has a per-theme pair',
-            themed.includes('/favicon-32-light.png') && themed.includes('/favicon-32-dark.png'),
+            themed.some(h => h && h.startsWith('/favicon-32-light.png'))
+            && themed.some(h => h && h.startsWith('/favicon-32-dark.png')),
             themed.join(' '));
     }
     // --- v1.0.7: auth backdrop is CSS-only; the app ships no CDN scripts -------

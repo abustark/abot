@@ -2321,31 +2321,39 @@ export const sendMessage = async () => {
             const tLabel = span.querySelector('.thinking-label');
             if (tLabel) tLabel.textContent = `Thinking… (${elapsed}s)`;
         }
-        // Live elapsed wait indicator with one-tap fast-model switch after 12s.
+        // Live elapsed timer centered beside A (5s+), with a structured note card + one-row switch actions at 12s+.
         const typingEl = span.querySelector('.typing-indicator');
         if (!fullReply && !fullThinking && typingEl) {
             const waitSec = Math.floor((Date.now() - requestStartedAt) / 1000);
             if (waitSec >= 5) {
-                let hint = span.querySelector('.wait-elapsed-hint');
-                if (!hint) {
-                    hint = document.createElement('span');
-                    hint.className = 'wait-elapsed-hint';
-                    hint.setAttribute('role', 'status');
-                    typingEl.insertAdjacentElement('afterend', hint);
+                let secLabel = typingEl.querySelector('.typing-sec-label');
+                if (!secLabel) {
+                    secLabel = document.createElement('span');
+                    secLabel.className = 'typing-sec-label';
+                    typingEl.appendChild(secLabel);
                 }
+                secLabel.textContent = `${waitSec}s`;
+
                 if (waitSec >= 12) {
-                    if (hint.dataset.stage !== 'slow') {
-                        hint.dataset.stage = 'slow';
+                    let card = span.querySelector('.wait-elapsed-hint');
+                    if (!card) {
+                        card = document.createElement('div');
+                        card.className = 'wait-elapsed-hint';
+                        card.setAttribute('role', 'status');
+
+                        const head = document.createElement('div');
+                        head.className = 'wait-note-head';
+                        head.innerHTML = '<svg class="w-3.5 h-3.5 flex-shrink-0 text-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><span>Taking longer than usual</span>';
+
+                        const actions = document.createElement('div');
+                        actions.className = 'wait-actions-row';
+
                         const suggestedKey = pickFasterModel(currentChat.model);
                         const suggestedName = suggestedKey ? (MODEL_CONFIG[suggestedKey]?.name || suggestedKey) : '';
-                        const textEl = document.createElement('span');
-                        textEl.className = 'wait-sec-text';
-                        hint.innerHTML = '';
-                        hint.appendChild(textEl);
                         if (suggestedKey) {
                             const quickBtn = document.createElement('button');
                             quickBtn.type = 'button';
-                            quickBtn.className = 'wait-switch-btn';
+                            quickBtn.className = 'wait-switch-btn wait-switch-btn-primary';
                             quickBtn.textContent = `Switch to ${suggestedName}`;
                             quickBtn.addEventListener('click', (ev) => {
                                 ev.stopPropagation();
@@ -2369,7 +2377,7 @@ export const sendMessage = async () => {
                                     showToast(`Switched to ${suggestedName}. Send again whenever you're ready.`, 'info');
                                 }, 30);
                             });
-                            hint.appendChild(quickBtn);
+                            actions.appendChild(quickBtn);
                         }
                         const moreBtn = document.createElement('button');
                         moreBtn.type = 'button';
@@ -2379,15 +2387,15 @@ export const sendMessage = async () => {
                             ev.stopPropagation();
                             window.__abotOpenModelPanel?.();
                         });
-                        hint.appendChild(moreBtn);
+                        actions.appendChild(moreBtn);
+
+                        card.append(head, actions);
+                        typingEl.insertAdjacentElement('afterend', card);
                     }
-                    const textEl = hint.querySelector('.wait-sec-text');
-                    if (textEl) textEl.textContent = `${waitSec}s · Taking longer than usual`;
-                } else {
-                    hint.textContent = `${waitSec}s`;
                 }
             }
         } else {
+            span.querySelector('.typing-sec-label')?.remove();
             span.querySelector('.wait-elapsed-hint')?.remove();
         }
     }, 1000);

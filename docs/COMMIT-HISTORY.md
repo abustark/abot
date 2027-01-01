@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.6`** (current head is `3.5.5`)
+> - **`main` → `3.5.7`** (current head is `3.5.6`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,16 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.6 - Unified status note cards and updated rounded-dark favicons
+- **Date**: 2027-01-01
+- **Why**: the 12s+ waiting timer wrapped awkwardly with `All models` orphaned on a third line, `Response stopped` felt visually detached from the rest of the status UI, and `favicon-32.png` (the browser fallback icon) still showed the legacy purple logo.
+- **Changes (`index.html`, `js/chat.js`, `src/input.css`, `dist/output.css`, `tools/make-logo-variants.js`, `favicon-32.png`, `favicon-32-light.png`, `favicon-32-dark.png`, `service-worker.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Aligned `.typing-indicator` with `inline-flex` so the live second counter sits vertically centered beside the dotted `A` loader.
+  - Turned the 12s+ waiting notice into a compact, unified note card directly beneath `A` with a clock header line and `[Switch to <FastModel>]` + `[All models]` kept together on one horizontal row (mobile and desktop).
+  - Upgraded `.generation-stopped-pill` into a matching rounded note chip (`■ Response stopped`) with consistent surface/hairline tokens and subtle coral stop icon.
+  - Extended `tools/make-logo-variants.js` (4×4 supersampled alpha bounds + rounded-square SDF) to emit white AB marks inside a rounded `#141210` square for `favicon-32.png` and `favicon-32-light.png`, and a crisp transparent white mark for `favicon-32-dark.png`, with `?v=3.5.6` cache-busting links in `index.html` and matching `startsWith` checks in `tools/interaction-test.js`.
+  - Bumped service worker cache to `abot-cache-v112`.
 
 ### 3.5.5 - Baseline Fast/Slow model hints and slow-wait switch suggestion
 - **Date**: 2027-01-01

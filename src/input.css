@@ -993,7 +993,20 @@
 /* Typing indicator (2.2.8) — mini dotted-"A": the app-loader wordmark's A
    (18 dots, same coords + baked per-dot delays) pulsing in a loop while the
    reply streams. viewBox crops the 24x36 glyph with 4px breathing room. */
-.typing-indicator { color: rgb(var(--c-coral)); }
+.typing-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    vertical-align: middle;
+    color: rgb(var(--c-coral));
+}
+.typing-sec-label {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    color: rgb(var(--c-muted));
+    font-variant-numeric: tabular-nums;
+}
 .typing-a { width: 15px; height: 21px; overflow: visible; }
 .typing-a circle {
     fill: currentColor;
@@ -3351,37 +3364,75 @@ html, body {
     color: rgb(var(--c-danger));
 }
 .wait-elapsed-hint {
-    display: inline-flex;
-    flex-wrap: wrap;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 0.55rem;
+    padding: 0.62rem 0.78rem;
+    border-radius: 0.75rem;
+    background-color: rgb(var(--c-surface) / 0.72);
+    border: 1px solid rgb(var(--c-hairline) / 0.85);
+}
+.dark .wait-elapsed-hint {
+    background-color: rgb(var(--c-card) / 0.55);
+    border-color: rgb(255 255 255 / 0.10);
+}
+.wait-note-head {
+    display: flex;
     align-items: center;
     gap: 0.4rem;
-    margin-left: 0.45rem;
     font-size: 12px;
-    line-height: 1.35;
-    color: rgb(var(--c-muted));
-    font-variant-numeric: tabular-nums;
-    vertical-align: middle;
+    font-weight: 500;
+    line-height: 1.3;
+    color: rgb(var(--c-body));
+}
+.wait-actions-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 100%;
 }
 .wait-switch-btn {
     display: inline-flex;
     align-items: center;
-    padding: 0.14rem 0.5rem;
+    justify-content: center;
+    white-space: nowrap;
+    padding: 0.3rem 0.68rem;
     border-radius: 9999px;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 500;
-    line-height: 1.25;
-    color: rgb(var(--c-ink));
-    background-color: rgb(var(--c-surface) / 0.8);
-    border: 1px solid rgb(var(--c-hairline) / 0.9);
+    line-height: 1.2;
+    color: rgb(var(--c-body));
+    background-color: rgb(var(--c-canvas) / 0.9);
+    border: 1px solid rgb(var(--c-hairline) / 0.95);
     transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+.dark .wait-switch-btn {
+    background-color: rgb(var(--c-canvas) / 0.55);
+    border-color: rgb(255 255 255 / 0.14);
+}
+.wait-switch-btn-primary {
+    color: rgb(var(--c-coral-active));
+    background-color: rgb(var(--c-coral-soft) / 0.72);
+    border-color: rgb(var(--c-coral) / 0.32);
+}
+.dark .wait-switch-btn-primary {
+    color: rgb(var(--c-coral));
+    background-color: rgb(var(--c-coral) / 0.16);
+    border-color: rgb(var(--c-coral) / 0.36);
 }
 .wait-switch-btn:hover {
     color: rgb(var(--c-coral-active));
-    border-color: rgb(var(--c-coral) / 0.45);
-    background-color: rgb(var(--c-coral-soft) / 0.55);
+    border-color: rgb(var(--c-coral) / 0.5);
+    background-color: rgb(var(--c-coral-soft) / 0.85);
 }
 .dark .wait-switch-btn:hover {
     color: rgb(var(--c-coral));
+    background-color: rgb(var(--c-coral) / 0.22);
 }
 .wait-switch-btn:focus-visible {
     outline: 2px solid rgb(var(--c-coral) / 0.6);
@@ -3390,29 +3441,31 @@ html, body {
 .generation-stopped-row {
     display: flex;
     align-items: center;
-    margin-top: 0.65rem;
+    margin-top: 0.75rem;
     user-select: none;
     -webkit-user-select: none;
 }
 .generation-stopped-row.generation-stopped-empty {
-    margin-top: 0.1rem;
+    margin-top: 0.25rem;
 }
 .generation-stopped-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.22rem 0.62rem;
-    border-radius: 9999px;
-    font-size: 11.5px;
+    gap: 0.45rem;
+    padding: 0.42rem 0.75rem;
+    border-radius: 0.75rem;
+    font-size: 12px;
     font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: 0.01em;
+    line-height: 1.25;
     color: rgb(var(--c-muted));
     background-color: rgb(var(--c-surface) / 0.72);
-    border: 1px solid rgb(var(--c-hairline) / 0.8);
+    border: 1px solid rgb(var(--c-hairline) / 0.85);
+}
+.generation-stopped-pill svg {
+    color: rgb(var(--c-coral) / 0.8);
 }
 .dark .generation-stopped-pill {
-    background-color: rgb(var(--c-card) / 0.58);
+    background-color: rgb(var(--c-card) / 0.55);
     border-color: rgb(255 255 255 / 0.10);
 }
 .byok-fetch-list {
