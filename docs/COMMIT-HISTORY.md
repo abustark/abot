@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.5`** (current head is `3.5.4`)
+> - **`main` → `3.5.6`** (current head is `3.5.5`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.5 - Baseline Fast/Slow model hints and slow-wait switch suggestion
+- **Date**: 2027-01-01
+- **Why**: models had no speed indicator until after you tried them once, and the 12s+ waiting notice only showed passive text instead of offering a one-tap switch to a faster model.
+- **Changes (`js/config.js`, `js/app.js`, `js/chat.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Added `FAST_MODELS`, `SLOW_MODELS`, and `modelSpeedTier()` in `js/config.js` as zero-cost baseline speed hints shown only when no local measured latency or active `429`/`404`/`504` error badge exists yet.
+  - Updated `renderModelSelectorOptions()` in `js/app.js` to display subtle `Fast` (green) and `Slow` (amber) pills, automatically replaced by measured latency (`Xs`) or `429`/`404`/`504` once used.
+  - Added `pickFasterModel()` inside `sendMessage()` (respecting BYOK-only mode, image/PDF capability needs, and excluding models flagged `429`/`404`/`504`) and upgraded the 12s+ live wait indicator with one-tap `Switch to <FastModel>` (aborts the stalled wait and switches models without firing an unprompted API call) plus `All models`.
+  - Styled `.model-health-fast` and `.wait-switch-btn`, added `tools/interaction-test.js` assertions, and bumped service worker cache to `abot-cache-v111`.
 
 ### 3.5.4 - Replace italic stopped marker with Response stopped pill
 - **Date**: 2027-01-01

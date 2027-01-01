@@ -6,7 +6,7 @@
 
 // Entry point. Execution order mirrors the original main() statement order:
 // SW registration -> firebase init -> dom extras -> message actions -> auth wiring.
-import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities } from './config.js';
+import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities, modelSpeedTier } from './config.js';
 import { BYOK_PROVIDERS, CUSTOM_PROVIDER_PRESETS, addCustomOpenRouterModel, addCustomProviderModel, buildCustomEndpointModelId, clearAllByokKeys, clearByokKey, clearCustomProviderKeyById, formatCustomModelName, getActiveByokCount, getProviderForModel, hasByokKeyForModel, isCustomEndpointModel, maskApiKey, readByokState, removeCustomOpenRouterModel, removeCustomProvider, removeCustomProviderModel, setByokKey, setByokPref, stripCustomEndpointPrefix, upsertCustomProvider } from './byok.js';
 import { formatFileSize, readAttachmentsFromFiles } from './attachments.js';
 import { closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeModelParamsModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openModelParamsModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, syncByokBadge, updateComposerMeta } from './ui.js';
@@ -527,33 +527,40 @@ function initApp() {
                 const right = document.createElement('span');
                 right.className = 'flex items-center gap-2 mr-1 flex-shrink-0';
                 const health = getModelHealth(key);
-                if (health) {
-                    const hPill = document.createElement('span');
-                    if (health.status === 'rate_limited') {
-                        hPill.className = 'model-health-pill model-health-warn';
-                        hPill.textContent = '429';
-                        hPill.title = 'Recently rate-limited. Wait or try another model.';
-                    } else if (health.status === 'model_unavailable') {
-                        hPill.className = 'model-health-pill model-health-bad';
-                        hPill.textContent = '404';
-                        hPill.title = 'Recently unavailable. Try another model.';
-                    } else if (health.status === 'timeout') {
-                        hPill.className = 'model-health-pill model-health-warn';
-                        hPill.textContent = '504';
-                        hPill.title = 'Timed out — takes too long to respond. Try another model.';
-                    } else if (health.latencyMs) {
-                        const sec = health.latencyMs / 1000;
-                        const label = `${sec < 10 ? sec.toFixed(1) : Math.round(sec)}s`;
-                        hPill.className = health.latencyMs >= 10000
-                            ? 'model-health-pill model-health-warn'
-                            : 'model-health-pill';
-                        hPill.textContent = label;
-                        hPill.title = health.latencyMs >= 10000
-                            ? `Slow response (${label}) — may take longer.`
-                            : `Last reply: ${label}`;
-                    }
-                    if (hPill.textContent) right.appendChild(hPill);
+                const speedTier = modelSpeedTier(key);
+                const hPill = document.createElement('span');
+                if (health && health.status === 'rate_limited') {
+                    hPill.className = 'model-health-pill model-health-warn';
+                    hPill.textContent = '429';
+                    hPill.title = 'Recently rate-limited. Wait or try another model.';
+                } else if (health && health.status === 'model_unavailable') {
+                    hPill.className = 'model-health-pill model-health-bad';
+                    hPill.textContent = '404';
+                    hPill.title = 'Recently unavailable. Try another model.';
+                } else if (health && health.status === 'timeout') {
+                    hPill.className = 'model-health-pill model-health-warn';
+                    hPill.textContent = '504';
+                    hPill.title = 'Timed out — takes too long to respond. Try another model.';
+                } else if (health && health.latencyMs) {
+                    const sec = health.latencyMs / 1000;
+                    const label = `${sec < 10 ? sec.toFixed(1) : Math.round(sec)}s`;
+                    hPill.className = health.latencyMs >= 10000
+                        ? 'model-health-pill model-health-warn'
+                        : 'model-health-pill';
+                    hPill.textContent = label;
+                    hPill.title = health.latencyMs >= 10000
+                        ? `Slow response (${label}) — may take longer.`
+                        : `Last reply: ${label}`;
+                } else if (speedTier === 'fast') {
+                    hPill.className = 'model-health-pill model-health-fast';
+                    hPill.textContent = 'Fast';
+                    hPill.title = 'Typically responds quickly.';
+                } else if (speedTier === 'slow') {
+                    hPill.className = 'model-health-pill model-health-warn';
+                    hPill.textContent = 'Slow';
+                    hPill.title = 'Large free-tier model — responses can take longer.';
                 }
+                if (hPill.textContent) right.appendChild(hPill);
                 if (!isCustom && caps.vision) {
                     const visWrap = document.createElement('span');
                     visWrap.className = 'w-4 inline-flex items-center justify-center flex-shrink-0 text-muted/90';

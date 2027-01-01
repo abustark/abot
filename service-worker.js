@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v110'; // 3.5.4: clean Response stopped pill outside content-span
+const CACHE_NAME = 'abot-cache-v111'; // 3.5.5: Fast/Slow model hints + one-tap slow-wait switch button
 const STATIC_ASSETS = [
     '/',
     '/index.html',

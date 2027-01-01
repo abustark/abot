@@ -1569,8 +1569,24 @@ function stubChain(label) {
                 state.chats['7777'].systemPrompt = prevPrompt;
                 uiMod.updateComposerMeta();
 
-                // --- 3.5.3: timeout records 504 health badge in model selector ---
+                // --- 3.5.3 / 3.5.5: baseline Fast/Slow pills + timeout 504 override ---
+                const { modelSpeedTier } = await import('file://' + path.join(esmDir, 'config.js'));
+                check('modelSpeedTier classifies fast, slow, and standard catalog models',
+                    modelSpeedTier('groq/openai/gpt-oss-120b') === 'fast'
+                    && modelSpeedTier('nvidia/moonshotai/kimi-k3.1-pro') === 'slow'
+                    && modelSpeedTier('google/gemini-3.6-flash') === 'standard');
+
                 const utilsMod = await import('file://' + path.join(esmDir, 'utils.js'));
+                click($('modelSelectorBtn'));
+                await sleep(40);
+                const boltRow = $('modelSelectorPanel').querySelector('button[data-model-key="nvidia/nvidia/nemotron-3.5-bolt-e4b"]');
+                const kimiBefore = $('modelSelectorPanel').querySelector('button[data-model-key="nvidia/moonshotai/kimi-k3.1-pro"]');
+                check('model selector displays baseline Fast and Slow hints before measurement',
+                    boltRow?.querySelector('.model-health-pill')?.textContent === 'Fast'
+                    && kimiBefore?.querySelector('.model-health-pill')?.textContent === 'Slow');
+                click($('modelSelectorBtn'));
+                await sleep(20);
+
                 utilsMod.recordModelHealth('nvidia/moonshotai/kimi-k3.1-pro', { latencyMs: 25000, status: 'timeout' });
                 const kimiHealth = utilsMod.getModelHealth('nvidia/moonshotai/kimi-k3.1-pro');
                 check('recordModelHealth persists timeout status instead of downgrading to ok',

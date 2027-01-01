@@ -4,13 +4,13 @@
  * Logic frozen; only imports/exports/state.* renames were applied.
  */
 
-import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, resolveSystemPrompt } from './config.js';
+import { DEFAULT_SYSTEM_PROMPT, GUEST_MESSAGE_LIMIT, getProviderColor, modelCapabilities, modelSpeedTier, resolveSystemPrompt } from './config.js';
 import { MODEL_CONFIG } from './config.js';
 import { formatCustomModelName, getByokProviderLabel, getProviderForModel, hasByokKeyForModel, isConfiguredCustomEndpointModel, isCustomEndpointModel, isCustomOpenRouterModel, readByokState, resolveCustomProviderForModel, stripCustomEndpointPrefix } from './byok.js';
 import { formatFileSize, stripAttachmentPayload } from './attachments.js';
 import { CONTEXT_WINDOW_MESSAGES, applyModelColorTheme, closeSidebar, requestVaultPassphrase, showGuestLimitModal, syncComposerChips, updateComposerMeta } from './ui.js';
 import { dom } from './dom.js';
-import { formatRelativeTime, formatResponseStats, isSpeaking, readResponseStatsPref, recordModelHealth, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
+import { formatRelativeTime, formatResponseStats, getModelHealth, isSpeaking, readResponseStatsPref, recordModelHealth, speakText, stopSpeaking, setUnsentDraft, showToast } from './utils.js';
 import { renderMarkdownDual, searchChatsDual, decryptVaultDual, encryptVaultDual } from './wasm-engine.js';
 import { tick } from './haptics.js';
 import { state } from './state.js';
@@ -2283,6 +2283,30 @@ export const sendMessage = async () => {
         return;
     }
 
+    const pickFasterModel = (excludeModel) => {
+        const hasImgs = pendingAttachments.some((a) => a.kind === 'image');
+        const hasPdfs = pendingAttachments.some((a) => a.kind === 'pdf');
+        const mustHaveByok = !!byokState.byokOnly || pendingAttachments.length > 0;
+        const candidates = Object.keys(MODEL_CONFIG).filter((k) => {
+            if (k === excludeModel) return false;
+            const c = modelCapabilities(k);
+            if (hasImgs && !c.vision) return false;
+            if (hasPdfs && !c.pdf) return false;
+            if (mustHaveByok && !hasByokKeyForModel(k)) return false;
+            const h = getModelHealth(k);
+            if (h && h.status !== 'ok') return false;
+            return true;
+        });
+        const measuredFast = candidates
+            .map((k) => ({ key: k, ms: getModelHealth(k)?.latencyMs || 0 }))
+            .filter((x) => x.ms > 0 && x.ms < 5000)
+            .sort((a, b) => a.ms - b.ms);
+        if (measuredFast.length) return measuredFast[0].key;
+        const tierFast = candidates.find((k) => modelSpeedTier(k) === 'fast');
+        if (tierFast) return tierFast;
+        return candidates.find((k) => modelSpeedTier(k) !== 'slow') || null;
+    };
+
     const liveTicker = setInterval(() => {
         if (streamDone || streamFailed || streamAborted) return;
         const span = getLiveBotSpan();
@@ -2297,7 +2321,7 @@ export const sendMessage = async () => {
             const tLabel = span.querySelector('.thinking-label');
             if (tLabel) tLabel.textContent = `Thinking… (${elapsed}s)`;
         }
-        // Live elapsed wait indicator while waiting for the first response chunk.
+        // Live elapsed wait indicator with one-tap fast-model switch after 12s.
         const typingEl = span.querySelector('.typing-indicator');
         if (!fullReply && !fullThinking && typingEl) {
             const waitSec = Math.floor((Date.now() - requestStartedAt) / 1000);
@@ -2309,9 +2333,59 @@ export const sendMessage = async () => {
                     hint.setAttribute('role', 'status');
                     typingEl.insertAdjacentElement('afterend', hint);
                 }
-                hint.textContent = waitSec >= 12
-                    ? `${waitSec}s · Taking longer than usual — try another model if needed`
-                    : `${waitSec}s`;
+                if (waitSec >= 12) {
+                    if (hint.dataset.stage !== 'slow') {
+                        hint.dataset.stage = 'slow';
+                        const suggestedKey = pickFasterModel(currentChat.model);
+                        const suggestedName = suggestedKey ? (MODEL_CONFIG[suggestedKey]?.name || suggestedKey) : '';
+                        const textEl = document.createElement('span');
+                        textEl.className = 'wait-sec-text';
+                        hint.innerHTML = '';
+                        hint.appendChild(textEl);
+                        if (suggestedKey) {
+                            const quickBtn = document.createElement('button');
+                            quickBtn.type = 'button';
+                            quickBtn.className = 'wait-switch-btn';
+                            quickBtn.textContent = `Switch to ${suggestedName}`;
+                            quickBtn.addEventListener('click', (ev) => {
+                                ev.stopPropagation();
+                                currentAbortController.abort();
+                                setTimeout(() => {
+                                    const chat = state.chats[targetChatId];
+                                    if (!chat) return;
+                                    chat.model = suggestedKey;
+                                    state.thinkingEnabled = false;
+                                    state.webSearchEnabled = false;
+                                    if (isCurrentActive()) {
+                                        if (dom.modelSelectorLabel) dom.modelSelectorLabel.textContent = suggestedName;
+                                        applyModelColorTheme(suggestedKey);
+                                        syncComposerChips();
+                                        updateComposerMeta();
+                                    }
+                                    const cu = state.auth?.currentUser;
+                                    if (cu && state.db) {
+                                        Promise.resolve(state.db.collection('users').doc(cu.uid).collection('chats').doc(targetChatId).update({ model: suggestedKey })).catch(() => {});
+                                    }
+                                    showToast(`Switched to ${suggestedName}. Send again whenever you're ready.`, 'info');
+                                }, 30);
+                            });
+                            hint.appendChild(quickBtn);
+                        }
+                        const moreBtn = document.createElement('button');
+                        moreBtn.type = 'button';
+                        moreBtn.className = 'wait-switch-btn';
+                        moreBtn.textContent = suggestedKey ? 'All models' : 'Switch model';
+                        moreBtn.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            window.__abotOpenModelPanel?.();
+                        });
+                        hint.appendChild(moreBtn);
+                    }
+                    const textEl = hint.querySelector('.wait-sec-text');
+                    if (textEl) textEl.textContent = `${waitSec}s · Taking longer than usual`;
+                } else {
+                    hint.textContent = `${waitSec}s`;
+                }
             }
         } else {
             span.querySelector('.wait-elapsed-hint')?.remove();

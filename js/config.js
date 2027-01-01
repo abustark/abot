@@ -10,7 +10,7 @@
 // the version in the commit subject. tools/sync-version.js rewrites this line
 // from the commit message via the .githooks/commit-msg hook, so it cannot drift
 // when a session forgets to bump it by hand.
-export const APP_VERSION = '3.5.4';
+export const APP_VERSION = '3.5.5';
 
 // --- Provider identity colors (OpenRouter=amber, Groq=violet,
 // Gemini=blue, NVIDIA=green; OpenRouter-hosted models inherit amber).
@@ -137,6 +137,38 @@ const KNOWN_VISION_MODELS = new Set([
     'google/gemma-4-31b-it:free',
     'google/gemma-4-26b-a4b-it:free',
 ]);
+
+// Baseline speed hints shown in the model selector only before a real local
+// latency measurement or error badge (429/404/504) has been recorded.
+const FAST_MODELS = new Set([
+    'groq/openai/gpt-oss-120b',
+    'groq/openai/gpt-oss-20b',
+    'groq/qwen/qwen3.8-27b',
+    'google/gemini-3.5-flash-lite',
+    'google/gemini-3.1-flash-lite',
+    'google/gemini-3.8-flash',
+    'nvidia/nvidia/nemotron-3.5-bolt-e4b',
+    'nvidia/poolside/laguna-xs-2.1',
+    'liquid/lfm-3-1.7b:free',
+]);
+const SLOW_MODELS = new Set([
+    'nvidia/moonshotai/kimi-k3.1-pro',
+    'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
+    'nvidia/stepfun-ai/step-5-preview',
+    'nvidia/minimaxai/minimax-m3.1-flash',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'z-ai/glm-5.3:free',
+    'prime-intellect/intellect-4:free',
+    'google/gemma-4-31b-it:free',
+    'openrouter/free',
+]);
+
+export const modelSpeedTier = (model) => {
+    const m = String(model || '');
+    if (FAST_MODELS.has(m)) return 'fast';
+    if (SLOW_MODELS.has(m)) return 'slow';
+    return 'standard';
+};
 
 export const modelCapabilities = (model) => {
     const m = String(model || '');
