@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.4`** (current head is `3.5.3`)
+> - **`main` → `3.5.5`** (current head is `3.5.4`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.4 - Replace italic stopped marker with Response stopped pill
+- **Date**: 2027-01-01
+- **Why**: `*-- Generation stopped --*` was appended directly into `message.content`, polluting copy/TTS/context and looking like part of the model's reply.
+- **Changes (`js/chat.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `tools/interaction-test.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Stored `isStopped: true` metadata on aborted assistant messages instead of modifying `content`.
+  - Rendered a quiet, non-selectable `.generation-stopped-pill` (`■ Response stopped`) outside `.content-span` for both live stops and saved history, and added `stripLegacyStopped()` so older saved messages upgrade automatically.
+  - Added assertions in `tools/interaction-test.js` and bumped service worker cache to `abot-cache-v110`.
 
 ### 3.5.3 - Surface model timeouts with 504 health pill and live wait timer
 - **Date**: 2026-12-29

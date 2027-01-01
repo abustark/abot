@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v109'; // 3.5.3: timeout 504 health badge + live wait elapsed hint
+const CACHE_NAME = 'abot-cache-v110'; // 3.5.4: clean Response stopped pill outside content-span
 const STATIC_ASSETS = [
     '/',
     '/index.html',

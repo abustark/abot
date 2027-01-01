@@ -1583,6 +1583,27 @@ function stubChain(label) {
                 click($('modelSelectorBtn'));
                 await sleep(20);
                 utilsMod.recordModelHealth('nvidia/moonshotai/kimi-k3.1-pro', { latencyMs: 1200, status: 'ok' });
+
+                // --- 3.5.4: clean Response stopped pill (new metadata + legacy markdown upgrade) ---
+                const savedMsgsForStop = state.chats['7777'].messages;
+                state.chats['7777'].messages = [
+                    { role: 'user', content: 'write essay', model, ts: Date.now() },
+                    { role: 'assistant', content: 'Partial reply', isStopped: true, model, ts: Date.now() },
+                    { role: 'user', content: 'legacy', model, ts: Date.now() },
+                    { role: 'assistant', content: 'Old partial\n\n*-- Generation stopped --*', model, ts: Date.now() },
+                ];
+                chatMod.renderActiveChat();
+                await sleep(30);
+                const stoppedRows = aiContainers();
+                check('isStopped renders Response stopped pill outside content-span',
+                    !!stoppedRows[0]?.querySelector('.generation-stopped-pill')?.textContent.includes('Response stopped')
+                    && stoppedRows[0]?.querySelector('.content-span')?.textContent === 'Partial reply');
+                check('legacy Generation stopped markdown upgrades to clean pill',
+                    !!stoppedRows[1]?.querySelector('.generation-stopped-pill')?.textContent.includes('Response stopped')
+                    && !stoppedRows[1]?.querySelector('.content-span')?.textContent.includes('Generation stopped'));
+                state.chats['7777'].messages = savedMsgsForStop;
+                chatMod.renderActiveChat();
+                await sleep(20);
             }
 
             click($('diagnosticsBtn'));

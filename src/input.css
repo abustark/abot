@@ -3353,6 +3353,34 @@ html, body {
     font-variant-numeric: tabular-nums;
     vertical-align: middle;
 }
+.generation-stopped-row {
+    display: flex;
+    align-items: center;
+    margin-top: 0.65rem;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.generation-stopped-row.generation-stopped-empty {
+    margin-top: 0.1rem;
+}
+.generation-stopped-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.22rem 0.62rem;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    color: rgb(var(--c-muted));
+    background-color: rgb(var(--c-surface) / 0.72);
+    border: 1px solid rgb(var(--c-hairline) / 0.8);
+}
+.dark .generation-stopped-pill {
+    background-color: rgb(var(--c-card) / 0.58);
+    border-color: rgb(255 255 255 / 0.10);
+}
 .byok-fetch-list {
     max-height: 11rem;
     overflow-y: auto;

@@ -1759,6 +1759,15 @@ document.addEventListener('error', (e) => {
     }
 }, true);
 
+const LEGACY_STOPPED_RE = /\n{0,2}\*--\s*Generation stopped\s*--\*\s*$/;
+const stripLegacyStopped = (raw) => {
+    const str = String(raw || '');
+    if (!LEGACY_STOPPED_RE.test(str)) return { text: str, wasStopped: false };
+    return { text: str.replace(LEGACY_STOPPED_RE, '').trimEnd(), wasStopped: true };
+};
+const buildStoppedNoticeHtml = (hasContent = false) =>
+    `<div class="generation-stopped-row${hasContent ? '' : ' generation-stopped-empty'}" role="status"><span class="generation-stopped-pill"><svg class="w-3 h-3 flex-shrink-0" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.75" /></svg><span>Response stopped</span></span></div>`;
+
 let botMsgSeq = 0;
 
 export const appendMessage = (message, isHistory = false, options = {}) => {
@@ -1792,7 +1801,9 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
     } else {
                         const uniqueId = `bot-msg-${Date.now()}-${++botMsgSeq}`;
         if (isHistory) {
-                            const { inlineThinking, cleanContent } = splitInlineThinkTags(text);
+                            const { text: withoutLegacyStop, wasStopped } = stripLegacyStopped(text);
+                            const isStopped = !!message.isStopped || wasStopped;
+                            const { inlineThinking, cleanContent } = splitInlineThinkTags(withoutLegacyStop);
                             const combinedThinking = [message.thinking, inlineThinking].filter(Boolean).join('\n\n');
                             const thinkingHtml = buildThinkingHtml(combinedThinking, { durationSec: message.thinkingDurationSec, open: false });
                             const sourcesHtml = buildSourcesHtml(message.sources, {
@@ -1802,9 +1813,10 @@ export const appendMessage = (message, isHistory = false, options = {}) => {
                                 open: false,
                             });
                             const sourcesFooterHtml = buildSourcesFooterHtml(message.sources, { open: false });
+                            const stoppedHtml = isStopped ? buildStoppedNoticeHtml(!!cleanContent.trim()) : '';
                             messageContent = message.isError
                                 ? `<div class="text-sm leading-6 text-danger select-none" role="alert">⚠️ ${escapeHtmlStr(text)}</div>`
-                                : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}" class="content-span">${renderMarkdownDual(cleanContent)}</span>${sourcesFooterHtml}`;
+                                : `${thinkingHtml}${sourcesHtml}<span id="${uniqueId}" class="content-span">${renderMarkdownDual(cleanContent)}</span>${stoppedHtml}${sourcesFooterHtml}`;
         } else {
             messageContent = `<span id="${uniqueId}">${TYPING_INDICATOR_HTML}</span>`;
         }
@@ -2894,8 +2906,7 @@ export const sendMessage = async () => {
             }
             isSearchingLive = false;
             const finalContent = fullReply || "";
-            const stoppedMessage = finalContent + '\n\n*-- Generation stopped --*';
-            const abortedMsg = { role: 'assistant', content: stoppedMessage, model: currentChat.model, ts: Date.now() };
+            const abortedMsg = { role: 'assistant', content: finalContent, isStopped: true, model: currentChat.model, ts: Date.now() };
             if (fullThinking) abortedMsg.thinking = fullThinking;
             if (Number.isFinite(thinkingDurationSec)) abortedMsg.thinkingDurationSec = thinkingDurationSec;
             if (didWebSearch) abortedMsg.searched = true;
@@ -2916,7 +2927,8 @@ export const sendMessage = async () => {
                     open: false,
                 });
                 const sourcesFooterHtml = buildSourcesFooterHtml(collectedSources, { open: false });
-                abortSpan.innerHTML = `${thHtml}${srcHtml}<span class="content-span">${renderMarkdownDual(stoppedMessage)}</span>${sourcesFooterHtml}`;
+                const stoppedHtml = buildStoppedNoticeHtml(!!finalContent.trim());
+                abortSpan.innerHTML = `${thHtml}${srcHtml}<span class="content-span">${renderMarkdownDual(finalContent)}</span>${stoppedHtml}${sourcesFooterHtml}`;
                 abortSpan.closest('.prose')?.querySelectorAll('pre code').forEach(block => {
                     decorateCodeBlock(block);
                     highlightWhenReady(block);
