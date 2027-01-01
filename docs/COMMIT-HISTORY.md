@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.7`** (current head is `3.5.6`)
+> - **`main` → `3.5.8`** (current head is `3.5.7`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.7 - Regenerate PWA app icons with dark background and white mark
+- **Date**: 2027-01-01
+- **Why**: `icon-192.png` and `icon-512.png` still used the legacy purple AB mark, clashing with the updated dark-square white tab favicons.
+- **Changes (`tools/make-logo-variants.js`, `icon-192.png`, `icon-512.png`, `service-worker.js`, `docs/COMMIT-HISTORY.md`)**:
+  - Extended `tools/make-logo-variants.js` with per-target `size` and full-bleed square support (`radius: 0` for maskable icons).
+  - Regenerated `icon-192.png` (`192×192`, rounded `#141210` square, `20%` padding) and `icon-512.png` (`512×512`, full-bleed `#141210` square, `22%` maskable safe-zone padding) with the crisp white AB mark.
+  - Bumped service worker cache to `abot-cache-v113`.
 
 ### 3.5.6 - Unified status note cards and updated rounded-dark favicons
 - **Date**: 2027-01-01

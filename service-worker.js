@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v112'; // 3.5.6: unified status note cards + updated rounded dark favicons
+const CACHE_NAME = 'abot-cache-v113'; // 3.5.7: dark square white PWA icons (192 & 512)
 const STATIC_ASSETS = [
     '/',
     '/index.html',

@@ -9,9 +9,11 @@
  * This script regenerates them from logo.png:
  *     node tools/make-logo-variants.js
  * Outputs (repo root):
- *     favicon-32.png        — white mark in rounded #141210 square (default fallback)
- *     favicon-32-light.png  — white mark in rounded #141210 square (prefers-color-scheme: light)
- *     favicon-32-dark.png   — white mark on transparent (prefers-color-scheme: dark)
+ *     favicon-32.png        — 32×32 white mark in rounded #141210 square (default fallback)
+ *     favicon-32-light.png  — 32×32 white mark in rounded #141210 square (prefers-color-scheme: light)
+ *     favicon-32-dark.png   — 32×32 white mark on transparent (prefers-color-scheme: dark)
+ *     icon-192.png          — 192×192 white mark in rounded #141210 square (PWA "any")
+ *     icon-512.png          — 512×512 white mark in full-bleed #141210 square (PWA "any maskable")
  *
  * No dependencies: PNG decode/encode is done with Node's zlib.
  */
@@ -88,7 +90,8 @@ function alphaBounds(img) {
 }
 
 function roundedRectCoverage(px, py, size, radius) {
-    // 4x4 supersampled SDF for crisp rounded corners at 32x32.
+    // Rounded-corner SDF (4x4 supersampled); full-bleed when radius <= 0.
+    if (radius <= 0) return 1;
     const half = size / 2;
     const inner = half - radius;
     let hits = 0;
@@ -206,12 +209,14 @@ function encodePng(rgba, size) {
 // --- Run ----------------------------------------------------------------------
 const source = decodePng(fs.readFileSync(path.join(ROOT, 'logo.png')));
 const targets = [
-    { file: 'favicon-32.png', rgb: [255, 255, 255], bg: [20, 18, 16], radius: 7, padding: 0.16 },
-    { file: 'favicon-32-light.png', rgb: [255, 255, 255], bg: [20, 18, 16], radius: 7, padding: 0.16 },
-    { file: 'favicon-32-dark.png', rgb: [255, 255, 255], bg: null, padding: 0.08 },
+    { file: 'favicon-32.png', size: SIZE, rgb: [255, 255, 255], bg: [20, 18, 16], radius: 7, padding: 0.16 },
+    { file: 'favicon-32-light.png', size: SIZE, rgb: [255, 255, 255], bg: [20, 18, 16], radius: 7, padding: 0.16 },
+    { file: 'favicon-32-dark.png', size: SIZE, rgb: [255, 255, 255], bg: null, padding: 0.08 },
+    { file: 'icon-192.png', size: 192, rgb: [255, 255, 255], bg: [20, 18, 16], radius: 42, padding: 0.20 },
+    { file: 'icon-512.png', size: 512, rgb: [255, 255, 255], bg: [20, 18, 16], radius: 0, padding: 0.22 },
 ];
-for (const { file, rgb, ...opts } of targets) {
-    const png = encodePng(downsample(source, SIZE, rgb, opts), SIZE);
+for (const { file, size, rgb, ...opts } of targets) {
+    const png = encodePng(downsample(source, size, rgb, opts), size);
     fs.writeFileSync(path.join(ROOT, file), png);
-    console.log(`${file}: ${png.length} bytes (${SIZE}x${SIZE}, rgb(${rgb.join(',')})${opts.bg ? `, bg(${opts.bg.join(',')})` : ''})`);
+    console.log(`${file}: ${png.length} bytes (${size}x${size}, rgb(${rgb.join(',')})${opts.bg ? `, bg(${opts.bg.join(',')})` : ''})`);
 }
