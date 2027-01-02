@@ -9,7 +9,7 @@
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities, modelSpeedTier } from './config.js';
 import { BYOK_PROVIDERS, CUSTOM_PROVIDER_PRESETS, addCustomOpenRouterModel, addCustomProviderModel, buildCustomEndpointModelId, clearAllByokKeys, clearByokKey, clearCustomProviderKeyById, formatCustomModelName, getActiveByokCount, getProviderForModel, hasByokKeyForModel, isCustomEndpointModel, maskApiKey, readByokState, removeCustomOpenRouterModel, removeCustomProvider, removeCustomProviderModel, setByokKey, setByokPref, stripCustomEndpointPrefix, upsertCustomProvider } from './byok.js';
 import { formatFileSize, readAttachmentsFromFiles } from './attachments.js';
-import { applyReadingPrefs, closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeModelParamsModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openModelParamsModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, setFocusMode, setFontSize, setReadingWidth, syncByokBadge, toggleFocusMode, updateComposerMeta } from './ui.js';
+import { applyReadingPrefs, closeByokModal, closeDiagModal, closeFeedbackModal, closeFolderModal, closeGuestLimitModal, closeModelParamsModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFeedbackModal, openFolderModal, openModelParamsModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, setFocusMode, setFontSize, setReadingWidth, syncByokBadge, toggleFocusMode, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
@@ -855,7 +855,7 @@ function initApp() {
         }, 250);
     };
     window.__abotUnlockScroll = () => {
-        const anyModalOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.commandPalette, dom.vaultModal, dom.folderModal, dom.settingsModal, dom.shortcutsModal, dom.diagModal]
+        const anyModalOpen = [dom.deleteModal, dom.guestLimitModal, dom.promptModal, dom.commandPalette, dom.vaultModal, dom.folderModal, dom.settingsModal, dom.shortcutsModal, dom.diagModal, dom.feedbackModal]
             .some((m) => m && !m.classList.contains('hidden'));
         const mobileSidebarOpen = window.innerWidth < 768 && dom.sidebar && !dom.sidebar.classList.contains('-translate-x-full');
         if (!anyModalOpen && !mobileSidebarOpen) document.body.style.overflow = '';
@@ -1578,6 +1578,10 @@ function initApp() {
             }
             if (dom.diagModal && !dom.diagModal.classList.contains('hidden')) {
                 closeDiagModal();
+                return;
+            }
+            if (dom.feedbackModal && !dom.feedbackModal.classList.contains('hidden')) {
+                closeFeedbackModal();
                 return;
             }
             if (dom.modelParamsModal && !dom.modelParamsModal.classList.contains('hidden')) {
@@ -2625,6 +2629,126 @@ function initApp() {
         }
     });
 
+    // --- Report Error Logs or Suggestions (zero-backend, privacy-safe) ---
+    let feedbackType = 'error';
+    const sanitizeDiagnosticText = (raw) => String(raw || '')
+        .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
+        .replace(/\bAIza[A-Za-z0-9_-]{16,}\b/g, '[redacted-key]')
+        .replace(/\b(?:sk|gsk|nvapi|or)[-_][A-Za-z0-9_-]{16,}\b/gi, '[redacted-key]')
+        .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[redacted-email]')
+        .replace(/([?&](?:key|token|api_?key|auth|sig|code)=)[^&\s]+/gi, '$1[redacted]');
+    const getCapturedErrors = () => Array.isArray(window.__abotErrors) ? window.__abotErrors : [];
+    const buildFeedbackReport = () => {
+        const typeLabel = feedbackType === 'error' ? 'Error Log Report' : 'Suggestion';
+        const lines = [
+            `# ABot ${typeLabel}`,
+            `Date: ${new Date().toISOString()}`,
+            `Version: ${APP_VERSION}`,
+            '',
+            '## Details',
+            (dom.feedbackInput?.value || '').trim() || '(No description entered yet.)',
+        ];
+        if (dom.feedbackIncludeDiag?.checked) {
+            const activeModel = state.activeChatId ? (state.chats[state.activeChatId]?.model || 'none') : 'none';
+            const wasm = getWasmEngineStatus();
+            const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+            const ua = typeof navigator !== 'undefined' ? sanitizeDiagnosticText(navigator.userAgent || '').slice(0, 140) : 'unknown';
+            lines.push(
+                '',
+                '## Diagnostics',
+                `- Theme: ${theme}`,
+                `- Viewport: ${window.innerWidth}x${window.innerHeight}`,
+                `- Active model: ${activeModel}`,
+                `- Engine: ${wasm.version}`,
+                `- Browser: ${ua}`
+            );
+            const errs = getCapturedErrors();
+            lines.push('', `## Captured Runtime Errors (${errs.length})`);
+            if (errs.length) {
+                errs.slice(-10).forEach((entry, idx) => {
+                    lines.push(`${idx + 1}. ${sanitizeDiagnosticText(entry).slice(0, 320)}`);
+                });
+            } else {
+                lines.push('None captured this session.');
+            }
+        }
+        return lines.join('\n');
+    };
+    const syncFeedbackUi = () => {
+        dom.feedbackTypeGroup?.querySelectorAll('[data-feedback-type]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.getAttribute('data-feedback-type') === feedbackType));
+        });
+        if (dom.feedbackInput) {
+            dom.feedbackInput.placeholder = feedbackType === 'error'
+                ? 'What were you doing when the error happened?'
+                : 'Describe the feature or design improvement you would like to see…';
+        }
+        const errCount = getCapturedErrors().length;
+        if (dom.feedbackErrorMeta) {
+            dom.feedbackErrorMeta.textContent = errCount
+                ? `${errCount} runtime error${errCount === 1 ? '' : 's'} captured this session.`
+                : 'No runtime errors captured this session.';
+        }
+        dom.feedbackClearErrorsBtn?.classList.toggle('hidden', errCount === 0);
+        if (dom.feedbackPreview) dom.feedbackPreview.textContent = buildFeedbackReport();
+    };
+    const openFeedbackDialog = () => {
+        closeSettingsModal();
+        const hasErrors = getCapturedErrors().length > 0;
+        feedbackType = hasErrors ? 'error' : 'suggestion';
+        if (dom.feedbackIncludeDiag) dom.feedbackIncludeDiag.checked = hasErrors;
+        dom.feedbackShareBtn?.classList.toggle('hidden', typeof navigator === 'undefined' || typeof navigator.share !== 'function');
+        syncFeedbackUi();
+        openFeedbackModal();
+    };
+    dom.feedbackBtn?.addEventListener('click', openFeedbackDialog);
+    dom.feedbackOverlay?.addEventListener('click', closeFeedbackModal);
+    dom.feedbackCloseBtn?.addEventListener('click', closeFeedbackModal);
+    dom.feedbackTypeGroup?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-feedback-type]');
+        if (!btn) return;
+        feedbackType = btn.getAttribute('data-feedback-type') === 'error' ? 'error' : 'suggestion';
+        syncFeedbackUi();
+    });
+    dom.feedbackInput?.addEventListener('input', () => {
+        if (dom.feedbackPreview) dom.feedbackPreview.textContent = buildFeedbackReport();
+    });
+    dom.feedbackIncludeDiag?.addEventListener('change', () => {
+        if (dom.feedbackPreview) dom.feedbackPreview.textContent = buildFeedbackReport();
+    });
+    dom.feedbackClearErrorsBtn?.addEventListener('click', () => {
+        window.__abotErrors = [];
+        syncFeedbackUi();
+        showToast('Cleared captured runtime errors.', 'info');
+    });
+    dom.feedbackCopyBtn?.addEventListener('click', () => {
+        const text = buildFeedbackReport();
+        navigator.clipboard?.writeText(text)
+            .then(() => showToast('Report copied — ready to paste.'))
+            .catch(() => showToast('Could not copy report.', 'error'));
+    });
+    dom.feedbackShareBtn?.addEventListener('click', () => {
+        if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return;
+        navigator.share({
+            title: feedbackType === 'error' ? 'ABot Error Report' : 'ABot Suggestion',
+            text: buildFeedbackReport(),
+        }).catch(() => { /* user dismissed share sheet */ });
+    });
+    dom.feedbackDownloadBtn?.addEventListener('click', () => {
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const filename = `abot-${feedbackType === 'error' ? 'error-report' : 'suggestion'}-${dateTag}.txt`;
+        const blob = new Blob([buildFeedbackReport()], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Saved ${filename}`);
+    });
+
     observeModal(dom.deleteModal);
     observeModal(dom.guestLimitModal);
     observeModal(dom.promptModal);
@@ -2635,6 +2759,7 @@ function initApp() {
     observeModal(dom.modelParamsModal);
     observeModal(dom.shortcutsModal);
     observeModal(dom.diagModal);
+    observeModal(dom.feedbackModal);
 
     // Focus-trap for every dialog (v2.0.9): Tab cycles ALL focusable
     // descendants — no more hardcoded two-button traps.
@@ -2668,6 +2793,7 @@ function initApp() {
     trapFocus(dom.modelParamsModal);
     trapFocus(dom.shortcutsModal);
     trapFocus(dom.diagModal);
+    trapFocus(dom.feedbackModal);
 
     // --- Delete Modal Listeners ---
     const closeDeleteModal = () => {

@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.10`** (current head is `3.5.9`)
+> - **`main` → `3.6.0`** (current head is `3.5.10`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.10 - Add privacy-safe error log and suggestion report modal
+- **Date**: 2027-01-02
+- **Why**: give users an in-app way to share error logs or product suggestions from Settings without exposing chat contents, emails, or API keys and without requiring any backend endpoint or public issue tracker.
+- **Changes (`index.html`, `js/dom.js`, `js/ui.js`, `js/palette.js`, `js/app.js`, `dist/output.css`, `service-worker.js`, `tools/interaction-test.js`, `docs/PROJECT-INFO.md`, `README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added **Report error or suggestion** inside `#settingsModal` (with wrapping hover description) and in the `Ctrl+K` command palette.
+  - Added `#feedbackModal` with **Error log / Suggestion** mode switching (auto-defaults to `Error log` when runtime errors were captured), details textarea, opt-in diagnostic info toggle, captured error count + `Clear errors`, collapsible live report preview, and **Copy report**, native **Share** (when supported), and **Download `.txt`** actions.
+  - Redacted Bearer tokens, provider-style API keys, email addresses, and sensitive query parameters before displaying or exporting captured runtime errors.
+  - Added `tools/interaction-test.js` coverage, synced `docs/PROJECT-INFO.md` and `README.md`, and bumped service worker cache to `abot-cache-v116`.
 
 ### 3.5.9 - Settings hover descriptions, sharper key icon, and rich AI response styling
 - **Date**: 2027-01-02

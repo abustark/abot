@@ -66,6 +66,7 @@ const buildCommands = () => {
         { label: 'Backup all chats (Encrypted Vault)', hint: 'Export', keywords: 'backup all vault encrypt chacha export', run: () => exportAllChatsVault() },
         { label: 'Keyboard shortcuts', hint: 'Help', keywords: 'shortcuts keys help hotkeys', run: () => openShortcutsModal() },
         { label: 'Diagnostics & about', hint: 'Help', keywords: 'diagnostics wasm cache version about reset', run: () => dom.diagnosticsBtn?.click() },
+        { label: 'Report error or suggestion', hint: 'Help', keywords: 'report bug error log feedback suggestion', run: () => dom.feedbackBtn?.click() },
         ...exportActive,
     ];
 };

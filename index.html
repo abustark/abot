@@ -1186,6 +1186,15 @@
                             <span>Diagnostics &amp; about</span>
                         </span>
                     </button>
+                    <button type="button" id="feedbackBtn" class="menu-row rounded-xl"
+                        data-tooltip="Create a privacy-safe error log or feature suggestion report to copy, share, or download." data-tooltip-wrap>
+                        <span class="menu-label">
+                            <svg class="menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a48.524 48.524 0 01-.005-10.499l-3.11.732a9 9 0 01-6.085-.711l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5" />
+                            </svg>
+                            <span>Report error or suggestion</span>
+                        </span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -1363,6 +1372,67 @@
                         class="px-3 py-2 text-xs font-medium text-danger border border-danger/40 rounded-xl hover:bg-danger/10">Reset offline cache</button>
                     <button type="button" id="diagDoneBtn"
                         class="px-4 py-2 text-sm font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Done</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Logs & Suggestions Report Modal -->
+        <div id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" class="fixed inset-0 z-40 flex items-center justify-center hidden">
+            <div id="feedbackOverlay" class="modal-scrim absolute inset-0"></div>
+            <div class="liquid-glass-surface relative z-10 w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 sm:p-6 mx-4 rounded-2xl shadow-lift space-y-3.5">
+                <div class="flex items-start justify-between gap-2 pb-1 border-b border-hairline/60">
+                    <div>
+                        <h3 id="feedback-modal-title" class="text-base font-semibold text-ink tracking-tight">Report Error or Suggestion</h3>
+                        <p class="text-xs text-muted mt-0.5">Builds a clean local report — chats, email, and API keys are never included.</p>
+                    </div>
+                    <button type="button" id="feedbackCloseBtn" aria-label="Close report dialog"
+                        class="w-9 h-9 sm:w-8 sm:h-8 flex-shrink-0 flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-card">
+                        <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" /></svg>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-body">Report type</span>
+                    <div id="feedbackTypeGroup" class="reading-seg" role="group" aria-label="Report type">
+                        <button type="button" class="reading-seg-btn" data-feedback-type="error" aria-pressed="true">Error log</button>
+                        <button type="button" class="reading-seg-btn" data-feedback-type="suggestion" aria-pressed="false">Suggestion</button>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label for="feedbackInput" class="block text-xs font-medium text-body">Details</label>
+                    <textarea id="feedbackInput" rows="4" maxlength="2000"
+                        placeholder="Describe what happened or the improvement you'd like to see…"
+                        class="w-full px-3 py-2 text-sm text-ink rounded-xl bg-surface dark:bg-canvas/40 border border-hairline focus:ring-2 focus:ring-coral/35 focus:border-coral focus:outline-none resize-y"></textarea>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="flex items-center justify-between gap-3 cursor-pointer select-none py-1">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium text-ink">Include diagnostic info</span>
+                            <span class="block text-[11px] text-muted">Version, theme, viewport, active model, and redacted runtime errors</span>
+                        </span>
+                        <input type="checkbox" id="feedbackIncludeDiag" checked class="peer sr-only" aria-label="Include diagnostic info and redacted error logs">
+                        <span class="switch flex-shrink-0" aria-hidden="true"></span>
+                    </label>
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-muted">
+                        <span id="feedbackErrorMeta">No runtime errors captured this session.</span>
+                        <button type="button" id="feedbackClearErrorsBtn" class="hidden font-medium text-coral hover:text-coral-active">Clear errors</button>
+                    </div>
+                </div>
+
+                <details class="rounded-xl border border-hairline/70 bg-surface/50 dark:bg-canvas/30">
+                    <summary class="cursor-pointer select-none px-3 py-2 text-xs font-medium text-body">Preview report</summary>
+                    <pre id="feedbackPreview" class="max-h-36 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed px-3 pb-2.5 text-muted scrollbar-custom"></pre>
+                </details>
+
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-hairline/70">
+                    <button type="button" id="feedbackDownloadBtn"
+                        class="px-3 py-2 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline rounded-xl hover:bg-card">Download .txt</button>
+                    <button type="button" id="feedbackShareBtn"
+                        class="hidden px-3 py-2 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline rounded-xl hover:bg-card">Share</button>
+                    <button type="button" id="feedbackCopyBtn"
+                        class="px-4 py-2 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Copy report</button>
                 </div>
             </div>
         </div>

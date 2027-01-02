@@ -1758,6 +1758,32 @@ function stubChain(label) {
             await sleep(30);
             check('Escape closes diagnostics modal', $('diagModal').classList.contains('hidden'));
 
+            // --- 3.5.10: report error logs or suggestions dialog ---
+            const prevErrors = window.__abotErrors;
+            window.__abotErrors = ['Auth failed Bearer superSecretToken123 for alice@example.com with sk-1234567890abcdefghijklmnop'];
+            click($('feedbackBtn'));
+            await sleep(30);
+            const previewErr = $('feedbackPreview').textContent || '';
+            check('feedback modal opens in error mode when runtime errors exist',
+                !$('feedbackModal').classList.contains('hidden')
+                && $('feedbackTypeGroup').querySelector('[data-feedback-type="error"]').getAttribute('aria-pressed') === 'true');
+            check('feedback report redacts bearer tokens, API keys, and emails',
+                !previewErr.includes('superSecretToken123')
+                && !previewErr.includes('alice@example.com')
+                && !previewErr.includes('sk-1234567890abcdefghijklmnop')
+                && previewErr.includes('[redacted]'));
+            click($('feedbackTypeGroup').querySelector('[data-feedback-type="suggestion"]'));
+            $('feedbackInput').value = 'Add compact sidebar density';
+            $('feedbackInput').dispatchEvent(new window.Event('input', { bubbles: true }));
+            await sleep(20);
+            check('feedback modal updates live preview for suggestion mode',
+                $('feedbackPreview').textContent.includes('# ABot Suggestion')
+                && $('feedbackPreview').textContent.includes('Add compact sidebar density'));
+            window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await sleep(30);
+            check('Escape closes feedback modal cleanly', $('feedbackModal').classList.contains('hidden'));
+            window.__abotErrors = prevErrors;
+
             const { requestVaultPassphrase } = await import('file://' + path.join(esmDir, 'ui.js'));
             const vaultPromise = requestVaultPassphrase({ mode: 'export', title: 'Test Vault' });
             await sleep(30);

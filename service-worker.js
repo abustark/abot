@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v115'; // 3.5.9: settings tooltips, key icon, and rich AI response styling
+const CACHE_NAME = 'abot-cache-v116'; // 3.5.10: settings report error logs and suggestions dialog
 const STATIC_ASSETS = [
     '/',
     '/index.html',

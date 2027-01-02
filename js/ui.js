@@ -492,6 +492,14 @@ export const closeDiagModal = () => {
     dom.diagModal?.classList.add('hidden');
 };
 
+export const openFeedbackModal = () => {
+    dom.feedbackModal?.classList.remove('hidden');
+    setTimeout(() => dom.feedbackInput?.focus(), 10);
+};
+export const closeFeedbackModal = () => {
+    dom.feedbackModal?.classList.add('hidden');
+};
+
 const FOCUS_MODE_KEY = 'abot-focus-mode';
 const READING_WIDTH_KEY = 'abot-reading-width';
 const FONT_SIZE_KEY = 'abot-font-size';
