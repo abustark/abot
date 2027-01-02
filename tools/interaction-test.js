@@ -1780,16 +1780,19 @@ function stubChain(label) {
                 $('feedbackPreview').textContent.includes('# ABot Suggestion')
                 && $('feedbackPreview').textContent.includes('Add compact sidebar density'));
             const prevFetchFb = window.fetch;
+            const prevGlobalFetchFb = global.fetch;
             let sentFbAuth = '';
             let sentFbBody = null;
-            window.fetch = async (url, opts) => {
+            const okFeedbackFetch = async (url, opts) => {
                 if (String(url).includes('/api/feedback')) {
                     sentFbAuth = opts?.headers?.Authorization || '';
                     sentFbBody = JSON.parse(opts?.body || '{}');
                     return { ok: true, status: 201, json: async () => ({ ok: true, id: 42 }) };
                 }
-                return prevFetchFb(url, opts);
+                return prevGlobalFetchFb(url, opts);
             };
+            window.fetch = okFeedbackFetch;
+            global.fetch = okFeedbackFetch;
             click($('feedbackSubmitBtn'));
             await sleep(40);
             check('feedback Send report posts to /api/feedback with Bearer token and shows Ref #42',
@@ -1799,18 +1802,21 @@ function stubChain(label) {
                 && $('feedbackStatus').textContent.includes('Ref #42')
                 && $('feedbackInput').value === '');
             $('feedbackInput').value = 'Keep me on error';
-            window.fetch = async (url, opts) => {
+            const errFeedbackFetch = async (url, opts) => {
                 if (String(url).includes('/api/feedback')) {
                     return { ok: false, status: 503, json: async () => ({ error: 'Direct sending is not configured yet.' }) };
                 }
-                return prevFetchFb(url, opts);
+                return prevGlobalFetchFb(url, opts);
             };
+            window.fetch = errFeedbackFetch;
+            global.fetch = errFeedbackFetch;
             click($('feedbackSubmitBtn'));
             await sleep(40);
             check('feedback Send report keeps text intact when server returns error',
                 $('feedbackInput').value === 'Keep me on error'
                 && $('feedbackStatus').textContent.includes('not configured'));
             window.fetch = prevFetchFb;
+            global.fetch = prevGlobalFetchFb;
             window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
             await sleep(30);
             check('Escape closes feedback modal cleanly', $('feedbackModal').classList.contains('hidden'));
