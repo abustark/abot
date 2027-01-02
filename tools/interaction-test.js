@@ -1406,7 +1406,12 @@ function stubChain(label) {
                 if (rmDs) click(rmDs);
                 await sleep(10);
                 click($('byokClearAllBtn'));
-                await sleep(20);
+                await sleep(25);
+                check('Clear all keys opens confirmation modal',
+                    !$('deleteModal').classList.contains('hidden')
+                    && $('deleteConfirmBtn').dataset.action === 'clear-byok-keys');
+                click($('deleteConfirmBtn'));
+                await sleep(250);
                 window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
                 await sleep(20);
             }

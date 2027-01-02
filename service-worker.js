@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v120'; // 3.6.3: BYOK status dot chip, chevron alignment, hidden fix
+const CACHE_NAME = 'abot-cache-v121'; // 3.6.5: confirm modal for Clear all keys + sidebar bottom safe-area cushion
 const STATIC_ASSETS = [
     '/',
     '/index.html',

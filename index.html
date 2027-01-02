@@ -490,7 +490,7 @@
                     <button type="button" id="bulkDoneBtn" class="px-2 py-1 rounded-lg text-muted hover:text-ink">Done</button>
                 </div>
             </div>
-            <div class="relative p-3 border-t border-hairline/40">
+            <div class="relative p-3 pb-[max(env(safe-area-inset-bottom),1.35rem)] md:pb-4 border-t border-hairline/40">
                 <!-- v1.0.7 account menu: opens ABOVE the account row.
                      Import chat, dark mode, read aloud and timestamps live here now
                      instead of in a separate settings panel plus a stray import
@@ -996,7 +996,7 @@
 
         <!-- NEW Code to Add -->
         <!-- Delete Confirmation Modal -->
-        <div id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-40 flex items-center justify-center hidden">
+        <div id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-50 flex items-center justify-center hidden">
             <div id="deleteOverlay" class="modal-scrim absolute inset-0"></div>
             <div id="deletePanel"
                 class="modal-transition liquid-glass-surface relative z-10 w-full max-w-md p-6 mx-4 rounded-2xl shadow-lift"

@@ -1572,6 +1572,10 @@ function initApp() {
                 closeVaultModal(null);
                 return;
             }
+            if (!dom.deleteModal.classList.contains('hidden')) {
+                document.getElementById('deleteCancelBtn').click();
+                return;
+            }
             if (dom.shortcutsModal && !dom.shortcutsModal.classList.contains('hidden')) {
                 closeShortcutsModal();
                 return;
@@ -1602,10 +1606,6 @@ function initApp() {
             }
             if (!dom.guestLimitModal.classList.contains('hidden')) {
                 document.getElementById('guestLimitCancelBtn').click();
-                return;
-            }
-            if (!dom.deleteModal.classList.contains('hidden')) {
-                document.getElementById('deleteCancelBtn').click();
                 return;
             }
             if (!dom.promptModal.classList.contains('hidden')) {
@@ -2350,13 +2350,26 @@ function initApp() {
         }
     });
     dom.byokClearAllBtn?.addEventListener('click', () => {
-        clearAllByokKeys();
-        byokTestStatus.clear();
-        renderByokModal();
-        showToast('All API keys cleared from this browser.');
-        if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
-            renderModelSelectorOptions({ preserveSearch: true });
+        const st = readByokState();
+        const hasAnyKey = getActiveByokCount() > 0 || (st.customProviders || []).some((p) => !!p.apiKey);
+        if (!hasAnyKey) {
+            showToast('No saved API keys to clear.', 'info');
+            return;
         }
+        dom.deleteModal.querySelector('#modal-title').textContent = 'Clear All API Keys';
+        dom.deleteModalBody.textContent = 'Are you sure you want to remove all saved API keys and custom provider keys from this browser? You can add them again anytime.';
+        const confirmBtn = dom.deleteConfirmBtn;
+        confirmBtn.textContent = 'Clear All';
+        confirmBtn.classList.remove('bg-coral', 'hover:bg-coral-active', 'text-canvas', 'bg-red-600', 'hover:bg-red-700');
+        confirmBtn.classList.add('bg-danger', 'hover:bg-danger/90', 'text-white');
+        confirmBtn.dataset.action = 'clear-byok-keys';
+        delete confirmBtn.dataset.chatId;
+        dom.deleteModal.classList.remove('hidden');
+        setTimeout(() => {
+            dom.deletePanel.style.opacity = '1';
+            dom.deletePanel.style.transform = 'scale(1)';
+            dom.deleteConfirmBtn.focus();
+        }, 10);
     });
     syncByokBadge();
 
@@ -2966,6 +2979,19 @@ function initApp() {
     dom.deleteConfirmBtn.addEventListener('click', (e) => {
         if (dom.deleteConfirmBtn.dataset.action === 'signout') {
             signOutUser();
+            closeDeleteModal();
+            return;
+        }
+        if (dom.deleteConfirmBtn.dataset.action === 'clear-byok-keys') {
+            clearAllByokKeys();
+            byokTestStatus.clear();
+            renderByokModal();
+            syncByokBadge();
+            updateComposerMeta();
+            showToast('All API keys cleared from this browser.');
+            if (!dom.modelSelectorPanel?.classList.contains('hidden')) {
+                renderModelSelectorOptions({ preserveSearch: true });
+            }
             closeDeleteModal();
             return;
         }
