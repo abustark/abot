@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.6.3`** (current head is `3.6.2`)
+> - **`main` → `3.6.4`** (current head is `3.6.3`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,14 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.6.3 - Redesign BYOK status pill with dot chip, chevron, and hidden fix
+- **Date**: 2027-01-02
+- **Why**: unlayered `.byok-badge { display: inline-flex; }` overrode Tailwind `.hidden` (showing an empty coral pill when no keys were saved), and the trailing edge lacked visual alignment with the **Settings** chevron below it.
+- **Changes (`index.html`, `js/ui.js`, `src/input.css`, `dist/output.css`, `service-worker.js`, `docs/PROJECT-INFO.md`, `README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added `.byok-badge.hidden { display: none; }` so the chip hides cleanly with 0 keys saved.
+  - Restyled `.byok-badge` as a calm neutral pill with a status dot (green dot for active keys, coral tint/dot for `BYOK only` via `data-state`) and tabular numerals.
+  - Added a matching right chevron beside `#byokStatusBadge` inside `#byokBtn` to align with the **Settings** row below, and bumped service worker cache to `abot-cache-v120`.
 
 ### 3.6.2 - Revert account-menu API key icon to original SVG
 - **Date**: 2027-01-02

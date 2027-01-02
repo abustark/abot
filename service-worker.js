@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v119'; // 3.6.2: revert account-menu API key icon to original SVG
+const CACHE_NAME = 'abot-cache-v120'; // 3.6.3: BYOK status dot chip, chevron alignment, hidden fix
 const STATIC_ASSETS = [
     '/',
     '/index.html',

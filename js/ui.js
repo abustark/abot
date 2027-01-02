@@ -437,9 +437,11 @@ export const syncByokBadge = () => {
     const { byokOnly } = readByokState();
     if (count > 0 || byokOnly) {
         dom.byokStatusBadge.textContent = byokOnly ? (count > 0 ? `${count} · Only` : 'Only') : `${count}`;
+        dom.byokStatusBadge.dataset.state = byokOnly ? 'only' : 'active';
         dom.byokStatusBadge.classList.remove('hidden');
     } else {
         dom.byokStatusBadge.textContent = '';
+        delete dom.byokStatusBadge.dataset.state;
         dom.byokStatusBadge.classList.add('hidden');
     }
 };
