@@ -1627,12 +1627,23 @@ function stubChain(label) {
                     && $('appHeader').querySelectorAll('button').length === 3);
 
                 const savedMsgsFor358 = state.chats['7777'].messages;
+                const prevMarked358 = window.marked.parse;
+                const stubMarked358 = (s) => {
+                    if (String(s).includes('| Name | Value |')) {
+                        return '<table><thead><tr><th>Name</th><th>Value</th></tr></thead><tbody><tr><td>Alpha</td><td>42</td></tr></tbody></table><pre><code class="language-html">&lt;p&gt;Hello world&lt;/p&gt;</code></pre>';
+                    }
+                    return prevMarked358(s);
+                };
+                window.marked.parse = stubMarked358;
+                global.marked.parse = stubMarked358;
                 state.chats['7777'].messages = [
                     { role: 'user', content: 'first prompt for history', model, ts: Date.now() },
                     { role: 'assistant', content: '| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n\n```html\n<p>Hello world</p>\n```', model, ts: Date.now() },
                 ];
                 chatMod.renderActiveChat();
                 await sleep(40);
+                window.marked.parse = prevMarked358;
+                global.marked.parse = prevMarked358;
                 const lastAi358 = aiContainers().slice(-1)[0];
                 const tableCard = lastAi358?.querySelector('.table-card');
                 check('enhanceTables wraps GFM table in .table-card with Copy and CSV',
