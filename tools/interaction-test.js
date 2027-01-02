@@ -1662,8 +1662,8 @@ function stubChain(label) {
                     await sleep(25);
                 }
 
-                // --- 3.5.9: settings hover descriptions & sharper key icon ---
-                check('BYOK button uses clean circular key icon', !!$('byokBtn')?.querySelector('svg circle'));
+                // --- 3.6.2: settings hover descriptions & reverted original key icon ---
+                check('BYOK button renders key icon SVG', !!$('byokBtn')?.querySelector('svg path'));
                 const settingsRows = Array.from($('settingsModal').querySelectorAll('[data-tooltip]'));
                 check('settings modal options provide wrapping hover descriptions',
                     settingsRows.length >= 8 && settingsRows.every((el) => el.hasAttribute('data-tooltip-wrap') && el.getAttribute('data-tooltip').trim().length > 10));

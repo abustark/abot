@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.6.2`** (current head is `3.6.1`)
+> - **`main` → `3.6.3`** (current head is `3.6.2`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.6.2 - Revert account-menu API key icon to original SVG
+- **Date**: 2027-01-02
+- **Why**: restore the original Heroicons key SVG on `#byokBtn` for side-by-side comparison before adjusting the right-side status pill design.
+- **Changes (`index.html`, `tools/interaction-test.js`, `service-worker.js`, `docs/PROJECT-INFO.md`, `README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Restored the original diagonal Heroicons key `<path>` inside `#byokBtn`.
+  - Updated the corresponding SVG assertion in `tools/interaction-test.js` and bumped service worker cache to `abot-cache-v119`.
 
 ### 3.6.1 - Switch account-menu API key icon to horizontal flat outline key
 - **Date**: 2027-01-02

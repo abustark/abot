@@ -70,7 +70,7 @@
 - Warm oxblood-and-bone design system with **Smoked Obsidian** dark-mode glass, double-edge specular rim on prompt preset chips, clean 360° circular rims on floating round buttons, composer focus glow that clears immediately on send, optimistic instant model switching, and static mobile zoom handling (`--kb-h` zoom guard + viewport lock)
 - Command palette (`Ctrl+K`), **Focus mode** (`Alt+F`), reading **Width** (`Comfort`/`Wide`) & **Text size** (`S`/`M`/`L`), scroll progress hairline, composer **`↑`/`↓` prompt history**, keyboard shortcuts (`Alt+N`, `Alt+/`, `Ctrl+Shift+E`, `Ctrl+Shift+C`, `?`), floating **Settings** card with wrapping hover descriptions (import, Vault backup, reading preferences, haptics on touch, shortcuts on desktop, diagnostics, **Report error or suggestion** via rate-limited `/api/feedback` → private GitHub Issues with Copy/Share/Download fallbacks)
 - Toast stack with swipe-dismiss, skeleton screens, tooltips, dark/light pre-paint theme guard
-- **Installable PWA**: manifest + service worker (`abot-cache-v118`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock, matching dark-square white favicons, PWA icons, and Apple touch icon
+- **Installable PWA**: manifest + service worker (`abot-cache-v119`) with non-disruptive **New version available · Refresh** update toast, safe-area insets, mobile keyboard dock, matching dark-square white favicons, PWA icons, and Apple touch icon
 
 ---
 
