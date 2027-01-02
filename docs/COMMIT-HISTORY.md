@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.6.1`** (current head is `3.6.0`)
+> - **`main` → `3.6.2`** (current head is `3.6.1`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,13 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.6.1 - Switch account-menu API key icon to horizontal flat outline key
+- **Date**: 2027-01-02
+- **Why**: the diagonal outline key still read close to the previous Heroicons silhouette at 16px; a horizontal left-to-right outline key reads clearly while matching the stroke weight of every sibling icon in `#profileMenu`.
+- **Changes (`index.html`, `service-worker.js`, `docs/PROJECT-INFO.md`, `README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Replaced the `#byokBtn` SVG path with a crisp horizontal key (`circle` bow + flat shaft + two downward teeth).
+  - Bumped service worker cache to `abot-cache-v118`.
 
 ### 3.6.0 - Serverless /api/feedback delivery to private GitHub Issues
 - **Date**: 2027-01-02
