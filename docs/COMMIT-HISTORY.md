@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.9`** (current head is `3.5.8`)
+> - **`main` → `3.5.10`** (current head is `3.5.9`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,16 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.9 - Settings hover descriptions, sharper key icon, and rich AI response styling
+- **Date**: 2027-01-02
+- **Why**: Settings options had no hover descriptions, the account-menu API key SVG looked cramped at 16px, tall tables only scrolled horizontally without a pinned opaque header, and AI responses lacked consistent heading hierarchy, clickable bare-URL auto-linking, task-list checkboxes, callout alerts, and full prose element styling.
+- **Changes (`index.html`, `src/input.css`, `js/chat.js`, `service-worker.js`, `tools/interaction-test.js`, `docs/PROJECT-INFO.md`, `README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Replaced the account-menu `#byokBtn` SVG with a crisp circular-head key icon (`title` hint added to avoid clipping inside `#profileMenu`).
+  - Added multi-line wrapping `[data-tooltip-wrap]` tooltips (`220ms` hover delay, `z-index: 60`) to every option inside `#settingsModal`.
+  - Upgraded `.table-scroll` to scroll both vertically and horizontally (`max-height: min(55vh, 26rem); overflow: auto`) with thin scrollbars, solid opaque sticky `<thead>` headers, column dividers, subtle zebra striping, alignment handling, and an `Expand` button opening tables full-height inside `#artifactDrawer` (CSV on `Save`, TSV on `Copy`).
+  - Added calibrated `h1`–`h6` heading hierarchy, coral-tinted bullets with nested circle/square markers, tabular numbered lists, clickable external link styling with `↗` indicators, refined `hr`/`img`/`kbd`/`mark`/`dl`/`details` styling, and `enhanceProse()` (bare `http(s)` auto-linking, safe visual task-list checkboxes, and GitHub-style `[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]` callout alerts).
+  - Extended `tools/interaction-test.js`, synced `docs/PROJECT-INFO.md` and `README.md`, and bumped service worker cache to `abot-cache-v115`.
 
 ### 3.5.8 - Artifact drawer, table tools, reading controls, and UI polish
 - **Date**: 2027-01-02

@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v114'; // 3.5.8: artifact drawer, table tools, reading controls, and UI polish
+const CACHE_NAME = 'abot-cache-v115'; // 3.5.9: settings tooltips, key icon, and rich AI response styling
 const STATIC_ASSETS = [
     '/',
     '/index.html',

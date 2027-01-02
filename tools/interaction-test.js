@@ -1646,11 +1646,27 @@ function stubChain(label) {
                 global.marked.parse = prevMarked358;
                 const lastAi358 = aiContainers().slice(-1)[0];
                 const tableCard = lastAi358?.querySelector('.table-card');
-                check('enhanceTables wraps GFM table in .table-card with Copy and CSV',
+                check('enhanceTables wraps GFM table in .table-card with Expand, Copy and CSV',
                     !!tableCard
                     && tableCard.querySelector('.table-card-meta')?.textContent === '1 row · 2 cols'
+                    && !!tableCard.querySelector('.expand-table-btn')
                     && !!tableCard.querySelector('.copy-table-btn')
                     && !!tableCard.querySelector('.download-csv-btn'));
+                if (tableCard?.querySelector('.expand-table-btn')) {
+                    click(tableCard.querySelector('.expand-table-btn'));
+                    await sleep(25);
+                    check('table Expand opens full-height table view in artifact drawer',
+                        !$('artifactDrawer').classList.contains('hidden')
+                        && !!$('artifactPreviewPane').querySelector('.artifact-table-wrap table'));
+                    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                    await sleep(25);
+                }
+
+                // --- 3.5.9: settings hover descriptions & sharper key icon ---
+                check('BYOK button uses clean circular key icon', !!$('byokBtn')?.querySelector('svg circle'));
+                const settingsRows = Array.from($('settingsModal').querySelectorAll('[data-tooltip]'));
+                check('settings modal options provide wrapping hover descriptions',
+                    settingsRows.length >= 8 && settingsRows.every((el) => el.hasAttribute('data-tooltip-wrap') && el.getAttribute('data-tooltip').trim().length > 10));
 
                 const openArtifactBtn = lastAi358?.querySelector('.open-artifact-btn');
                 check('code block renders Open button for artifact workspace', !!openArtifactBtn);
@@ -1701,6 +1717,34 @@ function stubChain(label) {
                 inputEl.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
                 await sleep(20);
                 check('ArrowDown exits prompt history and restores empty draft', inputEl.value === '');
+
+                // --- 3.5.9: rich prose enhancements (auto-link, task lists, callouts) ---
+                const prevMarked359 = window.marked.parse;
+                window.marked.parse = (s) => String(s).includes('[!TIP]')
+                    ? '<p>Docs at https://example.com/guide.</p><ul><li>[x] Shipped</li><li>[ ] Pending</li></ul><blockquote><p>[!TIP] Helpful note</p></blockquote>'
+                    : prevMarked359(s);
+                global.marked.parse = window.marked.parse;
+                state.chats['7777'].messages = [
+                    { role: 'user', content: 'rich check', model, ts: Date.now() },
+                    { role: 'assistant', content: '[!TIP] rich prose check', model, ts: Date.now() },
+                ];
+                chatMod.renderActiveChat();
+                await sleep(30);
+                window.marked.parse = prevMarked359;
+                global.marked.parse = prevMarked359;
+                const richAi359 = aiContainers().slice(-1)[0];
+                const autoLink = richAi359?.querySelector('a.prose-ext-link');
+                const taskItems = richAi359 ? Array.from(richAi359.querySelectorAll('li.task-item')) : [];
+                const calloutEl = richAi359?.querySelector('blockquote.callout.callout-tip');
+                check('enhanceProse auto-links bare URLs safely with external class',
+                    !!autoLink && autoLink.getAttribute('href') === 'https://example.com/guide' && autoLink.getAttribute('target') === '_blank');
+                check('enhanceProse converts task list items into visual checkboxes',
+                    taskItems.length === 2
+                    && taskItems[0].classList.contains('task-done')
+                    && !!taskItems[0].querySelector('.task-box-checked')
+                    && !taskItems[1].classList.contains('task-done'));
+                check('enhanceProse upgrades GitHub-style [!TIP] blockquote to callout',
+                    !!calloutEl && calloutEl.querySelector('.callout-title')?.textContent === 'Tip');
 
                 state.chats['7777'].messages = savedMsgsFor358;
                 chatMod.renderActiveChat();

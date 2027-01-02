@@ -203,6 +203,25 @@ const enhanceTables = (rootEl) => {
         const actions = document.createElement('div');
         actions.className = 'table-card-actions';
 
+        const expandBtn = document.createElement('button');
+        expandBtn.type = 'button';
+        expandBtn.className = 'table-action-btn expand-table-btn';
+        expandBtn.setAttribute('aria-label', 'Open table in workspace panel');
+        expandBtn.textContent = 'Expand';
+        expandBtn.addEventListener('click', () => {
+            openArtifactDrawer({
+                kind: 'table',
+                tableHtml: table.outerHTML,
+                code: tableToDelimited(table, '\t'),
+                csv: tableToDelimited(table, ','),
+                rawLang: 'csv',
+                label: 'Table',
+                filename: csvName,
+                tab: 'preview',
+                triggerEl: expandBtn,
+            });
+        });
+
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.className = 'table-action-btn copy-table-btn';
@@ -233,7 +252,7 @@ const enhanceTables = (rootEl) => {
             showToast(`Saved ${csvName}`);
         });
 
-        actions.append(copyBtn, csvBtn);
+        actions.append(expandBtn, copyBtn, csvBtn);
         header.append(meta, actions);
 
         const scrollWrap = document.createElement('div');
@@ -244,8 +263,119 @@ const enhanceTables = (rootEl) => {
     });
 };
 
+const CALLOUT_LABELS = {
+    NOTE: 'Note',
+    TIP: 'Tip',
+    IMPORTANT: 'Important',
+    WARNING: 'Warning',
+    CAUTION: 'Caution',
+};
+
+const enhanceProse = (rootEl) => {
+    if (!rootEl) return;
+
+    // 1. Auto-link plain http(s) URLs in text nodes (covers Rust Wasm path as well)
+    const SKIP_LINKIFY = 'a, code, pre, script, style, svg, .katex, .code-block-header, .table-card-header, .sources-block, .sources-footer-slot, .generation-stopped-row, .wait-elapsed-hint';
+    if (typeof document !== 'undefined' && typeof document.createTreeWalker === 'function') {
+        const textNodes = [];
+        const walker = document.createTreeWalker(rootEl, typeof NodeFilter !== 'undefined' ? NodeFilter.SHOW_TEXT : 4);
+        let node = walker.nextNode();
+        while (node) {
+            const txt = node.nodeValue || '';
+            const parent = node.parentElement;
+            if (parent && /https?:\/\//i.test(txt) && !parent.closest(SKIP_LINKIFY)) {
+                textNodes.push(node);
+            }
+            node = walker.nextNode();
+        }
+        const urlRe = /(https?:\/\/[^\s<>"'`)\]]+)/gi;
+        for (const tn of textNodes) {
+            const text = tn.nodeValue || '';
+            urlRe.lastIndex = 0;
+            let match = urlRe.exec(text);
+            if (!match) continue;
+            const frag = document.createDocumentFragment();
+            let lastIdx = 0;
+            while (match) {
+                const rawUrl = match[1];
+                const trimmedUrl = rawUrl.replace(/[.,;:!?]+$/, '');
+                const trailing = rawUrl.slice(trimmedUrl.length);
+                if (match.index > lastIdx) {
+                    frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+                }
+                const a = document.createElement('a');
+                a.href = trimmedUrl;
+                a.textContent = trimmedUrl;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.className = 'prose-ext-link';
+                frag.appendChild(a);
+                if (trailing) frag.appendChild(document.createTextNode(trailing));
+                lastIdx = match.index + rawUrl.length;
+                match = urlRe.exec(text);
+            }
+            if (lastIdx < text.length) {
+                frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+            }
+            tn.replaceWith(frag);
+        }
+    }
+
+    // 2. Ensure clickable links open safely in a new tab with external indicator
+    rootEl.querySelectorAll('a[href]').forEach((a) => {
+        if (a.closest('.sources-block, .sources-footer-slot')) return;
+        const href = String(a.getAttribute('href') || '').trim();
+        if (/^https?:\/\//i.test(href)) {
+            a.setAttribute('target', '_blank');
+            a.setAttribute('rel', 'noopener noreferrer');
+            if (!a.querySelector('img')) a.classList.add('prose-ext-link');
+        }
+    });
+
+    // 3. Render GFM task-list markers ([ ] / [x]) as accessible visual boxes (no <input> needed)
+    rootEl.querySelectorAll('li').forEach((li) => {
+        if (li.classList.contains('task-item')) return;
+        const first = li.firstChild;
+        if (!first || first.nodeType !== 3) return;
+        const m = String(first.nodeValue || '').match(/^\[([ xX])\]\s+/);
+        if (!m) return;
+        const checked = m[1].toLowerCase() === 'x';
+        first.nodeValue = String(first.nodeValue || '').slice(m[0].length);
+        const box = document.createElement('span');
+        box.className = checked ? 'task-box task-box-checked' : 'task-box';
+        box.setAttribute('role', 'img');
+        box.setAttribute('aria-label', checked ? 'Completed task' : 'Incomplete task');
+        box.textContent = checked ? '✓' : '';
+        li.classList.add('task-item');
+        if (checked) li.classList.add('task-done');
+        li.insertBefore(box, li.firstChild);
+    });
+
+    // 4. Upgrade GitHub-style blockquote alerts ([!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION])
+    rootEl.querySelectorAll('blockquote').forEach((bq) => {
+        if (bq.classList.contains('callout')) return;
+        const firstP = bq.querySelector('p');
+        if (!firstP) return;
+        const firstNode = firstP.firstChild;
+        if (!firstNode || firstNode.nodeType !== 3) return;
+        const m = String(firstNode.nodeValue || '').match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i);
+        if (!m) return;
+        const key = m[1].toUpperCase();
+        firstNode.nodeValue = String(firstNode.nodeValue || '').slice(m[0].length);
+        if (!firstP.textContent.trim() && firstP.children.length === 0) firstP.remove();
+        const title = document.createElement('span');
+        title.className = 'callout-title';
+        title.textContent = CALLOUT_LABELS[key] || key;
+        bq.classList.add('callout', `callout-${key.toLowerCase()}`);
+        bq.insertBefore(title, bq.firstChild);
+    });
+};
+
 const PREVIEWABLE_ARTIFACT_LANGS = new Set(['html', 'htm', 'svg', 'md', 'markdown', 'mermaid']);
 let artifactState = {
+    kind: 'code',
+    tableHtml: '',
+    csv: '',
     code: '',
     rawLang: '',
     label: 'Code',
@@ -258,7 +388,8 @@ let artifactRenderToken = 0;
 const renderArtifactView = () => {
     if (!dom.artifactDrawer) return;
     const token = ++artifactRenderToken;
-    const canPreview = PREVIEWABLE_ARTIFACT_LANGS.has(artifactState.rawLang);
+    const isTable = artifactState.kind === 'table';
+    const canPreview = isTable || PREVIEWABLE_ARTIFACT_LANGS.has(artifactState.rawLang);
     if (!canPreview && artifactState.tab === 'preview') {
         artifactState.tab = 'code';
     }
@@ -284,16 +415,31 @@ const renderArtifactView = () => {
             pre.className = 'artifact-code-pre';
             const codeEl = document.createElement('code');
             if (artifactState.rawLang) codeEl.className = `language-${artifactState.rawLang}`;
-            codeEl.textContent = artifactState.code;
+            codeEl.textContent = isTable ? (artifactState.csv || artifactState.code) : artifactState.code;
             pre.appendChild(codeEl);
             dom.artifactCodePane.appendChild(pre);
-            highlightWhenReady(codeEl);
+            if (!isTable) highlightWhenReady(codeEl);
         }
         return;
     }
 
     if (!dom.artifactPreviewPane) return;
     dom.artifactPreviewPane.innerHTML = '';
+
+    if (isTable) {
+        const wrap = document.createElement('div');
+        wrap.className = 'artifact-table-wrap prose dark:prose-invert max-w-none';
+        const card = document.createElement('div');
+        card.className = 'table-card';
+        const scroll = document.createElement('div');
+        scroll.className = 'table-scroll';
+        scroll.innerHTML = artifactState.tableHtml || '';
+        card.appendChild(scroll);
+        wrap.appendChild(card);
+        dom.artifactPreviewPane.appendChild(wrap);
+        enhanceProse(scroll);
+        return;
+    }
 
     if (artifactState.rawLang === 'html' || artifactState.rawLang === 'htm' || artifactState.rawLang === 'svg') {
         const frame = document.createElement('iframe');
@@ -348,9 +494,12 @@ const renderArtifactView = () => {
     }
 };
 
-export const openArtifactDrawer = ({ code = '', rawLang = '', label = '', filename = '', tab = 'code', triggerEl = null } = {}) => {
+export const openArtifactDrawer = ({ kind = 'code', tableHtml = '', csv = '', code = '', rawLang = '', label = '', filename = '', tab = 'code', triggerEl = null } = {}) => {
     if (!dom.artifactDrawer) return;
     artifactState = {
+        kind: kind === 'table' ? 'table' : 'code',
+        tableHtml: String(tableHtml || ''),
+        csv: String(csv || ''),
         code: String(code || ''),
         rawLang: String(rawLang || '').toLowerCase(),
         label: label || LANGUAGE_LABELS[String(rawLang || '').toLowerCase()] || rawLang || 'Code',
@@ -401,9 +550,11 @@ export const copyArtifactContent = () => {
 };
 
 export const saveArtifactContent = () => {
-    if (!artifactState.code) return;
+    const content = artifactState.kind === 'table' ? (artifactState.csv || artifactState.code) : artifactState.code;
+    if (!content) return;
     const filename = artifactState.filename || 'snippet.txt';
-    const blob = new Blob([artifactState.code], { type: 'text/plain;charset=utf-8' });
+    const mime = artifactState.kind === 'table' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -433,6 +584,7 @@ export const copyLastAssistantReply = () => {
 const renderRichBlocks = (rootEl) => {
     if (!rootEl) return;
     enhanceTables(rootEl);
+    enhanceProse(rootEl);
     // Lazy Mermaid diagram rendering (strict security level, local vendored script)
     const mermaidCodes = Array.from(rootEl.querySelectorAll('pre code.language-mermaid'));
     if (mermaidCodes.length) {
