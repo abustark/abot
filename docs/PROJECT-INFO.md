@@ -3,7 +3,7 @@
 > **Purpose:** a concise, factual reference sheet for writing a resume "Projects"
 > entry, a portfolio summary, a LinkedIn post, or interview talking points for
 > ABot — without reading the code.
-> **Current as of:** **v3.6.3** · 2027-01-02 · branch `main`.
+> **Current as of:** **v3.6.4** · 2027-01-02 · branch `main`.
 
 ---
 
@@ -61,7 +61,7 @@
 | Live site | https://abot-ai.vercel.app/ |
 | Source | private GitHub repo `abustark/abot` (access on request) |
 | License | private, all rights reserved (`"license": "UNLICENSED"`); site footer © 2026 ABu |
-| Version | **3.6.3** (2027-01-02) |
+| Version | **3.6.4** (2027-01-02) |
 | Status | Actively maintained. Features live 34-model routing (OpenRouter mandatory-reasoning `{ exclude: true }` fix, modality capability icons & upfront vision/PDF gates, baseline Fast/Slow + `504` timeout health badges & live wait card with one-tap switch), hybrid stateless BYOK in the account menu (4 built-in providers + multiple SSRF-hardened custom OpenAI-compatible HTTPS endpoints, read-only **Fetch** model lists, **BYOK only** toggle, integrated composer rail for prompt role / **Compare** / **Tune**, and **BYOK-only image/PDF/text attachments**), side-by-side **Artifact / Canvas drawer** (Code + sandboxed HTML/SVG/Markdown/Mermaid Preview), **GFM table cards** (Copy TSV + formula-safe CSV export), **Focus mode**, reading **Width** & **Text size** controls, composer **`↑`/`↓` prompt history**, reading scroll progress hairline, clean `■ Response stopped` pills, full-width clickable Thinking bar with list bullets, dotted `A` loader, dark-square white favicons / PWA / Apple touch icons, compiled Rust Wasm subsystem, lazy KaTeX & Mermaid, manual continuous voice input, folders/bulk Select-Deselect, encrypted `abot-vault-v2` export/import, OpenGraph/Twitter link previews, and optional paid-tier production security (`PAID_MODE`) |
 | Stack | Vanilla ES modules · Tailwind 3.4 (compiled) · Rust (Wasm32) Systems Engine · Vercel serverless + Express mirror · Firebase Auth/Firestore · 4 AI providers |
 
@@ -114,7 +114,7 @@
 | Types | TypeScript (check-only) | ^5.9.3 | `tsc -p jsconfig.json` (`allowJs`) |
 | Lint | ESLint | ^9.39.5 + `@eslint/js` + `globals` | `bun run lint`, pre-commit hook |
 | Hosting (prod) | Vercel Serverless | `api/chat.js`, `maxDuration 60` | Production deployment |
-| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.6.3 head |
+| VCS | Git / GitHub | `main` + `arena/01a03fe9-abot` (on-demand fast-forward mirror) | v3.6.4 head |
 | CI | GitHub Actions | `.github/workflows/ci.yml` | Runs `bun install --frozen-lockfile`, lint, syntax check, `cargo test --workspace`, CSS freshness, and all 4 jsdom suites on pushes to `main` |
 
 ---

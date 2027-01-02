@@ -456,6 +456,7 @@ export const removeCustomProviderModel = (providerId, rawId) => {
 };
 
 // Backward-compatible single-provider wrappers
+/** @param {{ name?: string, baseUrl?: string, apiKey?: string }} [opts] */
 export const setCustomProviderConfig = ({ name, baseUrl, apiKey } = {}) => {
     const first = readByokState().customProviders[0];
     return upsertCustomProvider({ id: first ? first.id : '', name, baseUrl, apiKey });

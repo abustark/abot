@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.6.4`** (current head is `3.6.3`)
+> - **`main` → `3.6.5`** (current head is `3.6.4`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,12 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.6.4 - Fix JSDoc parameter typing in byok.js wrapper
+- **Date**: 2027-01-02
+- **Why**: `tsc -p jsconfig.json` reported `TS2339` on `setCustomProviderConfig` destructuring an untyped `{}` default parameter.
+- **Changes (`js/byok.js`, `docs/PROJECT-INFO.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added optional JSDoc `@param {{ name?: string, baseUrl?: string, apiKey?: string }} [opts]` annotation above `setCustomProviderConfig` so `bun run typecheck` passes with 0 errors.
 
 ### 3.6.3 - Redesign BYOK status pill with dot chip, chevron, and hidden fix
 - **Date**: 2027-01-02
