@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.5.8`** (current head is `3.5.7`)
+> - **`main` → `3.5.9`** (current head is `3.5.8`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,18 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.5.8 - Artifact drawer, table tools, reading controls, and UI polish
+- **Date**: 2027-01-02
+- **Why**: upgrade the reading, data-table, and code-inspection workflows alongside the final legacy purple icon asset, keeping everything zero-API-cost and lightweight under the existing design tokens.
+- **Changes (`tools/make-logo-variants.js`, `apple-touch-icon.png`, `index.html`, `src/input.css`, `dist/output.css`, `js/dom.js`, `js/ui.js`, `js/chat.js`, `js/palette.js`, `js/app.js`, `service-worker.js`, `tools/interaction-test.js`, `docs/PROJECT-INFO.md`, `README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added `apple-touch-icon.png` (`180×180`, full-bleed `#141210` square, white AB mark) to `tools/make-logo-variants.js`, regenerated it with `?v=3.5.8` cache-busting in `index.html`.
+  - Added tactile `:active` press scaling (`scale(0.97)` with reduced-motion gating), `text-wrap: pretty`/`balance` prose rules, softer editorial blockquotes, and refined inline code pills in `src/input.css`.
+  - Added a GPU-composited `#scrollProgressBar` hairline along the bottom edge of `#appHeader` (rAF-throttled, reset on chat switch).
+  - Wrapped GFM tables in `.table-card` containers with row/col counts, horizontal scroll safety, Copy TSV, and formula-injection-guarded CSV downloads inside `enhanceTables()`.
+  - Built the side-by-side `#artifactDrawer` (full-screen sheet on mobile, split pane on desktop) triggered from a new `Open` button in code-block headers, with `Code` / `Preview` tabs (strictly sandboxed `<iframe sandbox="">` for HTML/SVG, rendered Markdown with table tools, lazy strict Mermaid), `Copy`, `Save`, and `Esc` dismiss restoring focus.
+  - Added persisted **Focus mode** (`Alt+F`), **Width** (`Comfort` / `Wide`), and **Text size** (`S` / `M` / `L`) controls in Settings, `ArrowUp`/`ArrowDown` prompt history recall in the empty composer, `Ctrl+Shift+E` (toggle artifact panel), `Ctrl+Shift+C` (copy last reply when no text is selected), and matching `Ctrl+K` palette commands.
+  - Updated `tools/interaction-test.js` with coverage for all new behaviors, synced `docs/PROJECT-INFO.md` and `README.md`, and bumped service worker cache to `abot-cache-v114`.
 
 ### 3.5.7 - Regenerate PWA app icons with dark background and white mark
 - **Date**: 2027-01-01

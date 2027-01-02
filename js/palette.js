@@ -7,8 +7,8 @@
 
 import { dom } from './dom.js';
 import { state } from './state.js';
-import { createNewChat, exportAllChatsVault, exportChat, exportChatVault, switchChat } from './chat.js';
-import { openPromptModal, openShortcutsModal } from './ui.js';
+import { copyLastAssistantReply, createNewChat, exportAllChatsVault, exportChat, exportChatVault, switchChat, toggleArtifactDrawer } from './chat.js';
+import { openPromptModal, openShortcutsModal, toggleFocusMode, setReadingWidth, readReadingPrefs } from './ui.js';
 import { showToast } from './utils.js';
 
 let isOpen = false;
@@ -58,6 +58,10 @@ const buildCommands = () => {
         // E3: keyboard parity with the composer chips (B3/B4) + jump pill (E1).
         { label: 'Toggle web search', hint: 'Action', keywords: 'web search internet online chip', run: () => dom.webSearchChip?.click() },
         { label: 'Toggle thinking', hint: 'Action', keywords: 'think reasoning extended thinking chip', run: () => dom.thinkingChip?.click() },
+        { label: 'Toggle focus reading mode', hint: 'View', keywords: 'focus reading zen distraction free sidebar alt f', run: () => toggleFocusMode() },
+        { label: 'Toggle wide reading width', hint: 'View', keywords: 'wide comfort width reading layout prose', run: () => setReadingWidth(readReadingPrefs().width === 'wide' ? 'comfort' : 'wide') },
+        { label: 'Toggle artifact workspace', hint: 'View', keywords: 'artifact canvas drawer preview code panel', run: () => toggleArtifactDrawer() },
+        { label: 'Copy last reply', hint: 'Action', keywords: 'copy last assistant reply clipboard', run: () => copyLastAssistantReply() },
         { label: 'Jump to latest message', hint: 'Action', keywords: 'jump latest bottom scroll down', run: () => { if (dom.jumpToLatest && !dom.jumpToLatest.classList.contains('hidden')) dom.jumpToLatest.click(); } },
         { label: 'Backup all chats (Encrypted Vault)', hint: 'Export', keywords: 'backup all vault encrypt chacha export', run: () => exportAllChatsVault() },
         { label: 'Keyboard shortcuts', hint: 'Help', keywords: 'shortcuts keys help hotkeys', run: () => openShortcutsModal() },

@@ -492,6 +492,63 @@ export const closeDiagModal = () => {
     dom.diagModal?.classList.add('hidden');
 };
 
+const FOCUS_MODE_KEY = 'abot-focus-mode';
+const READING_WIDTH_KEY = 'abot-reading-width';
+const FONT_SIZE_KEY = 'abot-font-size';
+
+export const readReadingPrefs = () => {
+    let focus = false;
+    let width = 'comfort';
+    let size = 'md';
+    try {
+        focus = localStorage.getItem(FOCUS_MODE_KEY) === 'true';
+        const w = localStorage.getItem(READING_WIDTH_KEY);
+        if (w === 'wide' || w === 'comfort') width = w;
+        const s = localStorage.getItem(FONT_SIZE_KEY);
+        if (s === 'sm' || s === 'md' || s === 'lg') size = s;
+    } catch { }
+    return { focus, width, size };
+};
+
+export const applyReadingPrefs = (prefs = readReadingPrefs()) => {
+    const focus = !!prefs.focus;
+    const width = prefs.width === 'wide' ? 'wide' : 'comfort';
+    const size = ['sm', 'md', 'lg'].includes(prefs.size) ? prefs.size : 'md';
+    document.body.classList.toggle('focus-mode', focus);
+    document.body.dataset.readingWidth = width;
+    document.body.dataset.fontSize = size;
+    if (dom.focusModeToggle) dom.focusModeToggle.checked = focus;
+    dom.readingWidthGroup?.querySelectorAll('[data-reading-width]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-reading-width') === width));
+    });
+    dom.fontSizeGroup?.querySelectorAll('[data-font-size]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-font-size') === size));
+    });
+};
+
+export const setFocusMode = (enabled) => {
+    const next = !!enabled;
+    try { localStorage.setItem(FOCUS_MODE_KEY, String(next)); } catch { }
+    applyReadingPrefs({ ...readReadingPrefs(), focus: next });
+    return next;
+};
+
+export const toggleFocusMode = () => setFocusMode(!document.body.classList.contains('focus-mode'));
+
+export const setReadingWidth = (width) => {
+    const next = width === 'wide' ? 'wide' : 'comfort';
+    try { localStorage.setItem(READING_WIDTH_KEY, next); } catch { }
+    applyReadingPrefs({ ...readReadingPrefs(), width: next });
+    return next;
+};
+
+export const setFontSize = (size) => {
+    const next = ['sm', 'md', 'lg'].includes(size) ? size : 'md';
+    try { localStorage.setItem(FONT_SIZE_KEY, next); } catch { }
+    applyReadingPrefs({ ...readReadingPrefs(), size: next });
+    return next;
+};
+
 let activeFolderChatId = null;
 export const openFolderModal = (chatId) => {
     if (!dom.folderModal || !dom.folderInput) return;

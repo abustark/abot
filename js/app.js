@@ -9,12 +9,12 @@
 import { APP_VERSION, DEFAULT_SYSTEM_PROMPT, MODEL_CONFIG, getProviderColor, modelCapabilities, modelSpeedTier } from './config.js';
 import { BYOK_PROVIDERS, CUSTOM_PROVIDER_PRESETS, addCustomOpenRouterModel, addCustomProviderModel, buildCustomEndpointModelId, clearAllByokKeys, clearByokKey, clearCustomProviderKeyById, formatCustomModelName, getActiveByokCount, getProviderForModel, hasByokKeyForModel, isCustomEndpointModel, maskApiKey, readByokState, removeCustomOpenRouterModel, removeCustomProvider, removeCustomProviderModel, setByokKey, setByokPref, stripCustomEndpointPrefix, upsertCustomProvider } from './byok.js';
 import { formatFileSize, readAttachmentsFromFiles } from './attachments.js';
-import { closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeModelParamsModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openModelParamsModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, syncByokBadge, updateComposerMeta } from './ui.js';
+import { applyReadingPrefs, closeByokModal, closeDiagModal, closeFolderModal, closeGuestLimitModal, closeModelParamsModal, closeSettingsModal, closeShortcutsModal, closeVaultModal, initFolderModal, initVaultModal, openByokModal, openDiagModal, openFolderModal, openModelParamsModal, openSettingsModal, openShortcutsModal, saveCustomPromptPreset, setFocusMode, setFontSize, setReadingWidth, syncByokBadge, toggleFocusMode, updateComposerMeta } from './ui.js';
 import { closePromptModal, renderPromptLibrary, syncPromptCharCount } from './ui.js';
 import { closeSidebar } from './ui.js';
 import { syncComposerChips } from './ui.js';
 import { isSidebarOpen, setSidebar, toggleSidebar } from './ui.js';
-import { clearSelectedChats, createNewChat, exportAllChatsVault, exportChat, exportSelectedChatsVault, getSelectedChatIds, isBulkSelectMode, requestDeleteBulkChats, saveChatDraft, setBulkSelectMode, setChatFolder } from './chat.js';
+import { clearSelectedChats, closeArtifactDrawer, copyArtifactContent, copyLastAssistantReply, createNewChat, exportAllChatsVault, exportChat, exportSelectedChatsVault, getSelectedChatIds, isBulkSelectMode, requestDeleteBulkChats, saveArtifactContent, saveChatDraft, setArtifactTab, setBulkSelectMode, setChatFolder, toggleArtifactDrawer } from './chat.js';
 import { dom } from './dom.js';
 import { importChat } from './chat.js';
 import { initDomExtras } from './dom.js';
@@ -187,11 +187,20 @@ function initApp() {
             dom.jumpToLatest.classList.remove('flex', 'jump-enter');
         }
     };
+    const updateScrollProgress = () => {
+        if (!dom.scrollProgressBar || !dom.chatHistoryContainer) return;
+        const el = dom.chatHistoryContainer;
+        const max = Math.max(0, el.scrollHeight - el.clientHeight);
+        const p = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0;
+        dom.scrollProgressBar.style.transform = `scaleX(${p.toFixed(4)})`;
+    };
+    window.__abotUpdateScrollProgress = updateScrollProgress;
     dom.chatHistoryContainer.addEventListener('scroll', () => {
         if (headerTick) return;
         headerTick = true;
         requestAnimationFrame(() => {
             dom.appHeader.classList.toggle('header-scrolled', dom.chatHistoryContainer.scrollTop > 4);
+            updateScrollProgress();
             updateJumpPill();
             headerTick = false;
         });
@@ -1197,7 +1206,12 @@ function initApp() {
     dom.messageInput.addEventListener('focus', () => setComposerGlow(true));
     dom.messageInput.addEventListener('blur', () => setComposerGlow(false));
     dom.messageInput.addEventListener('pointerdown', () => setComposerGlow(true));
+    let promptHistoryIdx = -1;
+    let promptHistoryDraft = '';
+    let promptHistoryChatId = null;
+    let applyingPromptHistory = false;
     dom.messageInput.addEventListener('input', function () {
+        if (!applyingPromptHistory) promptHistoryIdx = -1;
         setComposerGlow(true);
         this.style.height = 'auto';
         this.style.height = (this.scrollHeight) + 'px';
@@ -1208,6 +1222,25 @@ function initApp() {
     });
     installDraftLeaveGuard(); // warn before leaving with an unsent draft or mid-stream
     initPalette(); // Ctrl+K command palette (roadmap #8)
+    const getActiveUserPrompts = () => {
+        const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+        return (chat?.messages || [])
+            .filter((m) => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim())
+            .map((m) => m.content);
+    };
+    const applyComposerHistoryValue = (text) => {
+        applyingPromptHistory = true;
+        dom.messageInput.value = text;
+        dom.messageInput.style.height = 'auto';
+        dom.messageInput.style.height = `${dom.messageInput.scrollHeight}px`;
+        if (typeof dom.messageInput.setSelectionRange === 'function') {
+            dom.messageInput.setSelectionRange(text.length, text.length);
+        }
+        setUnsentDraft(text.trim().length > 0);
+        saveChatDraft(state.activeChatId, text);
+        updateComposerMeta();
+        applyingPromptHistory = false;
+    };
     dom.messageInput.addEventListener('keydown', (e) => {
         if (slashMatches.length && dom.slashMenu && !dom.slashMenu.classList.contains('hidden')) {
             if (e.key === 'ArrowDown') {
@@ -1240,8 +1273,45 @@ function initApp() {
                 return;
             }
         }
+        if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+            if (promptHistoryChatId !== state.activeChatId) {
+                promptHistoryChatId = state.activeChatId;
+                promptHistoryIdx = -1;
+                promptHistoryDraft = '';
+            }
+            const val = dom.messageInput.value;
+            const selStart = typeof dom.messageInput.selectionStart === 'number' ? dom.messageInput.selectionStart : 0;
+            const selEnd = typeof dom.messageInput.selectionEnd === 'number' ? dom.messageInput.selectionEnd : val.length;
+            const prompts = getActiveUserPrompts();
+            if (e.key === 'ArrowUp' && prompts.length && (!val || promptHistoryIdx !== -1 || !val.slice(0, selStart).includes('\n'))) {
+                if (val && promptHistoryIdx === -1) return;
+                e.preventDefault();
+                if (promptHistoryIdx === -1) {
+                    promptHistoryDraft = val;
+                    promptHistoryIdx = prompts.length - 1;
+                } else if (promptHistoryIdx > 0) {
+                    promptHistoryIdx -= 1;
+                }
+                applyComposerHistoryValue(prompts[promptHistoryIdx]);
+                return;
+            }
+            if (e.key === 'ArrowDown' && promptHistoryIdx !== -1 && !val.slice(selEnd).includes('\n')) {
+                e.preventDefault();
+                if (promptHistoryIdx < prompts.length - 1) {
+                    promptHistoryIdx += 1;
+                    applyComposerHistoryValue(prompts[promptHistoryIdx]);
+                } else {
+                    promptHistoryIdx = -1;
+                    applyComposerHistoryValue(promptHistoryDraft);
+                    promptHistoryDraft = '';
+                }
+                return;
+            }
+        }
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
+            promptHistoryIdx = -1;
+            promptHistoryDraft = '';
             stopVoiceInput?.();
             sendMessage();
         }
@@ -1451,6 +1521,31 @@ function initApp() {
             return;
         }
 
+        // Alt+F: Focus reading mode
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'f') {
+            e.preventDefault();
+            const on = toggleFocusMode();
+            showToast(on ? 'Focus mode on' : 'Focus mode off', 'info');
+            return;
+        }
+
+        // Ctrl+Shift+E: Toggle Artifact workspace drawer
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+            e.preventDefault();
+            toggleArtifactDrawer();
+            return;
+        }
+
+        // Ctrl+Shift+C: Copy last assistant reply (only when no text selected)
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+            const sel = typeof window.getSelection === 'function' ? String(window.getSelection() || '') : '';
+            if (!sel) {
+                e.preventDefault();
+                copyLastAssistantReply();
+                return;
+            }
+        }
+
         // ?: Open keyboard shortcuts modal when outside editable fields
         if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
             const ae = document.activeElement;
@@ -1495,6 +1590,10 @@ function initApp() {
             }
             if (dom.settingsModal && !dom.settingsModal.classList.contains('hidden')) {
                 closeSettingsModal();
+                return;
+            }
+            if (dom.artifactDrawer && !dom.artifactDrawer.classList.contains('hidden')) {
+                closeArtifactDrawer({ restoreFocus: true });
                 return;
             }
             if (!dom.guestLimitModal.classList.contains('hidden')) {
@@ -2278,6 +2377,26 @@ function initApp() {
             if (state.activeChatId) renderActiveChat();
         });
     }
+
+    applyReadingPrefs();
+    dom.focusModeToggle?.addEventListener('change', (e) => {
+        setFocusMode(!!e.target.checked);
+    });
+    dom.readingWidthGroup?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-reading-width]');
+        if (!btn) return;
+        setReadingWidth(btn.getAttribute('data-reading-width'));
+    });
+    dom.fontSizeGroup?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-font-size]');
+        if (!btn) return;
+        setFontSize(btn.getAttribute('data-font-size'));
+    });
+    dom.artifactTabCode?.addEventListener('click', () => setArtifactTab('code'));
+    dom.artifactTabPreview?.addEventListener('click', () => setArtifactTab('preview'));
+    dom.artifactCopyBtn?.addEventListener('click', copyArtifactContent);
+    dom.artifactSaveBtn?.addEventListener('click', saveArtifactContent);
+    dom.artifactCloseBtn?.addEventListener('click', () => closeArtifactDrawer({ restoreFocus: true }));
 
     dom.modelParamsBtn?.addEventListener('click', () => {
         const chat = state.activeChatId ? state.chats[state.activeChatId] : null;

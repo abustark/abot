@@ -153,8 +153,286 @@ const loadMermaid = () => {
     return mermaidLoadPromise;
 };
 
+const csvEscapeCell = (raw) => {
+    const clean = String(raw ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+    // Neutralize spreadsheet formula triggers before CSV serialization.
+    const safe = /^[=+\-@\t\r]/.test(clean) ? `'${clean}` : clean;
+    if (/[",\n\t]/.test(safe) || safe.startsWith("'")) {
+        return `"${safe.replace(/"/g, '""')}"`;
+    }
+    return safe;
+};
+
+const tableToDelimited = (table, sep) => {
+    const rows = Array.from(table.querySelectorAll('tr'));
+    return rows.map((tr) => {
+        const cells = Array.from(tr.querySelectorAll('th, td'));
+        if (sep === '\t') {
+            return cells.map((c) => String(c.textContent || '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t');
+        }
+        return cells.map((c) => csvEscapeCell(c.textContent || '')).join(',');
+    }).join('\n');
+};
+
+const enhanceTables = (rootEl) => {
+    if (!rootEl) return;
+    const tables = Array.from(rootEl.querySelectorAll('table'));
+    tables.forEach((table) => {
+        if (table.closest('.table-card')) return;
+        const allRows = Array.from(table.querySelectorAll('tr'));
+        if (!allRows.length) return;
+        const headerRows = Array.from(table.querySelectorAll('thead tr'));
+        const dataRowCount = Math.max(0, allRows.length - headerRows.length);
+        const colCount = allRows.reduce((max, tr) => Math.max(max, tr.querySelectorAll('th, td').length), 0);
+        const firstHead = table.querySelector('thead th, tr th, tr td');
+        const slug = slugifyFilename(firstHead?.textContent || '') || 'table';
+        const csvName = slug === 'table' ? 'table.csv' : `${slug.slice(0, 28)}-table.csv`;
+
+        const card = document.createElement('div');
+        card.className = 'table-card';
+
+        const header = document.createElement('div');
+        header.className = 'table-card-header';
+
+        const meta = document.createElement('span');
+        meta.className = 'table-card-meta';
+        const rowLabel = dataRowCount === 1 ? '1 row' : `${dataRowCount} rows`;
+        const colLabel = colCount === 1 ? '1 col' : `${colCount} cols`;
+        meta.textContent = `${rowLabel} · ${colLabel}`;
+
+        const actions = document.createElement('div');
+        actions.className = 'table-card-actions';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'table-action-btn copy-table-btn';
+        copyBtn.setAttribute('aria-label', 'Copy table as tab-separated values');
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(tableToDelimited(table, '\t'))
+                .then(() => flashCopiedState(copyBtn, 'w-3.5 h-3.5'))
+                .catch(() => showToast('Failed to copy table', 'error'));
+        });
+
+        const csvBtn = document.createElement('button');
+        csvBtn.type = 'button';
+        csvBtn.className = 'table-action-btn download-csv-btn';
+        csvBtn.setAttribute('aria-label', 'Download table as CSV');
+        csvBtn.textContent = 'CSV';
+        csvBtn.addEventListener('click', () => {
+            const csv = tableToDelimited(table, ',');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = csvName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Saved ${csvName}`);
+        });
+
+        actions.append(copyBtn, csvBtn);
+        header.append(meta, actions);
+
+        const scrollWrap = document.createElement('div');
+        scrollWrap.className = 'table-scroll';
+        table.replaceWith(card);
+        scrollWrap.appendChild(table);
+        card.append(header, scrollWrap);
+    });
+};
+
+const PREVIEWABLE_ARTIFACT_LANGS = new Set(['html', 'htm', 'svg', 'md', 'markdown', 'mermaid']);
+let artifactState = {
+    code: '',
+    rawLang: '',
+    label: 'Code',
+    filename: 'snippet.txt',
+    tab: 'code',
+    triggerEl: null,
+};
+let artifactRenderToken = 0;
+
+const renderArtifactView = () => {
+    if (!dom.artifactDrawer) return;
+    const token = ++artifactRenderToken;
+    const canPreview = PREVIEWABLE_ARTIFACT_LANGS.has(artifactState.rawLang);
+    if (!canPreview && artifactState.tab === 'preview') {
+        artifactState.tab = 'code';
+    }
+    if (dom.artifactTitle) dom.artifactTitle.textContent = artifactState.filename || artifactState.label || 'Artifact';
+    if (dom.artifactLang) dom.artifactLang.textContent = artifactState.label || artifactState.rawLang || 'text';
+    if (dom.artifactTabPreview) {
+        dom.artifactTabPreview.disabled = !canPreview;
+        dom.artifactTabPreview.setAttribute('aria-pressed', String(artifactState.tab === 'preview'));
+    }
+    if (dom.artifactTabCode) {
+        dom.artifactTabCode.setAttribute('aria-pressed', String(artifactState.tab !== 'preview'));
+    }
+
+    const showPreview = artifactState.tab === 'preview' && canPreview;
+    dom.artifactCodePane?.classList.toggle('hidden', showPreview);
+    dom.artifactPreviewPane?.classList.toggle('hidden', !showPreview);
+
+    if (!showPreview) {
+        if (dom.artifactPreviewPane) dom.artifactPreviewPane.innerHTML = '';
+        if (dom.artifactCodePane) {
+            dom.artifactCodePane.innerHTML = '';
+            const pre = document.createElement('pre');
+            pre.className = 'artifact-code-pre';
+            const codeEl = document.createElement('code');
+            if (artifactState.rawLang) codeEl.className = `language-${artifactState.rawLang}`;
+            codeEl.textContent = artifactState.code;
+            pre.appendChild(codeEl);
+            dom.artifactCodePane.appendChild(pre);
+            highlightWhenReady(codeEl);
+        }
+        return;
+    }
+
+    if (!dom.artifactPreviewPane) return;
+    dom.artifactPreviewPane.innerHTML = '';
+
+    if (artifactState.rawLang === 'html' || artifactState.rawLang === 'htm' || artifactState.rawLang === 'svg') {
+        const frame = document.createElement('iframe');
+        frame.className = 'artifact-iframe';
+        frame.setAttribute('sandbox', '');
+        frame.setAttribute('title', `Preview: ${artifactState.filename || 'artifact'}`);
+        frame.srcdoc = buildStaticPreviewDoc(artifactState.code, artifactState.rawLang);
+        dom.artifactPreviewPane.appendChild(frame);
+        return;
+    }
+
+    if (artifactState.rawLang === 'md' || artifactState.rawLang === 'markdown') {
+        const mdWrap = document.createElement('div');
+        mdWrap.className = 'artifact-md prose dark:prose-invert max-w-none';
+        mdWrap.innerHTML = renderMarkdownDual(artifactState.code);
+        dom.artifactPreviewPane.appendChild(mdWrap);
+        enhanceTables(mdWrap);
+        mdWrap.querySelectorAll('pre code').forEach((b) => highlightWhenReady(b));
+        renderRichBlocks(mdWrap);
+        return;
+    }
+
+    if (artifactState.rawLang === 'mermaid') {
+        const holder = document.createElement('div');
+        holder.className = 'artifact-mermaid';
+        holder.setAttribute('role', 'img');
+        holder.setAttribute('aria-label', 'Rendered diagram preview');
+        holder.textContent = 'Rendering diagram…';
+        dom.artifactPreviewPane.appendChild(holder);
+        loadMermaid().then(async (ok) => {
+            if (token !== artifactRenderToken) return;
+            if (!ok || !window.mermaid) {
+                holder.textContent = 'Diagram preview unavailable.';
+                return;
+            }
+            const dark = document.documentElement.classList.contains('dark');
+            try {
+                window.mermaid.initialize({
+                    startOnLoad: false,
+                    securityLevel: 'strict',
+                    theme: dark ? 'dark' : 'default',
+                });
+                const outId = `abot-artifact-mmd-${Date.now()}-${++mermaidSeq}`;
+                const { svg } = await window.mermaid.render(outId, artifactState.code);
+                if (token !== artifactRenderToken) return;
+                holder.innerHTML = svg;
+                holder.querySelectorAll('script, foreignObject').forEach((n) => n.remove());
+            } catch {
+                holder.textContent = 'Could not render diagram syntax.';
+            }
+        });
+    }
+};
+
+export const openArtifactDrawer = ({ code = '', rawLang = '', label = '', filename = '', tab = 'code', triggerEl = null } = {}) => {
+    if (!dom.artifactDrawer) return;
+    artifactState = {
+        code: String(code || ''),
+        rawLang: String(rawLang || '').toLowerCase(),
+        label: label || LANGUAGE_LABELS[String(rawLang || '').toLowerCase()] || rawLang || 'Code',
+        filename: filename || 'snippet.txt',
+        tab: tab === 'preview' ? 'preview' : 'code',
+        triggerEl: triggerEl || null,
+    };
+    dom.artifactDrawer.classList.remove('hidden');
+    renderArtifactView();
+};
+
+export const setArtifactTab = (tab) => {
+    if (!dom.artifactDrawer || dom.artifactDrawer.classList.contains('hidden')) return;
+    artifactState.tab = tab === 'preview' ? 'preview' : 'code';
+    renderArtifactView();
+};
+
+export const closeArtifactDrawer = ({ restoreFocus = false } = {}) => {
+    if (!dom.artifactDrawer || dom.artifactDrawer.classList.contains('hidden')) return;
+    artifactRenderToken++;
+    dom.artifactDrawer.classList.add('hidden');
+    if (dom.artifactPreviewPane) dom.artifactPreviewPane.innerHTML = '';
+    const trig = artifactState.triggerEl;
+    if (restoreFocus && trig && trig.isConnected && typeof trig.focus === 'function') {
+        trig.focus();
+    }
+};
+
+export const toggleArtifactDrawer = () => {
+    if (!dom.artifactDrawer) return;
+    if (!dom.artifactDrawer.classList.contains('hidden')) {
+        closeArtifactDrawer({ restoreFocus: true });
+        return;
+    }
+    if (!artifactState.code) {
+        showToast('Open any code block with Open first.', 'info');
+        return;
+    }
+    dom.artifactDrawer.classList.remove('hidden');
+    renderArtifactView();
+};
+
+export const copyArtifactContent = () => {
+    if (!artifactState.code) return;
+    navigator.clipboard.writeText(artifactState.code)
+        .then(() => flashCopiedState(dom.artifactCopyBtn, 'w-3.5 h-3.5'))
+        .catch(() => showToast('Failed to copy artifact', 'error'));
+};
+
+export const saveArtifactContent = () => {
+    if (!artifactState.code) return;
+    const filename = artifactState.filename || 'snippet.txt';
+    const blob = new Blob([artifactState.code], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Saved ${filename}`);
+};
+
+export const copyLastAssistantReply = () => {
+    const chat = state.activeChatId ? state.chats[state.activeChatId] : null;
+    const msgs = chat?.messages || [];
+    for (let i = msgs.length - 1; i >= 0; i--) {
+        const m = msgs[i];
+        if (m && m.role === 'assistant' && !m.isError && m.content) {
+            navigator.clipboard.writeText(m.content)
+                .then(() => showToast('Copied last reply'))
+                .catch(() => showToast('Failed to copy reply', 'error'));
+            return;
+        }
+    }
+    showToast('No reply to copy yet.', 'info');
+};
+
 const renderRichBlocks = (rootEl) => {
     if (!rootEl) return;
+    enhanceTables(rootEl);
     // Lazy Mermaid diagram rendering (strict security level, local vendored script)
     const mermaidCodes = Array.from(rootEl.querySelectorAll('pre code.language-mermaid'));
     if (mermaidCodes.length) {
@@ -389,8 +667,28 @@ const decorateCodeBlock = (block) => {
             .catch(() => showToast('Failed to copy code', 'error'));
     });
 
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'code-action-btn open-artifact-btn';
+    openBtn.setAttribute('aria-label', 'Open in workspace panel');
+    openBtn.textContent = 'Open';
+    openBtn.addEventListener('click', () => {
+        const rawLang = detectRawLanguage(block);
+        const ext = LANG_EXT_MAP[rawLang] || 'txt';
+        const meta = deriveCodeFilename(block, rawLang, ext);
+        openArtifactDrawer({
+            code: block.textContent || '',
+            rawLang,
+            label: detectLanguage(block) || 'Code',
+            filename: meta.explicit ? meta.filename : cachedFilename,
+            tab: 'code',
+            triggerEl: openBtn,
+        });
+    });
+
     actions.appendChild(linesBtn);
     actions.appendChild(wrapBtn);
+    actions.appendChild(openBtn);
     actions.appendChild(dlBtn);
     actions.appendChild(copyBtn);
     attachPreviewIfEligible();
@@ -3015,6 +3313,7 @@ export const sendMessage = async () => {
                     decorateCodeBlock(block);
                     highlightWhenReady(block);
                 });
+                renderRichBlocks(abortSpan.closest('.prose'));
                 // 2.4.9: a stopped generation is finished too — show the end row.
                 attachEndActionRow(abortSpan, currentChat.messages.length - 1);
             }
@@ -3281,7 +3580,12 @@ export const renderActiveChat = () => {
     // v2.0.18: re-renders (chat switch, model switch, timestamp toggle) land
     // the view wherever the old scroll was — pin to the newest content when
     // the user is in follow mode so replies never sit behind the composer.
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => window.__abotFollowBottom?.()); else window.__abotFollowBottom?.();
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => { window.__abotFollowBottom?.(); window.__abotUpdateScrollProgress?.(); });
+    } else {
+        window.__abotFollowBottom?.();
+        window.__abotUpdateScrollProgress?.();
+    }
 };
 
 // E2 : drop the trailing assistant reply, keep the last user

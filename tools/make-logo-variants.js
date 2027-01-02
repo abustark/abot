@@ -14,6 +14,7 @@
  *     favicon-32-dark.png   — 32×32 white mark on transparent (prefers-color-scheme: dark)
  *     icon-192.png          — 192×192 white mark in rounded #141210 square (PWA "any")
  *     icon-512.png          — 512×512 white mark in full-bleed #141210 square (PWA "any maskable")
+ *     apple-touch-icon.png  — 180×180 white mark in full-bleed #141210 square (iOS home screen)
  *
  * No dependencies: PNG decode/encode is done with Node's zlib.
  */
@@ -214,6 +215,7 @@ const targets = [
     { file: 'favicon-32-dark.png', size: SIZE, rgb: [255, 255, 255], bg: null, padding: 0.08 },
     { file: 'icon-192.png', size: 192, rgb: [255, 255, 255], bg: [20, 18, 16], radius: 42, padding: 0.20 },
     { file: 'icon-512.png', size: 512, rgb: [255, 255, 255], bg: [20, 18, 16], radius: 0, padding: 0.22 },
+    { file: 'apple-touch-icon.png', size: 180, rgb: [255, 255, 255], bg: [20, 18, 16], radius: 0, padding: 0.20 },
 ];
 for (const { file, size, rgb, ...opts } of targets) {
     const png = encodePng(downsample(source, size, rgb, opts), size);

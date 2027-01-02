@@ -1621,6 +1621,79 @@ function stubChain(label) {
                 state.chats['7777'].messages = savedMsgsForStop;
                 chatMod.renderActiveChat();
                 await sleep(20);
+                // --- 3.5.8: scroll progress, table tools, artifact drawer, reading controls, prompt history ---
+                check('scrollProgressBar lives inside appHeader without adding a header button',
+                    !!$('scrollProgressBar') && $('appHeader').contains($('scrollProgressBar'))
+                    && $('appHeader').querySelectorAll('button').length === 3);
+
+                const savedMsgsFor358 = state.chats['7777'].messages;
+                state.chats['7777'].messages = [
+                    { role: 'user', content: 'first prompt for history', model, ts: Date.now() },
+                    { role: 'assistant', content: '| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n\n```html\n<p>Hello world</p>\n```', model, ts: Date.now() },
+                ];
+                chatMod.renderActiveChat();
+                await sleep(40);
+                const lastAi358 = aiContainers().slice(-1)[0];
+                const tableCard = lastAi358?.querySelector('.table-card');
+                check('enhanceTables wraps GFM table in .table-card with Copy and CSV',
+                    !!tableCard
+                    && tableCard.querySelector('.table-card-meta')?.textContent === '1 row · 2 cols'
+                    && !!tableCard.querySelector('.copy-table-btn')
+                    && !!tableCard.querySelector('.download-csv-btn'));
+
+                const openArtifactBtn = lastAi358?.querySelector('.open-artifact-btn');
+                check('code block renders Open button for artifact workspace', !!openArtifactBtn);
+                if (openArtifactBtn) {
+                    click(openArtifactBtn);
+                    await sleep(30);
+                    check('clicking Open opens artifact drawer in Code tab',
+                        !$('artifactDrawer').classList.contains('hidden')
+                        && $('artifactTabCode').getAttribute('aria-pressed') === 'true');
+                    click($('artifactTabPreview'));
+                    await sleep(30);
+                    const iframe = $('artifactPreviewPane').querySelector('iframe');
+                    check('artifact Preview renders sandboxed iframe for HTML',
+                        !!iframe && iframe.getAttribute('sandbox') === '');
+                    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                    await sleep(30);
+                    check('Escape closes artifact drawer cleanly', $('artifactDrawer').classList.contains('hidden'));
+                }
+
+                // Reading controls (Focus mode, Width, Text size)
+                const fmToggle = $('focusModeToggle');
+                fmToggle.checked = true;
+                fmToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+                const wideBtn = $('readingWidthGroup').querySelector('[data-reading-width="wide"]');
+                const lgBtn = $('fontSizeGroup').querySelector('[data-font-size="lg"]');
+                click(wideBtn);
+                click(lgBtn);
+                await sleep(20);
+                check('reading controls apply body state and persist preferences',
+                    window.document.body.classList.contains('focus-mode')
+                    && window.document.body.dataset.readingWidth === 'wide'
+                    && window.document.body.dataset.fontSize === 'lg'
+                    && window.localStorage.getItem('abot-focus-mode') === 'true'
+                    && window.localStorage.getItem('abot-reading-width') === 'wide'
+                    && window.localStorage.getItem('abot-font-size') === 'lg');
+                fmToggle.checked = false;
+                fmToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+                click($('readingWidthGroup').querySelector('[data-reading-width="comfort"]'));
+                click($('fontSizeGroup').querySelector('[data-font-size="md"]'));
+                await sleep(20);
+
+                // Prompt history (ArrowUp / ArrowDown in empty composer)
+                const inputEl = $('messageInput');
+                inputEl.value = '';
+                inputEl.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+                await sleep(20);
+                check('ArrowUp in empty composer recalls latest user prompt', inputEl.value === 'first prompt for history');
+                inputEl.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+                await sleep(20);
+                check('ArrowDown exits prompt history and restores empty draft', inputEl.value === '');
+
+                state.chats['7777'].messages = savedMsgsFor358;
+                chatMod.renderActiveChat();
+                await sleep(20);
             }
 
             click($('diagnosticsBtn'));
