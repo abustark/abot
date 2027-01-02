@@ -2629,15 +2629,34 @@ function initApp() {
         }
     });
 
-    // --- Report Error Logs or Suggestions (zero-backend, privacy-safe) ---
+    // --- Report Error Logs or Suggestions (direct /api/feedback + local copy/share/download) ---
     let feedbackType = 'error';
     const sanitizeDiagnosticText = (raw) => String(raw || '')
         .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
         .replace(/\bAIza[A-Za-z0-9_-]{16,}\b/g, '[redacted-key]')
         .replace(/\b(?:sk|gsk|nvapi|or)[-_][A-Za-z0-9_-]{16,}\b/gi, '[redacted-key]')
+        .replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, '[redacted-key]')
+        .replace(/\bgithub_pat_[A-Za-z0-9_]{20,}\b/gi, '[redacted-key]')
         .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[redacted-email]')
         .replace(/([?&](?:key|token|api_?key|auth|sig|code)=)[^&\s]+/gi, '$1[redacted]');
+    const setFeedbackStatus = (msg = '', tone = 'muted') => {
+        if (!dom.feedbackStatus) return;
+        dom.feedbackStatus.textContent = msg;
+        dom.feedbackStatus.className = `text-xs min-h-[1rem] ${tone === 'ok' ? 'text-ok' : tone === 'error' ? 'text-danger' : 'text-muted'}`;
+    };
     const getCapturedErrors = () => Array.isArray(window.__abotErrors) ? window.__abotErrors : [];
+    const buildFeedbackDiagnostics = () => {
+        const activeModel = state.activeChatId ? (state.chats[state.activeChatId]?.model || 'none') : 'none';
+        const wasm = getWasmEngineStatus();
+        return {
+            version: APP_VERSION,
+            theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+            viewport: `${window.innerWidth}x${window.innerHeight}`,
+            activeModel,
+            engine: wasm.version,
+            browser: typeof navigator !== 'undefined' ? sanitizeDiagnosticText(navigator.userAgent || '').slice(0, 140) : 'unknown',
+        };
+    };
     const buildFeedbackReport = () => {
         const typeLabel = feedbackType === 'error' ? 'Error Log Report' : 'Suggestion';
         const lines = [
@@ -2649,18 +2668,15 @@ function initApp() {
             (dom.feedbackInput?.value || '').trim() || '(No description entered yet.)',
         ];
         if (dom.feedbackIncludeDiag?.checked) {
-            const activeModel = state.activeChatId ? (state.chats[state.activeChatId]?.model || 'none') : 'none';
-            const wasm = getWasmEngineStatus();
-            const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-            const ua = typeof navigator !== 'undefined' ? sanitizeDiagnosticText(navigator.userAgent || '').slice(0, 140) : 'unknown';
+            const diag = buildFeedbackDiagnostics();
             lines.push(
                 '',
                 '## Diagnostics',
-                `- Theme: ${theme}`,
-                `- Viewport: ${window.innerWidth}x${window.innerHeight}`,
-                `- Active model: ${activeModel}`,
-                `- Engine: ${wasm.version}`,
-                `- Browser: ${ua}`
+                `- Theme: ${diag.theme}`,
+                `- Viewport: ${diag.viewport}`,
+                `- Active model: ${diag.activeModel}`,
+                `- Engine: ${diag.engine}`,
+                `- Browser: ${diag.browser}`
             );
             const errs = getCapturedErrors();
             lines.push('', `## Captured Runtime Errors (${errs.length})`);
@@ -2698,6 +2714,7 @@ function initApp() {
         feedbackType = hasErrors ? 'error' : 'suggestion';
         if (dom.feedbackIncludeDiag) dom.feedbackIncludeDiag.checked = hasErrors;
         dom.feedbackShareBtn?.classList.toggle('hidden', typeof navigator === 'undefined' || typeof navigator.share !== 'function');
+        setFeedbackStatus('');
         syncFeedbackUi();
         openFeedbackModal();
     };
@@ -2747,6 +2764,57 @@ function initApp() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         showToast(`Saved ${filename}`);
+    });
+    dom.feedbackSubmitBtn?.addEventListener('click', async () => {
+        const details = (dom.feedbackInput?.value || '').trim();
+        if (!details) {
+            setFeedbackStatus('Please enter details before sending.', 'error');
+            dom.feedbackInput?.focus();
+            return;
+        }
+        const currentUser = state.auth?.currentUser;
+        if (!currentUser || typeof currentUser.getIdToken !== 'function') {
+            setFeedbackStatus('Sign in to send directly, or use Copy report / Download .txt.', 'error');
+            return;
+        }
+        const includeDiag = !!dom.feedbackIncludeDiag?.checked;
+        const payload = {
+            type: feedbackType,
+            details,
+            includeDiag,
+            diagnostics: includeDiag ? buildFeedbackDiagnostics() : undefined,
+            errors: includeDiag ? getCapturedErrors().slice(-10).map((e) => sanitizeDiagnosticText(e).slice(0, 320)) : undefined,
+        };
+        dom.feedbackSubmitBtn.disabled = true;
+        dom.feedbackSubmitBtn.textContent = 'Sending…';
+        setFeedbackStatus('Sending report…', 'muted');
+        try {
+            const token = await currentUser.getIdToken();
+            const resp = await fetch('/api/feedback', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify(payload),
+            });
+            let data = null;
+            try { data = await resp.json(); } catch { }
+            if (!resp.ok) {
+                setFeedbackStatus(data?.error || 'Could not send report — use Copy report or Download .txt.', 'error');
+                return;
+            }
+            const ref = data && Number.isInteger(data.id) ? ` (Ref #${data.id})` : '';
+            setFeedbackStatus(`Report sent — thank you!${ref}`, 'ok');
+            if (dom.feedbackInput) dom.feedbackInput.value = '';
+            if (dom.feedbackPreview) dom.feedbackPreview.textContent = buildFeedbackReport();
+            showToast(`Report sent${ref}`);
+        } catch {
+            setFeedbackStatus('Network error — use Copy report or Download .txt instead.', 'error');
+        } finally {
+            dom.feedbackSubmitBtn.disabled = false;
+            dom.feedbackSubmitBtn.textContent = 'Send report';
+        }
     });
 
     observeModal(dom.deleteModal);

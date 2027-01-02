@@ -7,7 +7,7 @@ This document tracks every commit made on `main` following the versioning schema
 - Format: `<version> - <short sentence>`
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `3.6.0`** (current head is `3.5.10`)
+> - **`main` → `3.6.1`** (current head is `3.6.0`)
 > - **`arena/01a03fe9-abot` → mirrors `main`** via **plain fast-forward only**
 >   (`git push origin main:arena/01a03fe9-abot`). Rejected = arena is ahead → merge arena
 >   into main first. Never force-push during routine syncs.
@@ -32,6 +32,15 @@ This document tracks every commit made on `main` following the versioning schema
 ---
 
 ## Commit History
+
+### 3.6.0 - Serverless /api/feedback delivery to private GitHub Issues
+- **Date**: 2027-01-02
+- **Why**: deliver error logs and suggestions straight from the in-app modal into labeled Issues in `abustark/abot` without exposing the private repo, owner email, or any server token to clients.
+- **Changes (`lib/feedback.js`, `api/feedback.js`, `server.js`, `vercel.json`, `.env.example`, `index.html`, `js/dom.js`, `js/app.js`, `dist/output.css`, `service-worker.js`, `tests/chat-security.test.js`, `tools/interaction-test.js`, `docs/PROJECT-INFO.md`, `README.md`, `docs/COMMIT-HISTORY.md`)**:
+  - Added shared CJS `lib/feedback.js` with strict validation, secret/email/token redaction (including GitHub PATs), safe Markdown Issue payload formatting (omitting UID/email/IP and private `html_url`), repo-format validation, and 8s timeout abort.
+  - Added Vercel serverless `api/feedback.js` (`maxDuration: 15` in `vercel.json`) and local Express mirror `/api/feedback` in `server.js` using Firebase JWT verification, email-verification gate, 16 KB body cap, and 5 reports/hour per-identity rate limiting.
+  - Added **Send report** (`#feedbackSubmitBtn`) and live `#feedbackStatus` inside `#feedbackModal`, preserving **Copy report**, **Share**, and **Download `.txt`** as fallbacks (keeping user text intact on delivery errors).
+  - Documented `GITHUB_FEEDBACK_TOKEN` and `GITHUB_FEEDBACK_REPO` in `.env.example`, added unit & interaction tests, synced `docs/PROJECT-INFO.md` and `README.md`, and bumped service worker cache to `abot-cache-v117`.
 
 ### 3.5.10 - Add privacy-safe error log and suggestion report modal
 - **Date**: 2027-01-02

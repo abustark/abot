@@ -1779,6 +1779,38 @@ function stubChain(label) {
             check('feedback modal updates live preview for suggestion mode',
                 $('feedbackPreview').textContent.includes('# ABot Suggestion')
                 && $('feedbackPreview').textContent.includes('Add compact sidebar density'));
+            const prevFetchFb = window.fetch;
+            let sentFbAuth = '';
+            let sentFbBody = null;
+            window.fetch = async (url, opts) => {
+                if (String(url).includes('/api/feedback')) {
+                    sentFbAuth = opts?.headers?.Authorization || '';
+                    sentFbBody = JSON.parse(opts?.body || '{}');
+                    return { ok: true, status: 201, json: async () => ({ ok: true, id: 42 }) };
+                }
+                return prevFetchFb(url, opts);
+            };
+            click($('feedbackSubmitBtn'));
+            await sleep(40);
+            check('feedback Send report posts to /api/feedback with Bearer token and shows Ref #42',
+                sentFbAuth === 'Bearer test-token'
+                && sentFbBody?.type === 'suggestion'
+                && sentFbBody?.details === 'Add compact sidebar density'
+                && $('feedbackStatus').textContent.includes('Ref #42')
+                && $('feedbackInput').value === '');
+            $('feedbackInput').value = 'Keep me on error';
+            window.fetch = async (url, opts) => {
+                if (String(url).includes('/api/feedback')) {
+                    return { ok: false, status: 503, json: async () => ({ error: 'Direct sending is not configured yet.' }) };
+                }
+                return prevFetchFb(url, opts);
+            };
+            click($('feedbackSubmitBtn'));
+            await sleep(40);
+            check('feedback Send report keeps text intact when server returns error',
+                $('feedbackInput').value === 'Keep me on error'
+                && $('feedbackStatus').textContent.includes('not configured'));
+            window.fetch = prevFetchFb;
             window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
             await sleep(30);
             check('Escape closes feedback modal cleanly', $('feedbackModal').classList.contains('hidden'));

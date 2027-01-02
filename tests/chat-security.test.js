@@ -364,4 +364,55 @@ assert(sec.enforcePaidGuestPolicy({ isAnonymous: true, model: 'openrouter/free',
   for (const k of sec.ALLOWED_MODEL_IDS) {
     assert(cfgSet.has(k), `ALLOWED_MODEL_IDS key missing from MODEL_CONFIG: ${k}`);
   }
+
+  // --- Feedback handler & GitHub Issue delivery (3.6.0) ---
+  const fb = require('../lib/feedback.js');
+  assert(!fb.validateFeedbackRequest(null).ok, 'feedback rejects null payload');
+  assert(!fb.validateFeedbackRequest({ type: 'spam', details: 'hi' }).ok, 'feedback rejects invalid type');
+  assert(!fb.validateFeedbackRequest({ type: 'error', details: '   ' }).ok, 'feedback rejects blank details');
+  assert(!fb.validateFeedbackRequest({ type: 'suggestion', details: 'a'.repeat(fb.FEEDBACK_LIMITS.MAX_DETAILS_CHARS + 1) }).ok, 'feedback enforces max details length');
+  const validFb = fb.validateFeedbackRequest({
+    type: 'error',
+    details: 'Crash with ghp_abcdefghijklmnopqrstuvwxyz123456 and user@example.com',
+    includeDiag: true,
+    diagnostics: { version: '3.6.0', theme: 'dark', viewport: '390x844', activeModel: 'groq/openai/gpt-oss-120b', engine: 'JS', browser: 'Chrome', extraLeak: 'drop-me' },
+    errors: ['Bearer tokSecret123 on /api?token=abc'],
+    secretChatHistory: 'never-include',
+  });
+  assert(validFb.ok && !('secretChatHistory' in validFb) && !('extraLeak' in validFb.diagnostics), 'feedback strips unknown fields');
+  assert(!validFb.details.includes('ghp_abcdefghijklmnopqrstuvwxyz') && !validFb.details.includes('user@example.com'), 'feedback redacts GitHub PAT and email');
+  assert(!validFb.errors[0].includes('tokSecret123') && !validFb.errors[0].includes('token=abc'), 'feedback redacts Bearer and query token');
+  const issuePayload = fb.buildGitHubIssuePayload(validFb, { isAnonymous: true });
+  assert(issuePayload.title.startsWith('[Error Log] ') && issuePayload.labels.includes('bug') && issuePayload.body.includes('Guest'), 'feedback formats GitHub bug issue payload');
+  assert(!issuePayload.body.includes('never-include') && !issuePayload.body.includes('user@example.com'), 'feedback issue body omits private data');
+
+  (async () => {
+    const missingTok = await fb.submitGitHubIssue({ token: '', payload: issuePayload });
+    assert(!missingTok.ok && missingTok.code === 503, 'feedback returns 503 when GITHUB_FEEDBACK_TOKEN is missing');
+
+    const badRepo = await fb.submitGitHubIssue({ token: 'fake', repo: 'abustark/../evil', payload: issuePayload });
+    assert(!badRepo.ok && badRepo.code === 500, 'feedback rejects invalid repo traversal');
+
+    const okRes = await fb.submitGitHubIssue({
+      token: 'fake-token',
+      repo: 'abustark/abot',
+      payload: issuePayload,
+      fetchFn: async () => ({
+        ok: true,
+        json: async () => ({ number: 42, html_url: 'https://github.com/abustark/abot/issues/42' }),
+      }),
+    });
+    assert(okRes.ok && okRes.issueNumber === 42 && !('html_url' in okRes), 'feedback returns issue number without exposing private repo URL');
+
+    const errRes = await fb.submitGitHubIssue({
+      token: 'fake-token',
+      repo: 'abustark/abot',
+      payload: issuePayload,
+      fetchFn: async () => ({ ok: false, status: 401 }),
+    });
+    assert(!errRes.ok && errRes.code === 502 && !errRes.error.includes('401'), 'feedback masks upstream GitHub error status');
+  })().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
 }

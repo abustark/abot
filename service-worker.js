@@ -3,7 +3,7 @@
  * Provides offline caching for local assets only
  */
 
-const CACHE_NAME = 'abot-cache-v116'; // 3.5.10: settings report error logs and suggestions dialog
+const CACHE_NAME = 'abot-cache-v117'; // 3.6.0: serverless /api/feedback private GitHub Issue delivery
 const STATIC_ASSETS = [
     '/',
     '/index.html',

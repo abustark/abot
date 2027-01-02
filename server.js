@@ -7,6 +7,13 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const chatSecurity = require('./lib/chat-security.js');
 const chatProviders = require('./lib/chat-providers.js');
+const {
+    FEEDBACK_LIMITS,
+    DEFAULT_FEEDBACK_REPO,
+    validateFeedbackRequest,
+    buildGitHubIssuePayload,
+    submitGitHubIssue,
+} = require('./lib/feedback.js');
 
 const {
     ALLOWED_MODEL_IDS,
@@ -214,8 +221,41 @@ app.get('/api/firebase-config', (req, res) => {
     });
 });
 
-// Shared per-identity limiter (uid, else hashed IP) — mirrors api/chat.js
+// Shared per-identity limiter (uid, else hashed IP) — mirrors api/chat.js & api/feedback.js
 const chatMemoryLimiter = new MemoryRateLimiter();
+const feedbackMemoryLimiter = new MemoryRateLimiter({
+    windowMs: FEEDBACK_LIMITS.RATE_WINDOW_MS,
+    max: FEEDBACK_LIMITS.MAX_RATE_PER_WINDOW,
+});
+
+app.post('/api/feedback', checkAuth, async (req, res) => {
+    const isGuest = !!(req.user && req.user.firebase && req.user.firebase.sign_in_provider === 'anonymous');
+    const rlKey = isGuest
+        ? chatSecurity.identityKey(null, clientIp(req))
+        : chatSecurity.identityKey(req.user && req.user.uid, clientIp(req));
+    const rl = feedbackMemoryLimiter.check(rlKey);
+    if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return res.status(429).json({ error: 'Too many reports sent recently. Please wait before trying again.' });
+    }
+    if (Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8') > FEEDBACK_LIMITS.MAX_BODY_BYTES) {
+        return res.status(413).json({ error: 'Report payload is too large (max 16 KB).' });
+    }
+    const validated = validateFeedbackRequest(req.body);
+    if (!validated.ok) {
+        return res.status(validated.code).json({ error: validated.error });
+    }
+    const payload = buildGitHubIssuePayload(validated, { isAnonymous: isGuest });
+    const result = await submitGitHubIssue({
+        token: process.env.GITHUB_FEEDBACK_TOKEN,
+        repo: process.env.GITHUB_FEEDBACK_REPO || DEFAULT_FEEDBACK_REPO,
+        payload,
+    });
+    if (!result.ok) {
+        return res.status(result.code).json({ error: result.error });
+    }
+    return res.status(201).json({ ok: true, id: result.issueNumber });
+});
 
 app.post('/api/chat', checkAuth, async (req, res) => {
     // Optional stateless BYOK headers (never stored, logged, or echoed)

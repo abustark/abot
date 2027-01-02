@@ -1383,7 +1383,7 @@
                 <div class="flex items-start justify-between gap-2 pb-1 border-b border-hairline/60">
                     <div>
                         <h3 id="feedback-modal-title" class="text-base font-semibold text-ink tracking-tight">Report Error or Suggestion</h3>
-                        <p class="text-xs text-muted mt-0.5">Builds a clean local report — chats, email, and API keys are never included.</p>
+                        <p class="text-xs text-muted mt-0.5">Sends directly to our private issue tracker — chats, email, and API keys are never included.</p>
                     </div>
                     <button type="button" id="feedbackCloseBtn" aria-label="Close report dialog"
                         class="w-9 h-9 sm:w-8 sm:h-8 flex-shrink-0 flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-card">
@@ -1426,13 +1426,17 @@
                     <pre id="feedbackPreview" class="max-h-36 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed px-3 pb-2.5 text-muted scrollbar-custom"></pre>
                 </details>
 
+                <p id="feedbackStatus" class="text-xs min-h-[1rem] text-muted" role="status" aria-live="polite"></p>
+
                 <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-hairline/70">
                     <button type="button" id="feedbackDownloadBtn"
                         class="px-3 py-2 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline rounded-xl hover:bg-card">Download .txt</button>
                     <button type="button" id="feedbackShareBtn"
                         class="hidden px-3 py-2 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline rounded-xl hover:bg-card">Share</button>
                     <button type="button" id="feedbackCopyBtn"
-                        class="px-4 py-2 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl">Copy report</button>
+                        class="px-3 py-2 text-xs font-medium text-body bg-canvas dark:bg-card border border-hairline rounded-xl hover:bg-card">Copy report</button>
+                    <button type="button" id="feedbackSubmitBtn"
+                        class="px-4 py-2 text-xs font-medium text-canvas bg-coral hover:bg-coral-active rounded-xl disabled:opacity-50 disabled:cursor-not-allowed">Send report</button>
                 </div>
             </div>
         </div>
